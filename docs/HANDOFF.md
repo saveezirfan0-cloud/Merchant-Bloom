@@ -32,7 +32,9 @@ _Last updated 2026-12-17_
 - Both migrations applied (`core_schema`, `harden_functions`). Seed loaded: 3 partners, 36 merchants, 12 imports, 212 lines ($136,302.72), 2 corrections. Matches `supabase/seed.sql` exactly.
 - Security advisor: only the 5 intended "signed-in users can execute" warnings remain (RLS helpers and `import_residuals`, which checks staff role itself).
 - Performance advisor, left for hardening: index `profiles.iso_partner_id`, `residual_corrections.created_by` and `residual_imports.imported_by`; wrap `auth.uid()` in `(select auth.uid())` in `profiles_select`; split `iso_partners_owner_write` into insert/update/delete.
-- **Still to do:** disable sign-ups and set the Site URL in Auth settings, run `npm run demo:users` (needs the service_role key in `.env.local`), run `npm run verify:isolation`, then add the Vercel env vars and deploy.
+- **Live app:** https://merchant-bloom.vercel.app (Vercel team Skofi, project `merchant-bloom`). Env vars set: Supabase URL, anon key, demo mode.
+- Demo logins created (password `BloomDemo!2026`). Against the live site, `verify:isolation` passed 10/10 and the browser walkthrough passed 18/18; the demo data was then reset to the seed.
+- **Still to do:** add `SUPABASE_SERVICE_ROLE_KEY` (Sensitive) in Vercel and redeploy (only the owner's "Add user" form needs it); in Supabase Auth, turn off public sign-ups and set the Site URL to https://merchant-bloom.vercel.app.
 
 ### Not done yet
 1. **Supabase project.** Decision: create `merchant-bloom-demo` in the hospitality company (THC) org via the dashboard; the Skofi org is at its free limit. Previously: The Skofi org was at its free-plan limit, so **"The Edit" was paused** to free a slot (restore it from the dashboard when needed). Pausing may not have been enough: the retry still reported the limit while the pause was in progress.
