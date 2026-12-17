@@ -1,21 +1,29 @@
 "use client";
 import { useActionState } from "react";
 import { Alert, button, input, label } from "@/components/ui";
-import { lockPeriod, setStaffMfa, type SettingsState } from "./actions";
+import { lockPeriod, setMfaPolicy, type SettingsState } from "./actions";
 
-export function StaffMfaForm({ enabled, ownerHasMfa }: { enabled: boolean; ownerHasMfa: boolean }) {
-  const [state, action, pending] = useActionState<SettingsState, FormData>(setStaffMfa, {});
+export function MfaPolicyForm({ policy, ownerHasMfa }: { policy: "off" | "staff" | "all"; ownerHasMfa: boolean }) {
+  const [state, action, pending] = useActionState<SettingsState, FormData>(setMfaPolicy, {});
+  const opts = [
+    ["off", "Optional", "Anyone can turn on two-factor for their own account."],
+    ["staff", "Required for owner and staff", "ISO partner logins are not affected."],
+    ["all", "Required for everyone", "Owner, staff and ISO partners. A session without a verified code reads nothing."],
+  ] as const;
   return (
     <form action={action} className="space-y-3">
       {state.error && <Alert tone="red">{state.error}</Alert>}
       {state.ok && <Alert tone="green">{state.ok}</Alert>}
-      <label className="flex items-start gap-3 text-sm text-slate-700">
-        <input type="checkbox" name="require_staff_mfa" defaultChecked={enabled} className="mt-0.5 rounded border-slate-300" />
-        <span>Require two-factor authentication for owner and staff accounts.
-          <span className="block text-xs text-slate-500">Enforced by the database: an owner or staff session without a verified code reads and changes nothing. ISO partner logins are not affected.</span>
-        </span>
-      </label>
-      {!ownerHasMfa && !enabled && <p className="text-xs text-amber-700">Set up two-factor on your own account first, so you can&apos;t lock yourself out.</p>}
+      <div className="space-y-2">
+        {opts.map(([value, title, hint]) => (
+          <label key={value} className="flex items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm text-slate-700 has-[:checked]:border-emerald-400 has-[:checked]:bg-emerald-50/50">
+            <input type="radio" name="policy" value={value} defaultChecked={policy === value} className="mt-0.5" />
+            <span><span className="font-medium text-slate-900">{title}</span><span className="block text-xs text-slate-500">{hint}</span></span>
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-slate-500">Enforced by the database, not just the screens.</p>
+      {!ownerHasMfa && policy === "off" && <p className="text-xs text-amber-700">Set up two-factor on your own account first, so you can&apos;t lock yourself out.</p>}
       <button disabled={pending} className={button("primary")}>{pending ? "Saving…" : "Save"}</button>
     </form>
   );

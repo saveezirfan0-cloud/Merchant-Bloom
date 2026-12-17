@@ -23,4 +23,9 @@ Self-hosted option: the cost is your server only (roughly $20–40/month for a 2
 No per-user or per-partner fees in the software. Supabase Pro includes 100,000 monthly active users. Costs would only grow if data volume exceeded the included database size (8 GB, far beyond years of monthly residual files), or with extra Vercel team seats.
 
 **Does the pilot include the full merchant/ISO + residual scope?**
-The current build covers: two read-only ISO accounts with database-level (API/URL) isolation, staff editor and owner roles, CSV residual import with splits, duplicate prevention, original-preserving corrections, export, audit log, and a tested independent backup/restore. *(Confirm the price and timeline you want to commit to.)*
+The current demo ($350) covers: two read-only ISO accounts with database-level (API/URL) isolation; owner, staff and ISO roles; CSV residual import with duplicate prevention (same file, re-exported file) and multiple legitimate lines per MID per month; per-merchant split overrides; original-preserving corrections; staff proposals that only the owner can approve; owner-only full exports, deletion and approvals; sign-in, change and download logs; mandatory two-factor for all roles; and a nightly independent backup that is restored into a fresh database and verified.
+
+Anything beyond that (the full CRM, a referral status-only portal, 24/7 inbox monitoring) is quoted separately based on scope.
+
+**Who controls production?**
+All production accounts (Supabase, Vercel or your server, GitHub, keys) are created in Merchant Bloom's name. The developer has no permanent access: you invite them for a job and remove them afterwards. Sensitive documents stay outside the CRM.

@@ -23,10 +23,10 @@ export async function GET(req: NextRequest) {
   if (error) return Response.json({ error: error.message }, { status: 500 });
   const rows = (data ?? []) as ResidualRow[];
 
-  const headers = ["Period", "MID", "DBA Name", "ISO Partner", "Processor", "Volume", "Transactions",
+  const headers = ["Period", "MID", "DBA Name", "ISO Partner", "Processor", "Line Type", "Volume", "Transactions",
     "Original Residual", "Current Residual", "Corrections", "Split %", "ISO Payout", ...(staff ? ["House Net"] : []), "Line ID"];
   const csv = toCsv(headers, rows.map((r) => [
-    r.period.slice(0, 7), r.mid, r.dba_name, r.iso_partner_name ?? "Unassigned", r.processor, r.volume, r.transactions,
+    r.period.slice(0, 7), r.mid, r.dba_name, r.iso_partner_name ?? "Unassigned", r.processor, r.line_type, r.volume, r.transactions,
     r.original_amount, r.current_amount, r.correction_count, r.split_pct, r.iso_payout, ...(staff ? [r.house_net] : []), r.id,
   ]));
   await logEvent(supabase, "export", { kind: "residuals", period, iso: staff ? iso : profile.iso_partner_id, rows: rows.length });

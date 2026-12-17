@@ -1,8 +1,17 @@
-# Optional nightly independent backup. Enable by adding the repository secret
-# BACKUP_DATABASE_URL (Supabase → Project Settings → Database → session pooler URL).
+# Nightly independent backup + restore drill.
+# Enable by adding the repository secret BACKUP_DATABASE_URL
+# (Supabase → Project Settings → Database → Connection string → session pooler URL).
+#
+# Each run:
+#   1. backs up the production database (pg_dump: business data + logins), and
+#   2. restores that backup into a brand-new, empty PostgreSQL started just for
+#      this run, then checks the data fingerprint matches exactly and that the
+#      partner isolation + immutability rules still hold on the restored copy.
+#
 # Backups are kept as workflow artifacts for 30 days; for long-term retention,
 # copy them to storage you control (S3, Backblaze, your server).
-name: Nightly backup
+# Run it on demand from GitHub → Actions → "Nightly backup + restore drill" → Run workflow.
+name: Nightly backup + restore drill
 on:
   schedule: [{ cron: "17 7 * * *" }]   # 02:17 ET
   workflow_dispatch:
@@ -12,20 +21,35 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+    services:
+      scratch:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: drill }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - if: env.DATABASE_URL == ''
         run: echo "BACKUP_DATABASE_URL secret not set — skipping backup."
       - uses: actions/checkout@v4
         if: env.DATABASE_URL != ''
-      - if: env.DATABASE_URL != ''
+      - name: Install PostgreSQL 17 client
+        if: env.DATABASE_URL != ''
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
-      - if: env.DATABASE_URL != ''
+      - name: Back up production
+        if: env.DATABASE_URL != ''
         run: bash scripts/backup/backup.sh backups
-      - if: env.DATABASE_URL != ''
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
+        if: env.DATABASE_URL != ''
         with: { name: "db-backup-${{ github.run_id }}", path: backups/, retention-days: 30 }
+      - name: Restore into a fresh, empty database and verify
+        if: env.DATABASE_URL != ''
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          SCRATCH_SERVER_URL: postgresql://postgres:drill@localhost:5432/postgres
+        run: bash scripts/backup/test-restore.sh

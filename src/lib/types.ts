@@ -63,6 +63,8 @@ export type ResidualRow = {
   house_net: number | null;
   created_at: string;
   source_row: number | null;
+  /** e.g. "residual", "monthly fee", "adjustment": one MID can have several per month */
+  line_type: string;
 };
 
 export type ResidualImport = {
@@ -93,4 +95,39 @@ export type Correction = {
   reason: string;
   created_by: string | null;
   created_at: string;
+};
+
+export type RequestStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+export type CorrectionRequest = {
+  id: number;
+  residual_line_id: string;
+  amount_at_request: number;
+  proposed_amount: number;
+  reason: string;
+  status: RequestStatus;
+  requested_by: string | null;
+  requested_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  correction_id: number | null;
+};
+
+export type MerchantChangeRequest = {
+  id: number;
+  merchant_id: string;
+  change_iso: boolean;
+  old_iso_partner_id: string | null;
+  new_iso_partner_id: string | null;
+  change_split: boolean;
+  old_split_pct_override: number | null;
+  new_split_pct_override: number | null;
+  reason: string;
+  status: RequestStatus;
+  requested_by: string | null;
+  requested_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
 };

@@ -116,7 +116,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <ul className="space-y-3 text-sm text-slate-600">
               <li className="flex gap-2"><span className="text-emerald-600">✓</span> Only merchants assigned to <b className="font-medium text-slate-900">{s.partner?.name}</b> are visible to you.</li>
               <li className="flex gap-2"><span className="text-emerald-600">✓</span> Every residual shows the original amount and any corrections, with reasons.</li>
-              <li className="flex gap-2"><span className="text-emerald-600">✓</span> Export your residual statement as CSV at any time.</li>
+              <li className="flex gap-2"><span className="text-emerald-600">✓</span> Download your own statement (CSV or PDF) at any time.</li>
               <li className="flex gap-2"><span className="text-slate-400">✕</span> Editing is disabled for partner accounts.</li>
             </ul>
           </Card>

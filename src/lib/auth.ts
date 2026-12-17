@@ -17,6 +17,8 @@ export type Session = {
   aal: "aal1" | "aal2";
   /** The owner requires two-factor for owner/staff accounts. */
   staffMfaRequired: boolean;
+  /** The owner requires two-factor for every account, ISO partners included. */
+  allMfaRequired: boolean;
   needsPasswordChange: boolean;
   needsMfa: boolean;
 };
@@ -30,7 +32,8 @@ export const loadSession = cache(async (): Promise<Session> => {
   const [{ data: profile }, { data: aalData }, { data: settings }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).maybeSingle<Profile>(),
     supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-    supabase.from("app_settings").select("require_staff_mfa").maybeSingle<{ require_staff_mfa: boolean }>(),
+    supabase.from("app_settings").select("require_staff_mfa, require_mfa_all")
+      .maybeSingle<{ require_staff_mfa: boolean; require_mfa_all: boolean }>(),
   ]);
   if (!profile || !profile.role || !profile.active) redirect("/login?error=no_access");
 
@@ -42,7 +45,8 @@ export const loadSession = cache(async (): Promise<Session> => {
   const role = profile.role;
   const isStaff = role === "owner" || role === "staff";
   const aal = aalData?.currentLevel === "aal2" ? "aal2" : "aal1";
-  const staffMfaRequired = Boolean(settings?.require_staff_mfa);
+  const allMfaRequired = Boolean(settings?.require_mfa_all);
+  const staffMfaRequired = Boolean(settings?.require_staff_mfa) || allMfaRequired;
   return {
     userId: user.id,
     email: user.email ?? profile.email,
@@ -54,9 +58,10 @@ export const loadSession = cache(async (): Promise<Session> => {
     isIso: role === "iso",
     aal,
     staffMfaRequired,
+    allMfaRequired,
     needsPasswordChange: Boolean(profile.must_change_password),
     // Also step up when the user has a factor but has not verified it this session.
-    needsMfa: (isStaff && staffMfaRequired && aal !== "aal2") || aalData?.nextLevel === "aal2" && aal !== "aal2",
+    needsMfa: aal !== "aal2" && ((isStaff && staffMfaRequired) || allMfaRequired || aalData?.nextLevel === "aal2"),
   };
 });
 

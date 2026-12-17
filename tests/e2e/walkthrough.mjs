@@ -102,21 +102,73 @@ await staff.page.click("text=Review import details");
 await staff.page.waitForURL(/\/imports\//);
 await shot(staff.page, "08-import-detail-row-notes", true);
 
-// --- Staff: correction keeps the original --------------------------------------
+// --- Multiple legitimate lines for one MID in one month -------------------------
+const fifth = await importFile("4_northline_fees_2026-12_multi_line.csv", "Northline Processing", "2026-12");
+check(/5 of 8 row\(s\) added/.test(fifth) && /3\s+duplicate/.test(fifth),
+  "Fee/adjustment lines for the same MID+month are added; the 3 base residual lines are caught as duplicates");
+await shot(staff.page, "08b-import-multi-line-types");
+
+// --- Staff exports are blocked (owner-only full exports) -------------------------
+const staffExport = await staff.page.request.get(`${BASE}/api/export/residuals`);
+check(staffExport.status() === 403, `Staff export of residuals is refused (HTTP ${staffExport.status()})`);
+const staffExport2 = await staff.page.request.get(`${BASE}/api/export/merchants`);
+check(staffExport2.status() === 403, `Staff export of merchants is refused (HTTP ${staffExport2.status()})`);
+
+// --- Staff proposes a correction: nothing changes until the owner approves -------
+const card = (page, title) => page.locator(`text=${title}`).first().locator("..");
 await staff.page.goto(`${BASE}${alphaLineHref}`);
-const originalText = await staff.page.locator("text=Original (as imported)").locator("..").innerText();
+const originalText = await card(staff.page, "Original (as imported)").innerText();
+const currentBefore = await card(staff.page, "Current amount").innerText();
+const payoutBefore = await card(staff.page, "ISO payout").innerText();
 await staff.page.fill("#corrected_amount", "123.45");
 await staff.page.fill("#reason", "Processor credit memo CM-2291 (demo)");
-await staff.page.click("button:has-text('Record correction')");
-await staff.page.waitForSelector("text=Correction recorded");
+await staff.page.click("button:has-text('Send for owner approval')");
+await staff.page.waitForSelector("text=Waiting for owner approval");
 await staff.page.reload();
-const afterText = await staff.page.locator("text=Original (as imported)").locator("..").innerText();
-check(originalText === afterText, "Original amount is unchanged after the correction");
-check((await staff.page.getByText("$123.45").count()) > 0, "Corrected amount $123.45 is now current");
-await shot(staff.page, "09-correction-keeps-original", true);
-await staff.page.goto(`${BASE}/audit`);
-check((await staff.page.getByText("CM-2291").count()) > 0, "Correction appears in the audit log");
-await shot(staff.page, "10-audit-log");
+check((await card(staff.page, "Current amount").innerText()) === currentBefore, "Staff proposal does NOT change the current amount");
+check((await card(staff.page, "ISO payout").innerText()) === payoutBefore, "Staff proposal does NOT change the ISO payout");
+check((await staff.page.getByText("Waiting for owner approval").count()) > 0, "Proposal shows as waiting for owner approval");
+check(!(await staff.page.getByRole("button", { name: "Approve" }).count()), "Staff cannot approve their own proposal");
+await shot(staff.page, "09a-staff-proposal-pending", true);
+
+// ISO can't see an unapproved proposal
+await alpha.page.goto(`${BASE}${alphaLineHref}`);
+check(!(await alpha.page.getByText("CM-2291").count()), "Alpha does not see the unapproved proposal");
+
+// --- Owner approves ---------------------------------------------------------------
+const owner = await login("owner.demo@example.com");
+await owner.page.goto(`${BASE}/approvals`);
+check((await owner.page.getByText("CM-2291").count()) > 0, "Proposal is in the owner's Approvals queue");
+await shot(owner.page, "09b-owner-approvals-queue", true);
+await owner.page.goto(`${BASE}${alphaLineHref}`);
+await owner.page.getByRole("button", { name: "Approve" }).click();
+await owner.page.waitForSelector("text=/proposed by .* approved by/");
+await owner.page.reload();
+check((await card(owner.page, "Original (as imported)").innerText()) === originalText, "Original amount is unchanged after approval");
+check((await card(owner.page, "Current amount").innerText()).includes("$123.45"), "Approved amount $123.45 is now current");
+check((await owner.page.getByText(/proposed by .* approved by/).count()) > 0, "History shows who proposed and who approved");
+await shot(owner.page, "09-correction-keeps-original", true);
+const ownerExport = await owner.page.request.get(`${BASE}/api/export/residuals`);
+check(ownerExport.ok() && (await ownerExport.text()).split("\n")[0].includes("Line Type"), "Owner can export the full residual file (with Line Type)");
+await owner.page.goto(`${BASE}/audit`);
+check((await owner.page.getByText("CM-2291").count()) > 0, "Proposal and approval appear in the audit log");
+await shot(owner.page, "10-audit-log");
+// --- Per-merchant split override: staff proposes, owner approves ------------------
+await staff.page.goto(`${BASE}${alphaMerchantHref}`);
+await staff.page.check("input[name=change_split]");
+await staff.page.fill("input[name=split_pct_override]", "55");
+await staff.page.fill("#mreason", "Signed split amendment 12/15 (demo)");
+await staff.page.click("button:has-text('Send for owner approval')");
+await staff.page.waitForSelector("text=ISO / split change waiting for approval");
+check(!(await staff.page.getByRole("button", { name: "Approve" }).count()), "Staff split-override proposal waits for the owner");
+await shot(staff.page, "09c-staff-split-proposal", true);
+await owner.page.goto(`${BASE}/approvals`);
+await owner.page.getByRole("button", { name: "Approve" }).first().click();
+await owner.page.waitForSelector("text=No ISO or split changes waiting");
+await owner.page.goto(`${BASE}${alphaMerchantHref}`);
+check((await owner.page.getByText("55%").count()) > 0, "Owner approved the split override; merchant now shows 55%");
+await shot(owner.page, "09d-owner-approved-split", true);
+
 await staff.page.goto(`${BASE}/dashboard`);
 await shot(staff.page, "11-staff-dashboard");
 await staff.page.goto(`${BASE}/residuals`);
@@ -129,7 +181,6 @@ check(!(await alpha.page.locator("#corrected_amount").count()), "Alpha has no co
 await shot(alpha.page, "13-iso-alpha-sees-correction", true);
 
 // --- Owner ---------------------------------------------------------------------
-const owner = await login("owner.demo@example.com");
 await owner.page.goto(`${BASE}/users`);
 await shot(owner.page, "14-owner-users");
 await owner.page.goto(`${BASE}/partners`);

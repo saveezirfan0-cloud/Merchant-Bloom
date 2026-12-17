@@ -50,6 +50,20 @@ _Last updated 2026-12-17_
   restores the seed exactly. Not run: browser E2E and backup drill (no Docker / live DB in that session).
 - Deferred: saved column mappings per processor, multi-level splits, merchant bulk import.
 
+### Saturday demo build (branch `saturday-demo`, PR open, 2026-12-17)
+Vladimir's test found that a staff correction changed the residual and payout immediately. Fixed, plus his other asks:
+- Migration `20261218000001_approvals_mfa_line_types.sql` (**apply to the live project after merging**, then reset the demo):
+  `correction_requests` + `merchant_change_requests` with owner-only `decide_*` RPCs; staff can no longer insert corrections
+  or set splits; `require_mfa_all` (MFA for every role incl. ISO, enforced in RLS); `residual_lines.line_type` with the
+  duplicate key now *(merchant, processor, month, line type)*.
+- App: `/approvals` (badge in nav), propose/approve/reject/withdraw on residual and merchant pages, owner-only exports (403 for
+  staff), owner-only merchant delete (only with no residuals), MFA policy Optional / Staff / Everyone, line type column
+  everywhere, audit labels for sign-ins and downloads, sample `4_northline_fees_2026-12_multi_line.csv`.
+- Backup: restore fixed (migration-seeded `app_settings` row collided with the restored one); nightly workflow now also
+  restores into a fresh PostgreSQL and verifies.
+- Verified locally against a full Supabase stack: DB tests (3 suites), all E2E checks, backup drill, MFA-for-all in browser + API,
+  reset script restores the exact seed.
+
 ### Not done yet
 1. **Supabase project.** Decision: create `merchant-bloom-demo` in the hospitality company (THC) org via the dashboard; the Skofi org is at its free limit. Previously: The Skofi org was at its free-plan limit, so **"The Edit" was paused** to free a slot (restore it from the dashboard when needed). Pausing may not have been enough: the retry still reported the limit while the pause was in progress.
 2. **Vercel project.** Creating a project in the Skofi team (`skofi1`) was refused with a 403 for the connector. Import the repo manually: Vercel → Skofi → Add New → Project.

@@ -6,16 +6,23 @@ import { toPeriod } from "@/lib/format";
 
 export type SettingsState = { error?: string; ok?: string };
 
-export async function setStaffMfa(_prev: SettingsState, fd: FormData): Promise<SettingsState> {
+export async function setMfaPolicy(_prev: SettingsState, fd: FormData): Promise<SettingsState> {
   const s = await requireRole("owner");
-  const on = fd.get("require_staff_mfa") === "on";
-  if (on && s.aal !== "aal2") return { error: "Turn on two-factor for your own account first (Your account → Two-factor), then verify a code." };
+  const policy = String(fd.get("policy") ?? "off");
+  if (!["off", "staff", "all"].includes(policy)) return { error: "Choose a policy." };
+  if (policy !== "off" && s.aal !== "aal2") {
+    return { error: "Turn on two-factor for your own account first (Your account → Two-factor), then verify a code." };
+  }
   const supabase = await createClient();
-  const { data, error } = await supabase.from("app_settings").update({ require_staff_mfa: on }).eq("id", true).select("id");
+  const { data, error } = await supabase.from("app_settings")
+    .update({ require_staff_mfa: policy !== "off", require_mfa_all: policy === "all" }).eq("id", true).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Not permitted" };
   revalidatePath("/settings");
-  return { ok: on ? "Two-factor is now required for owner and staff accounts." : "Two-factor is now optional." };
+  return {
+    ok: policy === "all" ? "Two-factor is now required for every account, ISO partners included."
+      : policy === "staff" ? "Two-factor is now required for owner and staff accounts." : "Two-factor is now optional.",
+  };
 }
 
 export async function lockPeriod(_prev: SettingsState, fd: FormData): Promise<SettingsState> {
