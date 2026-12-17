@@ -37,3 +37,5 @@ Do step 3 only, pointing at your Supabase Cloud project.
 ## Moving between hosts
 
 Use `scripts/backup/backup.sh` on the old database, then `scripts/backup/restore.sh` into the new one. Logins (hashed passwords) move with it, and the restore verifies that every row and total matches.
+
+**Two-factor:** make sure authenticator-app (TOTP) MFA is enabled in your Supabase Auth settings (self-hosted: `GOTRUE_MFA_TOTP_ENROLL_ENABLED=true` and `GOTRUE_MFA_TOTP_VERIFY_ENABLED=true`). It is on by default in Supabase Cloud and in this repo's `supabase/config.jsonc`. Without it nobody can turn on two-factor, and the owner can't require it.
