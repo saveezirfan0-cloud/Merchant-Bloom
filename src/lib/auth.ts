@@ -13,15 +13,25 @@ export type Session = {
   isOwner: boolean;
   isStaff: boolean; // owner or staff
   isIso: boolean;
+  /** "aal2" once the user has passed a two-factor check in this session. */
+  aal: "aal1" | "aal2";
+  /** The owner requires two-factor for owner/staff accounts. */
+  staffMfaRequired: boolean;
+  needsPasswordChange: boolean;
+  needsMfa: boolean;
 };
 
-/** Signed-in user + profile, once per request. Redirects if there is no usable session. */
-export const getSession = cache(async (): Promise<Session> => {
+/** Signed-in user + profile, once per request, without the account gates. */
+export const loadSession = cache(async (): Promise<Session> => {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle<Profile>();
+  const [{ data: profile }, { data: aalData }, { data: settings }] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle<Profile>(),
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+    supabase.from("app_settings").select("require_staff_mfa").maybeSingle<{ require_staff_mfa: boolean }>(),
+  ]);
   if (!profile || !profile.role || !profile.active) redirect("/login?error=no_access");
 
   let partner: IsoPartner | null = null;
@@ -30,6 +40,9 @@ export const getSession = cache(async (): Promise<Session> => {
     partner = data;
   }
   const role = profile.role;
+  const isStaff = role === "owner" || role === "staff";
+  const aal = aalData?.currentLevel === "aal2" ? "aal2" : "aal1";
+  const staffMfaRequired = Boolean(settings?.require_staff_mfa);
   return {
     userId: user.id,
     email: user.email ?? profile.email,
@@ -37,10 +50,23 @@ export const getSession = cache(async (): Promise<Session> => {
     role,
     partner,
     isOwner: role === "owner",
-    isStaff: role === "owner" || role === "staff",
+    isStaff,
     isIso: role === "iso",
+    aal,
+    staffMfaRequired,
+    needsPasswordChange: Boolean(profile.must_change_password),
+    // Also step up when the user has a factor but has not verified it this session.
+    needsMfa: (isStaff && staffMfaRequired && aal !== "aal2") || aalData?.nextLevel === "aal2" && aal !== "aal2",
   };
 });
+
+/** Session for the app itself: sends users to /account until required steps are done. */
+export async function getSession(): Promise<Session> {
+  const s = await loadSession();
+  if (s.needsPasswordChange) redirect("/account?required=password");
+  if (s.needsMfa) redirect("/account?required=mfa");
+  return s;
+}
 
 /** Page-level guard. The database enforces the same rules independently (RLS). */
 export async function requireRole(...roles: AppRole[]): Promise<Session> {

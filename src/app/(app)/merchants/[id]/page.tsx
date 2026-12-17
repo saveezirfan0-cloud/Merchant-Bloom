@@ -18,11 +18,15 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
   const { data: merchant } = await supabase.from("merchants").select("*").eq("id", id).maybeSingle<Merchant>();
   if (!merchant) notFound();
 
-  const [{ data: partner }, { data: linesRaw }] = await Promise.all([
+  const [{ data: partner }, { data: linesRaw }, { data: note }] = await Promise.all([
     merchant.iso_partner_id
       ? supabase.from("iso_partners").select("*").eq("id", merchant.iso_partner_id).maybeSingle<IsoPartner>()
       : Promise.resolve({ data: null }),
     supabase.from("residuals_view").select("*").eq("merchant_id", id).order("period", { ascending: false }),
+    // Staff-only table: RLS returns nothing for ISO users.
+    s.isStaff
+      ? supabase.from("merchant_notes").select("notes").eq("merchant_id", id).maybeSingle<{ notes: string }>()
+      : Promise.resolve({ data: null }),
   ]);
   const lines = (linesRaw ?? []) as ResidualRow[];
   const total = lines.reduce((a, l) => a + Number(l.current_amount), 0);
@@ -58,7 +62,12 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
               </div>
             ))}
           </dl>
-          {merchant.notes && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">{merchant.notes}</p>}
+          {s.isStaff && note?.notes && (
+            <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
+              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Internal notes · staff only</div>
+              <p className="whitespace-pre-wrap">{note.notes}</p>
+            </div>
+          )}
         </Card>
 
         <Card title="Residual history" className="lg:col-span-2" padded={false}

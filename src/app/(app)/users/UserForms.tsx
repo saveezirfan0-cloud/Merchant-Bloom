@@ -31,7 +31,7 @@ export function NewUserForm({ action, partners, enabled }: { action: A; partners
           </select>
         </div>
       )}
-      <div><label className={label} htmlFor="password">Temporary password</label><input id="password" name="password" type="text" minLength={10} required autoComplete="off" className={input} /></div>
+      <div><label className={label} htmlFor="password">Temporary password</label><input id="password" name="password" type="text" minLength={12} required autoComplete="off" className={input} /></div>
       <button disabled={pending || !enabled} className={button("primary", "w-full")}>{pending ? "Creating…" : "Create login"}</button>
     </form>
   );

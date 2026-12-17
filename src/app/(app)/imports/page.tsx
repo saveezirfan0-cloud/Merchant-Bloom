@@ -20,7 +20,7 @@ export default async function ImportsPage() {
   return (
     <>
       <PageHeader title="Residual imports"
-        description="Upload a processor residual CSV. Each file is fingerprinted, so the same file can never be imported twice, and each merchant can have only one residual per processor per month." />
+        description="Upload a processor residual CSV. Each file is fingerprinted, so the same file can't be imported twice, and each merchant can have only one residual per processor per month. A wrong file can be voided by the owner (never deleted), and closed months refuse new imports." />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card title="Import a file" className="lg:col-span-3"><ImportForm processors={processors} defaultPeriod={lastMonth} /></Card>
@@ -53,13 +53,14 @@ export default async function ImportsPage() {
                     <td className={table.td}>{periodLabel(i.period)}</td>
                     <td className={table.td}>
                       <div className="flex flex-wrap gap-1">
+                        {i.voided_at && <Badge tone="red">voided</Badge>}
                         <Badge tone="green">{i.inserted_rows} added</Badge>
                         {i.duplicate_rows > 0 && <Badge tone="amber">{i.duplicate_rows} duplicate</Badge>}
                         {i.error_rows > 0 && <Badge tone="red">{i.error_rows} rejected</Badge>}
                         {i.new_merchants > 0 && <Badge tone="blue">{i.new_merchants} new MID</Badge>}
                       </div>
                     </td>
-                    <td className={table.tdRight}>{money(i.inserted_amount)}</td>
+                    <td className={table.tdRight + (i.voided_at ? " text-slate-400 line-through" : "")}>{money(i.inserted_amount)}</td>
                     <td className={table.td}>{dateTime(i.created_at)}</td>
                   </tr>
                 ))}

@@ -13,3 +13,6 @@ select 'lines_hash|'           || md5(coalesce(string_agg(id::text || ':' || ori
   from public.residual_lines;
 select 'corrections_hash|'     || md5(coalesce(string_agg(id::text || ':' || corrected_amount::text || ':' || reason, ',' order by id), ''))
   from public.residual_corrections;
+select 'merchant_notes|'       || count(*) from public.merchant_notes;
+select 'period_locks|'         || count(*) from public.period_locks;
+select 'voided_lines|'         || count(*) from public.residual_lines where voided;

@@ -43,7 +43,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const prevHeadline = s.isIso ? P?.payout : P?.current;
   const change = headline !== undefined && prevHeadline ? ((headline - prevHeadline) / prevHeadline) * 100 : null;
 
-  const chart = periods.slice(-6).map((p) => {
+  const chart = periods.slice(-12).map((p) => {
     const v = byPeriod.get(p)!;
     return s.isIso ? { period: p, value: v.payout } : { period: p, value: v.current, secondary: v.payout };
   });
@@ -152,6 +152,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                       <div className="text-xs text-slate-400">{i.processor} · {periodLabel(i.period)} · {dateTime(i.created_at)}</div>
                     </div>
                     <div className="flex shrink-0 gap-1">
+                      {i.voided_at && <Badge tone="red">voided</Badge>}
                       <Badge tone="green">{i.inserted_rows} added</Badge>
                       {i.duplicate_rows > 0 && <Badge tone="amber">{i.duplicate_rows} dup</Badge>}
                       {i.error_rows > 0 && <Badge tone="red">{i.error_rows} err</Badge>}

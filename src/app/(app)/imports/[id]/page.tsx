@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { Badge, Card, EmptyState, PageHeader, Stat, TextLink, table } from "@/components/ui";
+import { Alert, Badge, Card, EmptyState, PageHeader, Stat, TextLink, table } from "@/components/ui";
+import { VoidImportForm } from "./VoidImportForm";
 import { dateTime, money, periodLabel } from "@/lib/format";
 import type { ResidualImport, ResidualRow } from "@/lib/types";
 
@@ -12,20 +13,30 @@ const issueTone = { error: "red", duplicate: "amber", new_merchant: "blue" } as 
 
 export default async function ImportDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requireRole("owner", "staff");
+  const s = await requireRole("owner", "staff");
   const supabase = await createClient();
   const { data: imp } = await supabase.from("residual_imports").select("*").eq("id", id).maybeSingle<ResidualImport>();
   if (!imp) notFound();
-  const [{ data: linesRaw }, { data: by }] = await Promise.all([
+  const [{ data: linesRaw }, { data: by }, { data: voider }, { data: lock }] = await Promise.all([
     supabase.from("residuals_view").select("*").eq("import_id", id).order("source_row"),
     imp.imported_by ? supabase.from("profiles").select("full_name, email").eq("id", imp.imported_by).maybeSingle() : Promise.resolve({ data: null }),
+    imp.voided_by ? supabase.from("profiles").select("full_name, email").eq("id", imp.voided_by).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from("period_locks").select("period").eq("period", imp.period).maybeSingle(),
   ]);
+  const voided = Boolean(imp.voided_at);
   const lines = (linesRaw ?? []) as ResidualRow[];
 
   return (
     <>
       <PageHeader eyebrow={<TextLink href="/imports">← Imports</TextLink>} title={imp.file_name}
         description={<>{imp.processor} · {periodLabel(imp.period)} · imported {dateTime(imp.created_at)}{by ? ` by ${by.full_name ?? by.email}` : ""} · <span className="font-mono text-xs">sha256 {imp.file_sha256}</span></>} />
+      {voided && (
+        <div className="mb-6">
+          <Alert tone="amber" title={`Voided ${dateTime(imp.voided_at)}${voider ? ` by ${voider.full_name ?? voider.email}` : ""}`}>
+            Reason: {imp.void_reason}. The {imp.inserted_rows} line{imp.inserted_rows === 1 ? "" : "s"} from this file are kept for the audit trail but excluded from every total, statement and export.
+          </Alert>
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label="Rows in file" value={imp.total_rows} />
         <Stat accent label="Added" value={imp.inserted_rows} hint={money(imp.inserted_amount)} />
@@ -52,7 +63,8 @@ export default async function ImportDetail({ params }: { params: Promise<{ id: s
         </Card>
       )}
 
-      <Card title="Residual lines created by this import" className="mt-6" padded={false}>
+      {!voided && (
+        <Card title="Residual lines created by this import" className="mt-6" padded={false}>
         {lines.length ? (
           <div className={table.wrap}>
             <table className={table.table + " w-full"}>
@@ -72,7 +84,14 @@ export default async function ImportDetail({ params }: { params: Promise<{ id: s
             </table>
           </div>
         ) : <EmptyState title="No lines were added by this import">All rows were duplicates or rejected.</EmptyState>}
-      </Card>
+        </Card>
+      )}
+
+      {s.isOwner && !voided && (
+        <Card title="Void this import" className="mt-6">
+          {lock ? <Alert tone="blue">{periodLabel(imp.period)} is closed. Reopen it in Settings before voiding.</Alert> : <VoidImportForm importId={imp.id} />}
+        </Card>
+      )}
     </>
   );
 }

@@ -36,6 +36,20 @@ _Last updated 2026-12-17_
 - Demo logins created (password `BloomDemo!2026`). Against the live site, `verify:isolation` passed 10/10 and the browser walkthrough passed 18/18; the demo data was then reset to the seed.
 - `SUPABASE_SERVICE_ROLE_KEY` added in Vercel (Sensitive, Production); owner "Create login" verified live. Supabase Auth: public sign-ups off, Site URL set.
 
+### Security tightening + improvements (branch `security-tightening`, PR open, 2026-12-17)
+- New migration `20261217000003_access_tightening.sql` (**not yet applied to the live project**, apply right after merging):
+  staff-only `merchant_notes` (the old `merchants.notes` column was readable by ISO users via the API, so it is dropped),
+  owner-only ISO/split changes, `house_net` null for ISO users, month close (`period_locks`), void import with reason,
+  optional staff MFA enforced in RLS, forced temporary-password change, audit events + rate limiter, least-privilege grants,
+  and the performance-advisor fixes.
+- App: `/account` (password + TOTP two-factor), `/settings` (owner: require staff MFA, close/reopen months), void button on
+  import detail, `/statements` (printable per-ISO statement), residuals pagination, 12-month dashboard trend,
+  open-redirect fix on `?next=`, failed sign-in / sign-in / export audit, export + import rate limits,
+  deactivating a user also bans their sign-in, CSP + HSTS headers.
+- Verified locally: lint, typecheck, build, DB tests (112 checks incl. 44 new). Demo reset script covers the new tables and
+  restores the seed exactly. Not run: browser E2E and backup drill (no Docker / live DB in that session).
+- Deferred: saved column mappings per processor, multi-level splits, merchant bulk import.
+
 ### Not done yet
 1. **Supabase project.** Decision: create `merchant-bloom-demo` in the hospitality company (THC) org via the dashboard; the Skofi org is at its free limit. Previously: The Skofi org was at its free-plan limit, so **"The Edit" was paused** to free a slot (restore it from the dashboard when needed). Pausing may not have been enough: the retry still reported the limit while the pause was in progress.
 2. **Vercel project.** Creating a project in the Skofi team (`skofi1`) was refused with a 403 for the connector. Import the repo manually: Vercel → Skofi → Add New → Project.

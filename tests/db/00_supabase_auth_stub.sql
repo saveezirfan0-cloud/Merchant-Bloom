@@ -31,3 +31,8 @@ create or replace function auth.role() returns text language sql stable as $$
 $$;
 
 grant execute on function auth.uid(), auth.role() to anon, authenticated, service_role;
+
+create or replace function auth.jwt() returns jsonb language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb)
+$$;
+grant execute on function auth.jwt() to anon, authenticated, service_role;

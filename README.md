@@ -17,6 +17,10 @@ Merchant / ISO-partner / residuals CRM. Built with Next.js 15 and Supabase (Post
 | **Export** | CSV export of residuals and merchants. Exports run under the caller's RLS, so an ISO can only export their own rows. | E2E |
 | **Audit log** | Triggers record every change (who, when, before/after). Append-only. | DB tests |
 | **Independent backup + tested restore** | `pg_dump`-based backup to storage you control, a restore script, and an automated drill: backup → restore into an empty DB → verify a data fingerprint → verify RLS still works | `npm run backup:test-restore` |
+| **Least privilege inside roles** | Only the **owner** can move a merchant to another ISO or change a split (DB trigger + server check). Staff internal notes live in a separate staff-only table. House net is returned as `null` to ISO users by the database, not just hidden in the UI. | `tests/db/20_access_tightening.sql` |
+| **Month close & void** | The owner can close a month: imports, corrections and voids for it are then refused by the database. A wrong import can be **voided** with a reason: lines are flagged, never deleted, drop out of totals, and the corrected file can be imported. | DB tests |
+| **Account security** | Optional TOTP two-factor; the owner can require it for owner/staff (enforced in RLS via the JWT `aal` claim). New logins must replace their temporary password. Deactivating a user also blocks their sign-in. Sign-ins, failed sign-ins and exports are audited; exports and imports are rate-limited. CSP, HSTS and frame blocking headers. | DB tests |
+| **Partner statements** | Printable per-ISO monthly statement (print → PDF) with corrections and reasons listed. | `/statements` |
 | **Self-hosting** | Dockerfile (Next.js standalone) and docker-compose. The database is plain PostgreSQL migrations that run on Supabase Cloud or the open-source self-hosted Supabase. | `docker build` |
 
 ## Project layout

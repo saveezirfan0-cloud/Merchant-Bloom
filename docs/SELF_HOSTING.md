@@ -18,7 +18,10 @@ Suggested minimum: 2 vCPU, 4 GB RAM, 40 GB disk, Ubuntu 24.04, with Docker insta
    cp .env.example .env   # set POSTGRES_PASSWORD, JWT_SECRET, ANON_KEY, SERVICE_ROLE_KEY, SITE_URL, DISABLE_SIGNUP=true
    docker compose up -d
    ```
-2. **Schema.** `psql "postgresql://postgres:<POSTGRES_PASSWORD>@localhost:5432/postgres" -f supabase/migrations/20261217000001_core_schema.sql`
+2. **Schema.** Run every file in `supabase/migrations/` in name order:
+   ```bash
+   for f in supabase/migrations/*.sql; do psql "postgresql://postgres:<POSTGRES_PASSWORD>@localhost:5432/postgres" -v ON_ERROR_STOP=1 -f "$f"; done
+   ```
 3. **App.** From this repo, with `NEXT_PUBLIC_SUPABASE_URL` set to your Supabase API URL (e.g. `https://api.yourdomain.com`) in `.env`:
    ```bash
    docker compose up -d --build app

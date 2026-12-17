@@ -30,5 +30,12 @@ Before the call: run `scripts/reset-demo.sql` + `supabase/seed.sql` so December 
 - **Residuals → Export CSV** in Staff (all partners, with house net) vs Alpha (only Alpha rows, no house net).
 - **Backup:** show `npm run backup:test-restore` output, i.e. "RESTORE VERIFIED … ISO user sees N own merchants and 0 others on the restored copy".
 
+## 4b. Controls the owner has (optional, about 4 min)
+- **Statements:** Alpha → Statements → Print / save as PDF. Staff can pick any partner.
+- **Void a wrong import:** Owner → Imports → open the Dec 2026 Northline import → *Void this import* with a reason. Totals drop; the lines are still in the database; the same file can now be imported again.
+- **Close a month:** Owner → Settings → Close month *Dec 2026*. Then try a correction or an import for that month: the database refuses it. Reopen it (logged in the audit log).
+- **Staff can't move money:** as Staff, edit a merchant: the ISO partner and split fields are locked (owner only).
+- **Two-factor:** Your account → set up an authenticator app; the owner can then require it for all staff in Settings.
+
 ## 5. Ownership and hosting, about 4 min
 See `docs/CLIENT_ANSWERS.md`.

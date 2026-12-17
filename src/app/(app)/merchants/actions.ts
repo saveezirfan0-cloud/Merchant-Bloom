@@ -30,8 +30,16 @@ const schema = z.object({
   city: optional,
   state: optional,
   opened_on: optional,
-  notes: optional,
 });
+
+function readNotes(formData: FormData) {
+  return String(formData.get("notes") ?? "").trim().slice(0, 4000);
+}
+
+/** Internal notes live in a staff-only table (ISO users can never read them). */
+async function saveNotes(supabase: Awaited<ReturnType<typeof createClient>>, merchantId: string, notes: string) {
+  return supabase.from("merchant_notes").upsert({ merchant_id: merchantId, notes }, { onConflict: "merchant_id" });
+}
 
 function parse(formData: FormData) {
   const raw = Object.fromEntries(Object.keys(schema.shape).map((k) => [k, String(formData.get(k) ?? "")]));
@@ -52,19 +60,32 @@ export async function createMerchant(_prev: FormState, formData: FormData): Prom
   const supabase = await createClient();
   const { data, error } = await supabase.from("merchants").insert(parsed.data).select("id").single();
   if (error) return { error: error.code === "23505" ? "A merchant with this MID already exists." : error.message };
+  const notes = readNotes(formData);
+  if (notes) {
+    const { error: nErr } = await saveNotes(supabase, data.id, notes);
+    if (nErr) return { error: nErr.message };
+  }
   revalidatePath("/merchants");
   redirect(`/merchants/${data.id}`);
 }
 
 export async function updateMerchant(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  await requireRole("owner", "staff");
+  const s = await requireRole("owner", "staff");
   const parsed = parse(formData);
   if (!parsed.success) return { error: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.from("merchants").update(parsed.data).eq("id", id).select("id");
+  const update: Partial<typeof parsed.data> = { ...parsed.data };
+  if (!s.isOwner) {
+    // Moving revenue between ISOs is owner-only (the database refuses it too).
+    delete update.iso_partner_id;
+    delete update.split_pct_override;
+  }
+  const { data, error } = await supabase.from("merchants").update(update).eq("id", id).select("id");
   if (error) return { error: error.code === "23505" ? "A merchant with this MID already exists." : error.message };
   if (!data?.length) return { error: "You don't have permission to edit this merchant." };
+  const { error: nErr } = await saveNotes(supabase, id, readNotes(formData));
+  if (nErr) return { error: nErr.message };
   revalidatePath(`/merchants/${id}`);
   revalidatePath("/merchants");
   redirect(`/merchants/${id}`);
