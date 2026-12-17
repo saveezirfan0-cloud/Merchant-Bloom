@@ -19,7 +19,7 @@ export async function createUser(_prev: UserState, fd: FormData): Promise<UserSt
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Enter a valid email." };
   if (!ROLES.includes(role)) return { error: "Choose a role." };
   if (role === "iso" && !iso_partner_id) return { error: "ISO partner users must be linked to a partner." };
-  if (password.length < 10) return { error: "Temporary password must be at least 10 characters." };
+  if (password.length < 12) return { error: "Temporary password must be at least 12 characters." };
 
   const admin = createAdminClient();
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, app_metadata: { role, full_name } });
@@ -27,6 +27,7 @@ export async function createUser(_prev: UserState, fd: FormData): Promise<UserSt
   // Profile row is created by the database trigger; set the authoritative values.
   const { error: pErr } = await admin.from("profiles").upsert({
     id: data.user.id, email, full_name, role, iso_partner_id: role === "iso" ? iso_partner_id : null, active: true,
+    must_change_password: true,
   });
   if (pErr) return { error: pErr.message };
   revalidatePath("/users");
@@ -47,6 +48,17 @@ export async function updateAccess(userId: string, _prev: UserState, fd: FormDat
     .update({ role, iso_partner_id: role === "iso" ? iso_partner_id : null, active }).eq("id", userId).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Not permitted" };
+
+  // Deactivating also ends the person's sessions: a banned user can't refresh
+  // their token or sign in again. Reactivating lifts the ban.
+  let note = "";
+  if (env.hasServiceRoleKey()) {
+    const admin = createAdminClient();
+    const { error: banErr } = await admin.auth.admin.updateUserById(userId, { ban_duration: active ? "none" : "876000h" });
+    if (banErr) note = ` (sign-in block not updated: ${banErr.message})`;
+  } else if (!active) {
+    note = " (add SUPABASE_SERVICE_ROLE_KEY so deactivation also signs them out everywhere)";
+  }
   revalidatePath("/users");
-  return { ok: "Saved" };
+  return { ok: `Saved${note}` };
 }

@@ -18,4 +18,9 @@ for f in supabase/migrations/*.sql; do
 done
 echo "seeding demo data"
 "${PSQL[@]}" -d "$TEST_DB" -f supabase/seed.sql > /dev/null
-"${PSQL[@]}" -d "$TEST_DB" -f tests/db/10_security_and_integrity.sql 2>&1 | grep -vE "^\s*$" | sed -e "s/^psql:[^ ]* NOTICE:  //" -e "s/^NOTICE:  //"
+for f in tests/db/[1-9]*.sql; do
+  "${PSQL[@]}" -d "$TEST_DB" -f "$f" 2>&1 | grep -vE "^\s*$" | sed -e "s/^psql:[^ ]* NOTICE:  //" -e "s/^NOTICE:  //"
+  [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "FAILED in $f"; exit 1; }
+done
+echo ""
+echo "ALL DATABASE TESTS PASSED"

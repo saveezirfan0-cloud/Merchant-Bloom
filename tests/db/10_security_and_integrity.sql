@@ -35,6 +35,16 @@ begin
   get diagnostics n = row_count;
   return n;
 end $$;
+-- True when a write is refused outright (permission error) or silently affects 0 rows.
+create or replace function tests.blocked(stmt text) returns boolean language plpgsql as $$
+declare n int;
+begin
+  execute stmt;
+  get diagnostics n = row_count;
+  return n = 0;
+exception when others then
+  return true;
+end $$;
 grant usage on schema tests to anon, authenticated;
 grant execute on all functions in schema tests to anon, authenticated;
 
@@ -193,12 +203,12 @@ select tests.ok((select iso_payout from public.residuals_view where id = :'line_
   = round((:orig + 10) * (select split_pct from public.residual_lines where id = :'line_id') / 100, 2),
   'ISO split is calculated on the corrected amount');
 
-select tests.ok(tests.rows_affected(format('update public.residual_lines set original_amount = 1 where id = %L', :'line_id')) = 0
+select tests.ok(tests.blocked(format('update public.residual_lines set original_amount = 1 where id = %L', :'line_id'))
   and (select original_amount from public.residual_lines where id = :'line_id') = :orig,
   'Staff cannot overwrite an original amount via the API');
-select tests.ok(tests.rows_affected(format('delete from public.residual_lines where id = %L', :'line_id')) = 0,
+select tests.ok(tests.blocked(format('delete from public.residual_lines where id = %L', :'line_id')),
   'Staff cannot delete residual lines via the API');
-select tests.ok(tests.rows_affected(format('update public.residual_corrections set corrected_amount = 1 where residual_line_id = %L', :'line_id')) = 0
+select tests.ok(tests.blocked(format('update public.residual_corrections set corrected_amount = 1 where residual_line_id = %L', :'line_id'))
   and (select count(*) from public.residual_corrections where residual_line_id = :'line_id' and corrected_amount = 1) = 0,
   'Corrections cannot be edited');
 select tests.ok(tests.error_of(format(
@@ -217,7 +227,7 @@ select tests.ok(tests.error_of($q$insert into public.iso_partners (name, code) v
 
 select tests.ok((select count(*) from public.audit_log where table_name = 'residual_corrections') >= 2,
   'Corrections are written to the audit log');
-select tests.ok(tests.rows_affected('delete from public.audit_log') = 0, 'Staff cannot delete the audit log');
+select tests.ok(tests.blocked('delete from public.audit_log'), 'Staff cannot delete the audit log');
 commit;
 
 -- ===========================================================================
@@ -265,5 +275,4 @@ select tests.ok(tests.error_of('delete from public.residual_imports') like '%app
   'Deleting import batches is blocked at the database level');
 rollback;
 
-\echo ''
-\echo 'ALL DATABASE TESTS PASSED'
+\echo 'Security and integrity suite passed'

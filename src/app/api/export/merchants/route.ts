@@ -1,5 +1,6 @@
 import { toCsv } from "@/lib/csv";
 import { csvResponse, exportContext } from "@/lib/export";
+import { logEvent } from "@/lib/audit";
 import type { IsoPartner, Merchant } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -24,5 +25,6 @@ export async function GET() {
         partner?.default_split_pct, r.contact_name, r.contact_email, r.contact_phone, r.city, r.state, r.opened_on];
     }),
   );
+  await logEvent(supabase, "export", { kind: "merchants", rows: rows.length });
   return csvResponse(csv, `merchants_${new Date().toISOString().slice(0, 10)}.csv`);
 }

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { toCsv } from "@/lib/csv";
 import { toPeriod } from "@/lib/format";
 import { csvResponse, exportContext } from "@/lib/export";
+import { logEvent } from "@/lib/audit";
 import type { ResidualRow } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -28,5 +29,6 @@ export async function GET(req: NextRequest) {
     r.period.slice(0, 7), r.mid, r.dba_name, r.iso_partner_name ?? "Unassigned", r.processor, r.volume, r.transactions,
     r.original_amount, r.current_amount, r.correction_count, r.split_pct, r.iso_payout, ...(staff ? [r.house_net] : []), r.id,
   ]));
+  await logEvent(supabase, "export", { kind: "residuals", period, iso: staff ? iso : profile.iso_partner_id, rows: rows.length });
   return csvResponse(csv, `residuals_${period?.slice(0, 7) ?? "all"}.csv`);
 }

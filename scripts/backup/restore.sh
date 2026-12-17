@@ -39,6 +39,7 @@ PGOPTIONS="-c session_replication_role=replica" pg_restore --data-only --no-owne
 psql "$TARGET_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 <<'SQL' >/dev/null
 select setval(pg_get_serial_sequence('public.residual_corrections', 'id'), coalesce(max(id), 0) + 1, false) from public.residual_corrections;
 select setval(pg_get_serial_sequence('public.audit_log', 'id'), coalesce(max(id), 0) + 1, false) from public.audit_log;
+select setval(pg_get_serial_sequence('public.rate_limit_hits', 'id'), coalesce(max(id), 0) + 1, false) from public.rate_limit_hits;
 SQL
 
 if [ -f "$DUMP.manifest" ]; then

@@ -5,7 +5,7 @@ About 15 minutes.
 ## 1. Supabase project
 
 1. Create a project at supabase.com (choose a US East region for Eastern-time users).
-2. **SQL Editor → New query** → paste and run `supabase/migrations/20261217000001_core_schema.sql`.
+2. **SQL Editor → New query** → paste and run each file in `supabase/migrations/` in name order (`…0001_core_schema`, `…0002_harden_functions`, `…0003_access_tightening`).
    (Or with the CLI: `npx supabase link --project-ref <ref>` then `npx supabase db push`.)
 3. **For a demo instance only:** run `supabase/seed.sql` the same way. Skip it for production.
 4. **Authentication → Sign In / Providers → Email:** turn **off** "Allow new users to sign up".

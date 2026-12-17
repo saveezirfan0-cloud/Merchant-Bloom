@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, button, input, table } from "@/components/ui";
@@ -6,8 +7,9 @@ import { money, pct, periodLabel, toPeriod } from "@/lib/format";
 import type { IsoPartner, ResidualRow } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Residuals" };
+const PAGE_SIZE = 100;
 
-export default async function ResidualsPage({ searchParams }: { searchParams: Promise<{ period?: string; iso?: string; q?: string; corrected?: string }> }) {
+export default async function ResidualsPage({ searchParams }: { searchParams: Promise<{ period?: string; iso?: string; q?: string; corrected?: string; page?: string }> }) {
   const sp = await searchParams;
   const s = await getSession();
   const supabase = await createClient();
@@ -32,6 +34,14 @@ export default async function ResidualsPage({ searchParams }: { searchParams: Pr
     rows = (data ?? []) as ResidualRow[];
   }
   const sum = (k: keyof ResidualRow) => rows.reduce((a, r) => a + Number(r[k] ?? 0), 0);
+  // Totals cover every matching line; the table shows one page at a time.
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const page = Math.min(pages, Math.max(1, Number(sp.page) || 1));
+  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pageQs = (p: number) => new URLSearchParams({
+    ...(period ? { period: period.slice(0, 7) } : {}), ...(sp.iso ? { iso: sp.iso } : {}), ...(sp.q ? { q: sp.q } : {}),
+    ...(sp.corrected ? { corrected: sp.corrected } : {}), page: String(p),
+  }).toString();
   const exportQs = new URLSearchParams({ ...(period ? { period: period.slice(0, 7) } : {}), ...(sp.iso ? { iso: sp.iso } : {}) }).toString();
 
   return (
@@ -40,7 +50,10 @@ export default async function ResidualsPage({ searchParams }: { searchParams: Pr
         description={s.isIso
           ? "Your monthly residual statement. Corrected lines show the original imported amount alongside the corrected amount."
           : "Monthly residuals by merchant. Original amounts are never overwritten — click a line to see or add corrections."}
-        actions={<a href={`/api/export/residuals?${exportQs}`} className={button("secondary")}>Export CSV</a>} />
+        actions={<>
+          <Link href={`/statements?${exportQs}`} className={button("secondary")}>Statement</Link>
+          <a href={`/api/export/residuals?${exportQs}`} className={button("secondary")}>Export CSV</a>
+        </>} />
 
       <Card padded={false}>
         <form className="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
@@ -76,7 +89,7 @@ export default async function ResidualsPage({ searchParams }: { searchParams: Pr
                 {s.isStaff && <th className={table.thRight}>House net</th>}
               </tr></thead>
               <tbody>
-                {rows.map((r) => (
+                {shown.map((r) => (
                   <tr key={r.id} className={table.row}>
                     <td className={table.td}><TextLink href={`/residuals/${r.id}`}>{r.dba_name}</TextLink><div className="font-mono text-xs text-slate-400">{r.mid}</div></td>
                     {s.isStaff && <td className={table.td}>{r.iso_partner_name ?? <Badge tone="amber">Unassigned</Badge>}</td>}
@@ -94,7 +107,7 @@ export default async function ResidualsPage({ searchParams }: { searchParams: Pr
               </tbody>
               <tfoot>
                 <tr className="bg-slate-50 font-semibold text-slate-900">
-                  <td className={table.td} colSpan={s.isStaff ? 3 : 2}>Total · {rows.length} line(s)</td>
+                  <td className={table.td} colSpan={s.isStaff ? 3 : 2}>Total · {rows.length} line(s){pages > 1 ? " (all pages)" : ""}</td>
                   <td className={table.tdRight}>{money(sum("volume"))}</td>
                   <td className={table.tdRight}>{money(sum("original_amount"))}</td>
                   <td className={table.tdRight}>{money(sum("current_amount"))}</td>
@@ -106,6 +119,15 @@ export default async function ResidualsPage({ searchParams }: { searchParams: Pr
             </table>
           </div>
         ) : <EmptyState title="No residuals for this selection" />}
+        {pages > 1 && (
+          <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-sm">
+            <span className="text-slate-500">Page {page} of {pages} · showing {shown.length} of {rows.length}</span>
+            <div className="flex gap-2">
+              {page > 1 && <Link className={button("secondary")} href={`?${pageQs(page - 1)}`}>Previous</Link>}
+              {page < pages && <Link className={button("secondary")} href={`?${pageQs(page + 1)}`}>Next</Link>}
+            </div>
+          </div>
+        )}
       </Card>
     </>
   );

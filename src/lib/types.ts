@@ -7,6 +7,7 @@ export type Profile = {
   role: AppRole | null;
   iso_partner_id: string | null;
   active: boolean;
+  must_change_password: boolean;
   created_at: string;
 };
 
@@ -35,7 +36,6 @@ export type Merchant = {
   city: string | null;
   state: string | null;
   opened_on: string | null;
-  notes: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -59,7 +59,8 @@ export type ResidualRow = {
   correction_count: number;
   last_corrected_at: string | null;
   iso_payout: number;
-  house_net: number;
+  /** null for ISO users: the database hides it from them */
+  house_net: number | null;
   created_at: string;
   source_row: number | null;
 };
@@ -79,6 +80,9 @@ export type ResidualImport = {
   issues: { row: number | null; mid: string | null; type: string; message: string }[];
   imported_by: string | null;
   created_at: string;
+  voided_at: string | null;
+  voided_by: string | null;
+  void_reason: string | null;
 };
 
 export type Correction = {

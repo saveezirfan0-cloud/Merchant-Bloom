@@ -7,6 +7,16 @@ delete from public.residual_corrections;
 delete from public.residual_lines;
 delete from public.residual_imports;
 delete from public.audit_log;
+-- Tables added by 20261217000003_access_tightening (skip if not yet migrated).
+do $$ begin
+  if to_regclass('public.merchant_notes') is not null then
+    delete from public.merchant_notes;
+    delete from public.period_locks;
+    delete from public.rate_limit_hits;
+    update public.app_settings set require_staff_mfa = false;
+    update public.profiles set must_change_password = false where email like '%.demo@example.com';
+  end if;
+end $$;
 delete from public.merchants where id not in (select id from public.merchants where mid like '8410%');
 commit;
 -- Now run supabase/seed.sql again (it skips partners/merchants that already exist).

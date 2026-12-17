@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { parseResidualCsv } from "@/lib/csv";
 import { fileFingerprint } from "@/lib/hash";
 import { toPeriod } from "@/lib/format";
+import { allowRate } from "@/lib/audit";
 
 export type ImportState = {
   error?: string;
@@ -46,6 +47,7 @@ export async function importResiduals(_prev: ImportState, formData: FormData): P
   if (!parsed.rows.length) return { error: "The file has no data rows." };
 
   const supabase = await createClient();
+  if (!(await allowRate(supabase, "import", 30, 600))) return { error: "Too many imports in a short time. Wait a few minutes and try again." };
   const { data, error } = await supabase.rpc("import_residuals", {
     p_file_name: file.name,
     p_file_sha256: fileFingerprint(text),
@@ -59,4 +61,22 @@ export async function importResiduals(_prev: ImportState, formData: FormData): P
   revalidatePath("/residuals");
   revalidatePath("/dashboard");
   return { result: data as ImportState["result"], fileName: file.name };
+}
+
+export type VoidState = { error?: string; ok?: string };
+
+export async function voidImport(importId: string, _prev: VoidState, fd: FormData): Promise<VoidState> {
+  await requireRole("owner");
+  const reason = String(fd.get("reason") ?? "").trim().slice(0, 500);
+  if (reason.length < 3) return { error: "Give a short reason (it goes in the audit log)." };
+  if (fd.get("confirm") !== "on") return { error: "Tick the box to confirm." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("void_import", { p_import_id: importId, p_reason: reason });
+  if (error) return { error: error.message };
+  revalidatePath("/imports");
+  revalidatePath(`/imports/${importId}`);
+  revalidatePath("/residuals");
+  revalidatePath("/dashboard");
+  const n = (data as { lines_voided?: number } | null)?.lines_voided ?? 0;
+  return { ok: `Import voided. ${n} line${n === 1 ? "" : "s"} excluded from totals; nothing was deleted.` };
 }
