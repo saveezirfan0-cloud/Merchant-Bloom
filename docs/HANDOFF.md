@@ -14,7 +14,7 @@ _Last updated 2026-12-17_
 - **Corrections preserve the original.** `original_amount` is immutable (enforced by trigger), and corrections are append-only with a required reason, author and time.
 - **Splits.** Each partner has a default %, and a merchant can override it. The split is snapshotted per line at import.
 - **CSV exports** (respect RLS), an **audit log**, and **backup / restore / restore-drill scripts**.
-- Dockerfile and docker-compose for self-hosting, plus GitHub Actions for CI (lint/typecheck/build/DB tests) and a nightly backup.
+- Dockerfile and docker-compose for self-hosting, plus GitHub Actions for CI (lint/typecheck/build/DB tests). Backups use Supabase's daily backups (no GitHub backup job).
 - Synthetic seed: 3 ISO partners, 34 merchants, 6 months of residuals, and sample CSVs in `samples/` for the live demo.
 - Docs: `README.md`, `docs/DEPLOYMENT.md`, `docs/SELF_HOSTING.md`, `docs/DEMO_SCRIPT.md`, `docs/CLIENT_ANSWERS.md`, and 15 screenshots in `docs/screenshots/`.
 
@@ -59,8 +59,9 @@ Vladimir's test found that a staff correction changed the residual and payout im
 - App: `/approvals` (badge in nav), propose/approve/reject/withdraw on residual and merchant pages, owner-only exports (403 for
   staff), owner-only merchant delete (only with no residuals), MFA policy Optional / Staff / Everyone, line type column
   everywhere, audit labels for sign-ins and downloads, sample `4_northline_fees_2026-12_multi_line.csv`.
-- Backup: restore fixed (migration-seeded `app_settings` row collided with the restored one); nightly workflow now also
-  restores into a fresh PostgreSQL and verifies.
+- Backup: Supabase daily backups (decision 2026-12-17: no GitHub backup job; workflow removed). Restore drill = restore
+  into a new Supabase project, compare `scripts/backup/manifest.sql`, run `verify:isolation`. Manual `pg_dump` scripts kept
+  (restore bug fixed: migration-seeded `app_settings` row collided with the restored one).
 - Verified locally against a full Supabase stack: DB tests (3 suites), all E2E checks, backup drill, MFA-for-all in browser + API,
   reset script restores the exact seed.
 
@@ -138,7 +139,7 @@ PHASE 2: TIGHTEN (after I approve)
   adjustment lines referencing the original.
 - Performance advisor fixes: indexes on profiles.iso_partner_id, residual_corrections.created_by,
   residual_imports.imported_by; (select auth.uid()) in policies; split iso_partners_owner_write.
-- Backups: enable the nightly workflow (BACKUP_DATABASE_URL secret), encrypt backups at rest,
+- Backups: Supabase daily backups on Pro (consider PITR); monthly restore drill into a new project, encrypt any manual dumps at rest,
   retention policy, monthly scheduled restore drill that fails loudly; document restore time.
 
 DELIVERABLES: small commits per item; update README, docs/SELF_HOSTING.md, docs/DEMO_SCRIPT.md and

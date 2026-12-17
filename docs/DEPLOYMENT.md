@@ -37,9 +37,15 @@ npm run verify:isolation     # should print ALL ISOLATION CHECKS PASSED
 
 ## 4. Backups
 
-Add the repository secret `BACKUP_DATABASE_URL` (Supabase → Project Settings → Database → Connection string → *Session pooler*). The **Nightly backup** GitHub Action then stores a `pg_dump` every night. You can also run `npm run backup` from any machine that has `postgresql-client-17`.
+Backups use **Supabase's automatic daily backups** (Pro plan: Supabase → Database → Backups). There is no GitHub backup job. For finer recovery (restore to any minute), add Point-in-Time Recovery in the same screen.
 
-To prove restores work, run the drill against any empty Postgres 17 server:
+**Restore drill** (do it once before go-live, then monthly, and record how long it took):
+1. Supabase → Database → Backups → pick the latest backup → **Restore to a new project**. Production is not touched.
+2. In both projects' SQL editor, run `scripts/backup/manifest.sql`. Every count and total must match.
+3. Point the isolation check at the new project and run it: `NEXT_PUBLIC_SUPABASE_URL=<new project url> NEXT_PUBLIC_SUPABASE_ANON_KEY=<its publishable key> npm run verify:isolation`. Every check must pass (each ISO still sees only its own merchants).
+4. Pause or delete the drill project afterwards.
+
+**Optional extra copy outside Supabase:** `npm run backup` (needs `DATABASE_URL` and `postgresql-client-17`) writes a `pg_dump` you can keep on storage Merchant Bloom controls. `npm run backup:test-restore` restores such a dump into any empty Postgres 17 server and runs the same checks:
 
 ```bash
 SOURCE_DATABASE_URL=<supabase url> SCRATCH_SERVER_URL=postgresql://postgres:pw@localhost:5432/postgres npm run backup:test-restore

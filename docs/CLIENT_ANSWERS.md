@@ -14,8 +14,7 @@ The complete source code in a GitHub repository owned by you: app, database sche
 |---|---|---|
 | Supabase Pro | PostgreSQL database, user login, API, daily backups (7-day retention), 8 GB DB | ~$25 |
 | Vercel Pro | Web app hosting, SSL, deployments (Hobby is non-commercial only) | ~$20 per member |
-| Independent backups | Nightly `pg_dump` via GitHub Actions (free tier) or your own server | $0 |
-| **Total** | | **~$45/month** |
+| **Total** | | **~$45/month** (daily backups included in Supabase Pro) |
 
 Self-hosted option: the cost is your server only (roughly $20–40/month for a 2 vCPU / 4 GB VPS).
 
@@ -23,7 +22,7 @@ Self-hosted option: the cost is your server only (roughly $20–40/month for a 2
 No per-user or per-partner fees in the software. Supabase Pro includes 100,000 monthly active users. Costs would only grow if data volume exceeded the included database size (8 GB, far beyond years of monthly residual files), or with extra Vercel team seats.
 
 **Does the pilot include the full merchant/ISO + residual scope?**
-The current demo ($350) covers: two read-only ISO accounts with database-level (API/URL) isolation; owner, staff and ISO roles; CSV residual import with duplicate prevention (same file, re-exported file) and multiple legitimate lines per MID per month; per-merchant split overrides; original-preserving corrections; staff proposals that only the owner can approve; owner-only full exports, deletion and approvals; sign-in, change and download logs; mandatory two-factor for all roles; and a nightly independent backup that is restored into a fresh database and verified.
+The current demo ($350) covers: two read-only ISO accounts with database-level (API/URL) isolation; owner, staff and ISO roles; CSV residual import with duplicate prevention (same file, re-exported file) and multiple legitimate lines per MID per month; per-merchant split overrides; original-preserving corrections; staff proposals that only the owner can approve; owner-only full exports, deletion and approvals; sign-in, change and download logs; mandatory two-factor for all roles; and Supabase daily backups, with a restore drill into a fresh Supabase project that is checked against production.
 
 Anything beyond that (the full CRM, a referral status-only portal, 24/7 inbox monitoring) is quoted separately based on scope.
 

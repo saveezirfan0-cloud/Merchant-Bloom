@@ -50,10 +50,11 @@ Each section maps to one of Vladimir's requests.
 3. Sign in as **Alpha**: she is sent to set up two-factor and sees **no data** until she does. This is enforced in the database (JWT `aal2`), not just the screen.
 4. Set the policy back to *Optional* after the demo (or run the reset script).
 
-## 7. Independent daily backup, restored into a fresh environment, about 5 min
-- Nightly GitHub Action (`.github/workflows/backup.yml`): `pg_dump` of the database **and** a restore drill into a brand-new empty PostgreSQL, then checks the data fingerprint matches and that partner isolation still holds on the restored copy.
-- Live on the call: run `npm run backup:test-restore` (needs `SOURCE_DATABASE_URL` and a scratch server) and show *"RESTORE VERIFIED … ISO user sees 14 own merchants and 0 others"* and *"BACKUP/RESTORE TEST PASSED"*.
-- Or open the latest workflow run in GitHub → Actions and show the same lines.
+## 7. Daily backup, restored into a fresh environment, about 5 min
+- Supabase takes an automatic **daily backup** of the database (Supabase → Database → Backups). It is separate from the app and runs whether or not anyone is logged in.
+- Show the restore drill done before the call: a backup restored into a **brand-new Supabase project** ("Restore to new project"). In that project, `scripts/backup/manifest.sql` gives the same counts and totals as production, and `npm run verify:isolation` (pointed at the new project) passes: each ISO still sees only its own merchants.
+- Point out what is restored: all residuals, corrections, proposals, audit log and logins (hashed passwords).
+- Extra copy outside Supabase, if wanted: `npm run backup` writes a `pg_dump` file to storage Merchant Bloom controls.
 
 ## 8. Ownership, access and documents, about 2 min
 - Production Supabase, Vercel (or own server), GitHub repo and keys are created in **Merchant Bloom's** name. The developer gets temporary access only when invited and is removed after each job.
