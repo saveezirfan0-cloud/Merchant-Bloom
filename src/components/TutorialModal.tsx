@@ -55,11 +55,11 @@ export function TutorialModal({ kind, userId }: { kind: TutorialKind; userId: st
       <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="tutorial-title"
         className="max-h-[calc(100vh-2rem)] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl outline-none" data-tutorial-modal>
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
-          <div>
+          <div className="min-w-0">
             <h2 id="tutorial-title" className="text-lg font-semibold text-slate-900">{v.title}</h2>
             <p className="text-sm text-slate-500">A narrated tour of the screens you&apos;ll use, {v.length}. Captions are on; use the CC button to turn them off.</p>
           </div>
-          <button onClick={close} aria-label="Close tutorial" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <button onClick={close} aria-label="Close tutorial" className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
             <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 5l10 10M15 5L5 15" strokeLinecap="round" /></svg>
           </button>
         </div>
@@ -68,7 +68,7 @@ export function TutorialModal({ kind, userId }: { kind: TutorialKind; userId: st
           <track kind="captions" src={v.captions} srcLang="en" label="English" default />
           Your browser can&apos;t play this video.
         </video>
-        <div className="flex items-center justify-between gap-4 px-6 py-3">
+        <div className="flex flex-col gap-3 px-6 py-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-slate-500">You can watch this again any time from <b>Watch the tutorial</b> in the sidebar.</p>
           <button onClick={close} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
             Start using Merchant Bloom
