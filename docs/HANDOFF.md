@@ -115,3 +115,94 @@ Read docs/HANDOFF.md. Prepare Merchant Bloom for production data:
   restore time.
 - Verify `docker build` + docker-compose on a clean machine and update docs/SELF_HOSTING.md with exact steps.
 ```
+
+### 5. Security and access tightening, plus improvements
+```
+You are improving Merchant Bloom CRM (Next.js 15 + Supabase). Read README.md, docs/HANDOFF.md,
+docs/CLIENT_ANSWERS.md, supabase/migrations/*, tests/db/*, tests/e2e/walkthrough.mjs and
+scripts/verify-isolation.ts before changing anything.
+
+CLIENT REQUIREMENTS (non-negotiable — every change must keep these true and tested):
+1. Two+ read-only ISO partners; each sees ONLY its own merchants and residuals — including via a
+   direct link, the REST API (/rest/v1), RPC, CSV export, or any query string trick.
+2. Roles: owner (everything), staff editor (merchants, imports, corrections, exports), ISO (read-only).
+3. CSV residual import with ISO splits; importing the same file twice, or a re-exported copy, must
+   not duplicate anything.
+4. Corrections never overwrite the original amount; full history (who/when/why) is kept.
+5. Export; a tested, independent backup + restore; self-hostable on the client's own server with
+   no dependency on our accounts.
+
+ENVIRONMENT RULES
+- Live demo: Supabase project ref mmwwvxpwqoyhuzyqbxnd (org "The Hospitality Company"),
+  Vercel project merchant-bloom (team Skofi, https://merchant-bloom.vercel.app).
+- Never touch any other Supabase project (skofi-portal, THC Portal, etc.) or the "Al Das" org.
+- Every DB change is a NEW numbered migration in supabase/migrations. Never edit applied ones.
+- Workflow per change: write migration → add tests in tests/db (and tests/e2e if UI) → run
+  `npm run lint && npm run typecheck && npm run build && npm run test:db` locally → only then
+  apply to the live project via the Supabase connector → run get_advisors (security + performance)
+  → `npm run verify:isolation` and `BASE_URL=https://merchant-bloom.vercel.app npm run test:e2e`
+  → reset demo data to the seed afterwards (scripts/reset-demo.sql + supabase/seed.sql, or delete
+  only rows created after a recorded timestamp).
+- Never print, commit or ask me to paste secrets. Demo data stays synthetic.
+
+PHASE 1 — AUDIT FIRST (report to me before fixing; rank by severity)
+Review RLS, grants, SECURITY DEFINER functions, views, server actions, API routes, middleware
+and exports, and attack each client requirement as a signed-in ISO user with only the anon key
+and its own JWT. Specifically check and report:
+- Column-level leaks to ISO users through /rest/v1: merchants.notes / split_pct_override /
+  contact fields, residuals_view.house_net, iso_partners fields, residual_imports, audit_log.
+  The UI hides some of these but the API may not. Decide what an ISO should see and enforce it
+  in the database (separate ISO-safe views with security_invoker, or column grants), not the UI.
+- Whether the merchant detail page shows internal notes to ISO users.
+- Every table/view/function reachable by `authenticated` and `anon` via PostgREST; whether
+  ISO users need direct table SELECT at all, or only narrow views.
+- Server actions and /api/export/*: every one must re-check role server-side, validate input
+  with zod, and never trust hidden form fields or query params for scope.
+- Uses of the service-role (admin) client: must be limited to owner-only user management,
+  with the caller's role checked first.
+- Open redirects via /login?next=, CSRF on server actions, CSV/formula injection in exports,
+  file upload size/type limits on imports, error messages leaking internals.
+- Auth settings: public sign-ups, password strength, leaked-password protection, email
+  confirmation, session lifetime, rate limits.
+
+PHASE 2 — TIGHTEN (after I approve the Phase 1 list)
+- ISO-safe access layer: ISO users read only through restricted views/columns; revoke direct
+  table access where not needed. Add DB tests proving each blocked column/table returns
+  nothing or a permission error for ISO, and still works for staff/owner.
+- Least privilege for staff: staff cannot change roles, partners, splits on partners, or delete
+  anything; only owner can change a merchant's ISO assignment or split override (log it).
+- Owner/staff MFA (Supabase TOTP) required to reach the app (check AAL in middleware); ISO
+  optional. Replace "temporary password" user creation with email invite + forced password set.
+- Deactivating a user takes effect immediately (RLS already checks profiles.active — add a test
+  that an active session loses access the moment it is deactivated; sign out other sessions).
+- Audit: log sign-ins, failed sign-ins, exports (who, what filter, row count), and user/role
+  changes, in the append-only audit_log. ISO users never see audit data. Owner-only audit
+  export.
+- Rate-limit login, import and export (per user + per IP); cap import rows and file size.
+- Security headers: strict Content-Security-Policy (nonce-based), HSTS, frame-ancestors none,
+  Referrer-Policy, Permissions-Policy. Verify no inline-script breakage.
+- Period close/lock: owner locks a month; DB refuses imports/corrections into locked periods;
+  later fixes become adjustment lines referencing the original (keeps requirement 4).
+- Fix the performance advisor items: indexes on profiles.iso_partner_id,
+  residual_corrections.created_by, residual_imports.imported_by; use (select auth.uid()) in
+  policies; split iso_partners_owner_write into separate insert/update/delete policies.
+- Backups: nightly backup workflow enabled with BACKUP_DATABASE_URL secret, backup files
+  encrypted (age/gpg) at rest, retention policy, and a monthly scheduled restore drill
+  (scripts/backup/test-restore.sh) that fails loudly. Document restore time.
+
+PHASE 3 — PRODUCT IMPROVEMENTS (after Phase 2 is green)
+- Per-ISO monthly statement page + PDF showing original vs corrected amounts with reasons.
+- Saved per-processor column mappings with a preview/confirm step before import commits.
+- Import rollback: owner can void a whole import (lines hidden, never deleted; audited).
+- Dashboard: month-over-month trend per ISO, top merchants, unassigned MIDs needing action.
+- Search/filter/pagination on merchants and residuals; CSV export respects the filters.
+- Multi-level splits (agents/sub-ISOs) snapshotted at import.
+- Accessibility pass (keyboard, labels, contrast) and mobile layout check.
+
+DELIVERABLES
+- Small, reviewable commits per item; update README, docs/SELF_HOSTING.md, docs/DEMO_SCRIPT.md
+  and docs/HANDOFF.md (status + test results).
+- Final report: what changed, the threat each change closes, test evidence (DB tests,
+  verify:isolation, E2E on the live URL), advisor results, and anything left open.
+- Confirm docker build + docker-compose still work for self-hosting.
+```
