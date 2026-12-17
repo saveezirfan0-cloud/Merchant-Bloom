@@ -26,6 +26,14 @@ _Last updated 2026-12-17_
 - Lint, typecheck and build are clean
 - **Not verified:** `docker build`. The sandbox blocked npm inside Docker. The standalone server it runs was verified directly.
 
+### Live Supabase project (2026-12-17)
+- **Project:** `merchant-bloom-demo`, ref `mmwwvxpwqoyhuzyqbxnd`, org **The Hospitality Company**, us-east-1
+- **URL:** https://mmwwvxpwqoyhuzyqbxnd.supabase.co
+- Both migrations applied (`core_schema`, `harden_functions`). Seed loaded: 3 partners, 36 merchants, 12 imports, 212 lines ($136,302.72), 2 corrections. Matches `supabase/seed.sql` exactly.
+- Security advisor: only the 5 intended "signed-in users can execute" warnings remain (RLS helpers and `import_residuals`, which checks staff role itself).
+- Performance advisor, left for hardening: index `profiles.iso_partner_id`, `residual_corrections.created_by` and `residual_imports.imported_by`; wrap `auth.uid()` in `(select auth.uid())` in `profiles_select`; split `iso_partners_owner_write` into insert/update/delete.
+- **Still to do:** disable sign-ups and set the Site URL in Auth settings, run `npm run demo:users` (needs the service_role key in `.env.local`), run `npm run verify:isolation`, then add the Vercel env vars and deploy.
+
 ### Not done yet
 1. **Supabase project.** Decision: create `merchant-bloom-demo` in the hospitality company (THC) org via the dashboard; the Skofi org is at its free limit. Previously: The Skofi org was at its free-plan limit, so **"The Edit" was paused** to free a slot (restore it from the dashboard when needed). Pausing may not have been enough: the retry still reported the limit while the pause was in progress.
 2. **Vercel project.** Creating a project in the Skofi team (`skofi1`) was refused with a 403 for the connector. Import the repo manually: Vercel → Skofi → Add New → Project.
