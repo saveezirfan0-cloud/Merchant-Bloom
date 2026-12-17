@@ -27,7 +27,7 @@ _Last updated 2026-12-17_
 - **Not verified:** `docker build`. The sandbox blocked npm inside Docker. The standalone server it runs was verified directly.
 
 ### Not done yet
-1. **Supabase project.** `merchant-bloom-demo` hasn't been created. The Skofi org was at its free-plan limit, so **"The Edit" was paused** to free a slot (restore it from the dashboard when needed). Pausing may not have been enough: the retry still reported the limit while the pause was in progress.
+1. **Supabase project.** Decision: create `merchant-bloom-demo` in the hospitality company (THC) org via the dashboard; the Skofi org is at its free limit. Previously: The Skofi org was at its free-plan limit, so **"The Edit" was paused** to free a slot (restore it from the dashboard when needed). Pausing may not have been enough: the retry still reported the limit while the pause was in progress.
 2. **Vercel project.** Creating a project in the Skofi team (`skofi1`) was refused with a 403 for the connector. Import the repo manually: Vercel → Skofi → Add New → Project.
 3. **Client reply.** Before replying, fix the cost quote (Supabase Pro ≈ $25/mo; Vercel Hobby is non-commercial, so Pro ≈ $20 → ≈ $45/mo). Also decide whether $350 really covers this scope.
 
@@ -41,22 +41,33 @@ _Last updated 2026-12-17_
 
 Run these in a Claude Code session with this repo, the Supabase connector (Skofi org) and the Vercel connector (Skofi team).
 
-### 1. Finish deployment
+### 1. Finish deployment (hospitality company org)
 ```
-Read docs/HANDOFF.md and README.md in this repo first.
-Goal: get the Merchant Bloom demo live.
-1. In the Supabase "Skofi" org, check whether the project "merchant-bloom-demo" exists. If not, create it in us-east-1
-   (if the free-plan limit blocks it, stop and ask me — never pause or touch "skofi-portal").
-2. Wait for ACTIVE_HEALTHY, then apply supabase/migrations/20261217000001_core_schema.sql as a migration,
-   then run supabase/seed.sql. Run get_advisors (security) and report anything flagged.
-3. Tell me to set: Auth → disable "Allow new users to sign up", and give me the anon + service_role keys location.
-4. Once I've put the keys in .env.local, run `npm run demo:users` and `npm run verify:isolation` against the new project.
-5. In the Vercel "Skofi" team, link the GitHub repo saveezirfan0-cloud/Merchant-Bloom (project "merchant-bloom") — if the
-   connector gets a 403, tell me to import it manually — and set env vars NEXT_PUBLIC_SUPABASE_URL,
-   NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY (sensitive), NEXT_PUBLIC_DEMO_MODE=true. Deploy and
-   check the runtime logs; then set the Supabase Auth Site URL to the deployment URL.
-6. Smoke-test the live URL with the E2E script: BASE_URL=<url> npm run test:e2e (install playwright as a dev dependency
-   first). Report pass/fail per check. Then reset demo data with scripts/reset-demo.sql + supabase/seed.sql.
+Read docs/HANDOFF.md and README.md in this repo first. Goal: get the Merchant Bloom demo live.
+
+Context: the Supabase project "merchant-bloom-demo" lives in the hospitality company (THC) org, not Skofi.
+I created it in the dashboard (us-east-1) and connected a Supabase connector for it. Vercel project
+"merchant-bloom" is imported manually in the Skofi team from saveezirfan0-cloud/Merchant-Bloom.
+
+Rules: only touch the merchant-bloom-demo project. Never touch skofi-portal, any other THC project
+(THC Portal, Property Tracker, Staffing Demo) or the "Al Das" org. Never commit .env.local or print
+the service_role key.
+
+1. Confirm the connector points at merchant-bloom-demo (check project name + empty public schema) and
+   that status is ACTIVE_HEALTHY. If it shows any other project, stop and tell me.
+2. Apply supabase/migrations/20261217000001_core_schema.sql as a migration, then run supabase/seed.sql.
+   Check counts: 3 iso_partners, 36 merchants, 12 residual_imports, 2 residual_corrections.
+3. Run security + performance advisors; fix anything in our schema, report the rest.
+4. Tell me to: disable "Allow new users to sign up" in Auth, set Site URL to the Vercel URL, and copy
+   the project URL, anon key and service_role key into .env.local (I paste them, not you in chat).
+5. Then run: npm run demo:users && npm run verify:isolation — both must pass against the live project.
+6. Give me the exact Vercel env vars to add (Production + Preview): NEXT_PUBLIC_SUPABASE_URL,
+   NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY (sensitive), NEXT_PUBLIC_DEMO_MODE=true.
+   After I redeploy, check the deployment build + runtime logs via the Vercel connector.
+7. Smoke-test the live URL: add playwright as a devDependency, run BASE_URL=<url> npm run test:e2e,
+   report each check. Then reset demo data (scripts/reset-demo.sql + supabase/seed.sql) and re-run
+   npm run demo:users so the demo starts clean.
+8. Update docs/HANDOFF.md "Where things stand" with the live URL and project ref; commit and push.
 ```
 
 ### 2. Draft the client reply
