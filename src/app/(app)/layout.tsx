@@ -6,6 +6,7 @@ import { Logo } from "@/components/Logo";
 import { Badge } from "@/components/ui";
 import { roleLabel } from "@/lib/format";
 import { signOut } from "@/app/login/actions";
+import { OpenTutorialButton, TutorialModal } from "@/components/TutorialModal";
 
 export const dynamic = "force-dynamic";
 
@@ -60,12 +61,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </div>
             {s.partner && <div className="mt-2 text-xs text-slate-400">{s.partner.name}</div>}
           </div>
-          <Link href="/account" className="mt-3 block rounded-lg px-2 py-1.5 text-xs text-slate-400 hover:bg-white/5 hover:text-white">Your account &amp; two-factor</Link>
+          <OpenTutorialButton className="mt-3 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-emerald-300 hover:bg-white/5 hover:text-emerald-200" />
+          <Link href="/account" className="block rounded-lg px-2 py-1.5 text-xs text-slate-400 hover:bg-white/5 hover:text-white">Your account &amp; two-factor</Link>
           <form action={signOut}>
             <button className="w-full rounded-lg px-2 py-1.5 text-left text-xs text-slate-400 hover:bg-white/5 hover:text-white">Sign out</button>
           </form>
         </div>
       </aside>
+      <TutorialModal kind={s.isIso ? "partner" : "team"} userId={s.userId} />
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8 print:max-w-none print:p-0">{children}</main>
     </div>
   );

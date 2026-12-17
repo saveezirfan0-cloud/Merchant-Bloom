@@ -22,6 +22,7 @@ let failures = 0;
 const check = (ok, msg) => { console.log(`${ok ? "PASS" : "FAIL"}  ${msg}`); if (!ok) failures++; };
 
 const browser = await chromium.launch();
+const tutorialSeen = [];
 async function login(email) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
@@ -29,6 +30,10 @@ async function login(email) {
   await page.fill("#email", email);
   await page.fill("#password", PASSWORD);
   await Promise.all([page.waitForURL(/\/dashboard/), page.click("button[type=submit]")]);
+  // First sign-in shows the tutorial video; check it, then dismiss it (it stays dismissed for this user).
+  const tutorial = page.locator("[data-tutorial-modal]");
+  await tutorial.waitFor({ timeout: 5000 }).catch(() => {});
+  if (await tutorial.count()) { tutorialSeen.push(email); await page.getByRole("button", { name: "Close tutorial" }).click(); }
   return { ctx, page };
 }
 const shot = (page, name, full = false) => page.screenshot({ path: join(shots, `${name}.png`), fullPage: full });
@@ -185,6 +190,19 @@ await owner.page.goto(`${BASE}/users`);
 await shot(owner.page, "14-owner-users");
 await owner.page.goto(`${BASE}/partners`);
 await shot(owner.page, "15-owner-partners");
+
+check(tutorialSeen.length === 4, `Tutorial popup shown on first sign-in (${tutorialSeen.length}/4 users)`);
+{
+  await owner.page.reload();
+  check(!(await owner.page.locator("[data-tutorial-modal]").count()), "Tutorial does not reopen once dismissed");
+  await owner.page.getByRole("button", { name: "Watch the tutorial" }).click();
+  check((await owner.page.locator("[data-tutorial-modal] video source").getAttribute("src")) === "/tutorial/team-tour.mp4", "Owner can reopen the team tutorial from the sidebar");
+  const vid = await owner.page.request.get(`${BASE}/tutorial/team-tour.mp4`, { headers: { Range: "bytes=0-1023" } });
+  check(vid.ok(), `Tutorial video is served (HTTP ${vid.status()})`);
+  await shot(owner.page, "16-tutorial-popup");
+  await alpha.page.getByRole("button", { name: "Watch the tutorial" }).click();
+  check((await alpha.page.locator("[data-tutorial-modal] video source").getAttribute("src")) === "/tutorial/partner-tour.mp4", "ISO partner gets the partner tutorial");
+}
 
 await browser.close();
 console.log(failures ? `\n${failures} CHECK(S) FAILED` : "\nALL END-TO-END CHECKS PASSED");
