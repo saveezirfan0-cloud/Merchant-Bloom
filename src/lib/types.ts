@@ -1,0 +1,92 @@
+export type AppRole = "owner" | "staff" | "iso";
+
+export type Profile = {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: AppRole | null;
+  iso_partner_id: string | null;
+  active: boolean;
+  created_at: string;
+};
+
+export type IsoPartner = {
+  id: string;
+  name: string;
+  code: string;
+  contact_name: string | null;
+  contact_email: string | null;
+  default_split_pct: number;
+  created_at: string;
+};
+
+export type Merchant = {
+  id: string;
+  mid: string;
+  dba_name: string;
+  legal_name: string | null;
+  iso_partner_id: string | null;
+  processor: string | null;
+  status: "pending" | "active" | "inactive" | "closed";
+  split_pct_override: number | null;
+  contact_name: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  city: string | null;
+  state: string | null;
+  opened_on: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ResidualRow = {
+  id: string;
+  import_id: string;
+  merchant_id: string;
+  mid: string;
+  dba_name: string;
+  iso_partner_id: string | null;
+  iso_partner_name: string | null;
+  iso_partner_code: string | null;
+  processor: string;
+  period: string;
+  volume: number | null;
+  transactions: number | null;
+  split_pct: number;
+  original_amount: number;
+  current_amount: number;
+  correction_count: number;
+  last_corrected_at: string | null;
+  iso_payout: number;
+  house_net: number;
+  created_at: string;
+  source_row: number | null;
+};
+
+export type ResidualImport = {
+  id: string;
+  file_name: string;
+  file_sha256: string;
+  processor: string;
+  period: string;
+  total_rows: number;
+  inserted_rows: number;
+  duplicate_rows: number;
+  error_rows: number;
+  new_merchants: number;
+  inserted_amount: number;
+  issues: { row: number | null; mid: string | null; type: string; message: string }[];
+  imported_by: string | null;
+  created_at: string;
+};
+
+export type Correction = {
+  id: number;
+  residual_line_id: string;
+  previous_amount: number;
+  corrected_amount: number;
+  reason: string;
+  created_by: string | null;
+  created_at: string;
+};

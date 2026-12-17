@@ -1,36 +1,73 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Merchant Bloom CRM
 
-## Getting Started
+Merchant / ISO-partner / residuals CRM. Built with Next.js 15 and Supabase (PostgreSQL + Auth). Deploys to Vercel, or runs entirely on your own server.
 
-First, run the development server:
+**All demo data is synthetic.** No real merchants, people or MIDs are included.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## What it does
+
+| Requirement | How it is built | Proven by |
+|---|---|---|
+| Two read-only ISO partners each see **only their own merchants**, even when they open a direct link to another partner's record or call the API directly | PostgreSQL **Row Level Security** on every table. The web app queries the database *as the signed-in user*, so the database itself filters rows, not the UI. | `npm run test:db`, `npm run verify:isolation`, `npm run test:e2e` |
+| Roles: **Owner**, **Staff editor**, **ISO partner (read-only)** | `profiles.role`, checked in RLS policies. Roles can only be granted by an owner or the server (never self-assigned at signup). | DB tests |
+| **CSV residual import** with flexible column mapping | Server parses the CSV, then one atomic database function (`import_residuals`) inserts it | E2E |
+| **Duplicate prevention** (importing the same file twice) | ① SHA-256 fingerprint of each file, stored with a unique constraint, so the same file is refused. ② Unique key *(merchant, processor, month)*, so a re-exported copy with different formatting still adds 0 rows. | DB + E2E tests |
+| **Corrections that never overwrite the original** | `residual_lines.original_amount` is immutable (a DB trigger blocks UPDATE/DELETE, even for admins). Corrections are append-only rows with a required reason; the server sets `previous_amount`, the author and the time. | DB + E2E tests |
+| **Splits** | Each ISO has a default split %, and each merchant can override it. The split is snapshotted on every residual line at import, so changing a split never silently rewrites past statements. Payout = current amount × split. | DB tests |
+| **Export** | CSV export of residuals and merchants. Exports run under the caller's RLS, so an ISO can only export their own rows. | E2E |
+| **Audit log** | Triggers record every change (who, when, before/after). Append-only. | DB tests |
+| **Independent backup + tested restore** | `pg_dump`-based backup to storage you control, a restore script, and an automated drill: backup → restore into an empty DB → verify a data fingerprint → verify RLS still works | `npm run backup:test-restore` |
+| **Self-hosting** | Dockerfile (Next.js standalone) and docker-compose. The database is plain PostgreSQL migrations that run on Supabase Cloud or the open-source self-hosted Supabase. | `docker build` |
+
+## Project layout
+
+```
+supabase/migrations/   Schema, RLS policies, triggers, import function (the security lives here)
+supabase/seed.sql      Synthetic demo data (generated — see scripts/generate-demo-data.ts)
+src/app/(app)/         Dashboard, merchants, residuals, imports, partners, users, audit
+src/app/api/export/    CSV exports
+src/lib/               Supabase clients, auth/role helpers, CSV parser
+samples/               CSVs for the live demo (fresh month, re-export, file with errors)
+scripts/               Demo users, isolation check, backup/restore
+tests/db/              SQL acceptance tests (60+ checks)
+tests/e2e/             Browser walkthrough of the client's acceptance tests (+ screenshots)
+docs/                  Deployment, self-hosting, demo script, client Q&A
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Quick start (local)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Requires Node 20+ and Docker.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm install
+npx supabase start          # local Postgres + Auth + API (applies migrations + seed)
+cp .env.example .env.local  # fill in the URL/keys printed by `supabase start`
+npm run demo:users          # creates the 4 demo logins
+npm run dev                 # http://localhost:3000
+```
 
-## Learn More
+Demo logins (password `BloomDemo!2026`, or set `DEMO_PASSWORD`):
 
-To learn more about Next.js, take a look at the following resources:
+| Role | Email |
+|---|---|
+| Owner | owner.demo@example.com |
+| Staff editor | staff.demo@example.com |
+| ISO partner Alpha (read-only) | iso.alpha.demo@example.com |
+| ISO partner Beta (read-only) | iso.beta.demo@example.com |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploy (Supabase Cloud + Vercel)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**. In short: create a Supabase project → run the migration + seed → disable public signups → `npm run demo:users` → import the repo into Vercel with 3 env vars.
 
-## Deploy on Vercel
+## Tests
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npm run test:db            # SQL acceptance tests against a throwaway database (needs a Postgres superuser via PG* env vars)
+npm run verify:isolation   # signs in as each ISO via the public API and tries to read the other's data
+npm run test:e2e           # browser walkthrough (app running + fresh seed); writes docs/screenshots/
+npm run backup:test-restore
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Security model, in one paragraph
+
+The browser only ever holds the public anon key and the user's session. Every query from the app goes to PostgreSQL *as that user*, and RLS policies decide what rows exist for them: ISO users match only rows where `iso_partner_id = their partner`, and they have no write policies at all. Mutations go through server actions that re-check the role, and the database enforces the same rules independently. The service-role key is used server-side only for creating logins (owner-only screen) and is never sent to the browser. Residual originals, corrections, imports and the audit log are protected by triggers that even an administrator's SQL session cannot bypass accidentally.

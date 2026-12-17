@@ -1,0 +1,36 @@
+# Running everything on your own server
+
+Nothing in this system depends on the developer's accounts. There are two parts, and both are open source:
+
+| Part | What runs | Options |
+|---|---|---|
+| Web app | Next.js (this repo) | Vercel **or** the Docker image in this repo on any Linux server |
+| Database + login | PostgreSQL + Supabase Auth + Supabase REST API | Supabase Cloud **or** self-hosted Supabase (Apache-2.0, Docker) on your server |
+
+## Option A: fully self-hosted (app + database on one server)
+
+Suggested minimum: 2 vCPU, 4 GB RAM, 40 GB disk, Ubuntu 24.04, with Docker installed.
+
+1. **Supabase stack.** Follow the official guide (https://supabase.com/docs/guides/self-hosting/docker):
+   ```bash
+   git clone --depth 1 https://github.com/supabase/supabase
+   cp -r supabase/docker ./supabase-stack && cd supabase-stack
+   cp .env.example .env   # set POSTGRES_PASSWORD, JWT_SECRET, ANON_KEY, SERVICE_ROLE_KEY, SITE_URL, DISABLE_SIGNUP=true
+   docker compose up -d
+   ```
+2. **Schema.** `psql "postgresql://postgres:<POSTGRES_PASSWORD>@localhost:5432/postgres" -f supabase/migrations/20261217000001_core_schema.sql`
+3. **App.** From this repo, with `NEXT_PUBLIC_SUPABASE_URL` set to your Supabase API URL (e.g. `https://api.yourdomain.com`) in `.env`:
+   ```bash
+   docker compose up -d --build app
+   ```
+4. **First owner login.** Set `.env.local` to point at your stack, then run `npm run demo:users` and change the passwords, or create one user in Supabase Studio with app_metadata `{"role":"owner"}`.
+5. **TLS.** Put Caddy or nginx in front of ports 3000 (app) and 8000 (Supabase API).
+6. **Backups.** Set `BACKUP_DATABASE_URL` in `.env`, then run `docker compose --profile backup up -d backup`. This writes a nightly dump to `./backups` and keeps 30 days. Copy `./backups` off the server (rsync, S3, etc.).
+
+## Option B: Supabase Cloud database + your server for the app
+
+Do step 3 only, pointing at your Supabase Cloud project.
+
+## Moving between hosts
+
+Use `scripts/backup/backup.sh` on the old database, then `scripts/backup/restore.sh` into the new one. Logins (hashed passwords) move with it, and the restore verifies that every row and total matches.

@@ -1,0 +1,28 @@
+# Runs the web app on your own server. The database/auth layer is the official
+# open-source Supabase self-hosting stack (see docs/SELF_HOSTING.md), or a
+# Supabase Cloud project — the app is the same either way.
+services:
+  app:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+        NEXT_PUBLIC_DEMO_MODE: ${NEXT_PUBLIC_DEMO_MODE:-false}
+    environment:
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+  # Nightly independent backup to ./backups (pg_dump → your own disk).
+  backup:
+    image: postgres:17-alpine
+    profiles: ["backup"]
+    environment:
+      DATABASE_URL: ${BACKUP_DATABASE_URL}
+    volumes:
+      - ./scripts/backup:/scripts:ro
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c", "apk add --no-cache bash coreutils >/dev/null && while true; do bash /scripts/backup.sh /backups; find /backups -name '*.dump*' -mtime +30 -delete; sleep 86400; done"]
+    restart: unless-stopped

@@ -1,0 +1,112 @@
+import type { Metadata } from "next";
+import { getSession } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { Badge, Card, EmptyState, PageHeader, TextLink, button, input, table } from "@/components/ui";
+import { money, pct, periodLabel, toPeriod } from "@/lib/format";
+import type { IsoPartner, ResidualRow } from "@/lib/types";
+
+export const metadata: Metadata = { title: "Residuals" };
+
+export default async function ResidualsPage({ searchParams }: { searchParams: Promise<{ period?: string; iso?: string; q?: string; corrected?: string }> }) {
+  const sp = await searchParams;
+  const s = await getSession();
+  const supabase = await createClient();
+
+  const [{ data: summary }, { data: partnersRaw }] = await Promise.all([
+    supabase.from("period_summary").select("period"),
+    s.isStaff ? supabase.from("iso_partners").select("*").order("name") : Promise.resolve({ data: [] }),
+  ]);
+  const periods = [...new Set((summary ?? []).map((r: { period: string }) => r.period))].sort().reverse();
+  const period = toPeriod(sp.period) ?? periods[0] ?? null;
+  const partners = (partnersRaw ?? []) as IsoPartner[];
+  const q = (sp.q ?? "").replace(/[%,()*\\]/g, " ").trim();
+
+  let rows: ResidualRow[] = [];
+  if (period) {
+    let query = supabase.from("residuals_view").select("*").eq("period", period).order("dba_name").limit(5000);
+    if (s.isStaff && sp.iso === "none") query = query.is("iso_partner_id", null);
+    else if (s.isStaff && sp.iso) query = query.eq("iso_partner_id", sp.iso);
+    if (q) query = query.or(`dba_name.ilike.%${q}%,mid.ilike.%${q}%`);
+    if (sp.corrected === "1") query = query.gt("correction_count", 0);
+    const { data } = await query;
+    rows = (data ?? []) as ResidualRow[];
+  }
+  const sum = (k: keyof ResidualRow) => rows.reduce((a, r) => a + Number(r[k] ?? 0), 0);
+  const exportQs = new URLSearchParams({ ...(period ? { period: period.slice(0, 7) } : {}), ...(sp.iso ? { iso: sp.iso } : {}) }).toString();
+
+  return (
+    <>
+      <PageHeader title="Residuals"
+        description={s.isIso
+          ? "Your monthly residual statement. Corrected lines show the original imported amount alongside the corrected amount."
+          : "Monthly residuals by merchant. Original amounts are never overwritten — click a line to see or add corrections."}
+        actions={<a href={`/api/export/residuals?${exportQs}`} className={button("secondary")}>Export CSV</a>} />
+
+      <Card padded={false}>
+        <form className="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
+          <select name="period" defaultValue={period?.slice(0, 7) ?? ""} className={input + " max-w-[160px]"} aria-label="Month">
+            {periods.map((p) => <option key={p} value={p.slice(0, 7)}>{periodLabel(p)}</option>)}
+          </select>
+          {s.isStaff && (
+            <select name="iso" defaultValue={sp.iso ?? ""} className={input + " max-w-[220px]"} aria-label="ISO partner">
+              <option value="">All ISO partners</option>
+              <option value="none">Unassigned</option>
+              {partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          )}
+          <input name="q" defaultValue={sp.q} placeholder="Search name or MID…" className={input + " max-w-xs"} />
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            <input type="checkbox" name="corrected" value="1" defaultChecked={sp.corrected === "1"} className="rounded border-slate-300" /> Corrected only
+          </label>
+          <button className={button("secondary")}>Apply</button>
+        </form>
+
+        {rows.length ? (
+          <div className={table.wrap}>
+            <table className={table.table + " w-full"}>
+              <thead><tr>
+                <th className={table.th}>Merchant</th>
+                {s.isStaff && <th className={table.th}>ISO partner</th>}
+                <th className={table.th}>Processor</th>
+                <th className={table.thRight}>Volume</th>
+                <th className={table.thRight}>Original</th>
+                <th className={table.thRight}>Current</th>
+                <th className={table.thRight}>Split</th>
+                <th className={table.thRight}>{s.isIso ? "Your payout" : "ISO payout"}</th>
+                {s.isStaff && <th className={table.thRight}>House net</th>}
+              </tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className={table.row}>
+                    <td className={table.td}><TextLink href={`/residuals/${r.id}`}>{r.dba_name}</TextLink><div className="font-mono text-xs text-slate-400">{r.mid}</div></td>
+                    {s.isStaff && <td className={table.td}>{r.iso_partner_name ?? <Badge tone="amber">Unassigned</Badge>}</td>}
+                    <td className={table.td}>{r.processor}</td>
+                    <td className={table.tdRight}>{money(r.volume)}</td>
+                    <td className={table.tdRight + (r.correction_count ? " text-slate-400 line-through decoration-slate-300" : "")}>{money(r.original_amount)}</td>
+                    <td className={table.tdRight + " font-medium text-slate-900"}>
+                      {r.correction_count > 0 && <Badge tone="amber" className="mr-2">corrected</Badge>}{money(r.current_amount)}
+                    </td>
+                    <td className={table.tdRight}>{pct(r.split_pct)}</td>
+                    <td className={table.tdRight}>{money(r.iso_payout)}</td>
+                    {s.isStaff && <td className={table.tdRight}>{money(r.house_net)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-slate-50 font-semibold text-slate-900">
+                  <td className={table.td} colSpan={s.isStaff ? 3 : 2}>Total · {rows.length} line(s)</td>
+                  <td className={table.tdRight}>{money(sum("volume"))}</td>
+                  <td className={table.tdRight}>{money(sum("original_amount"))}</td>
+                  <td className={table.tdRight}>{money(sum("current_amount"))}</td>
+                  <td className={table.tdRight}></td>
+                  <td className={table.tdRight}>{money(sum("iso_payout"))}</td>
+                  {s.isStaff && <td className={table.tdRight}>{money(sum("house_net"))}</td>}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        ) : <EmptyState title="No residuals for this selection" />}
+      </Card>
+    </>
+  );
+}

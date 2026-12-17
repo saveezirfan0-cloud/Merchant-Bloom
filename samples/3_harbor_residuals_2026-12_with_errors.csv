@@ -1,0 +1,5 @@
+MID,DBA Name,Volume,Transactions,Net Residual
+841000000636,Cedar Vet Clinic,1200.00,30,abc
+,Row With No MID,500.00,10,3.10
+899000000303,Brand New Merchant (demo),8000.00,120,(14.20)
+841000008560,Driftwood Salon,2000.00,40,"$1,234.56"

@@ -1,0 +1,78 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { requireRole } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { Badge, Card, EmptyState, PageHeader, Stat, TextLink, table } from "@/components/ui";
+import { dateTime, money, periodLabel } from "@/lib/format";
+import type { ResidualImport, ResidualRow } from "@/lib/types";
+
+export const metadata: Metadata = { title: "Import" };
+
+const issueTone = { error: "red", duplicate: "amber", new_merchant: "blue" } as const;
+
+export default async function ImportDetail({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  await requireRole("owner", "staff");
+  const supabase = await createClient();
+  const { data: imp } = await supabase.from("residual_imports").select("*").eq("id", id).maybeSingle<ResidualImport>();
+  if (!imp) notFound();
+  const [{ data: linesRaw }, { data: by }] = await Promise.all([
+    supabase.from("residuals_view").select("*").eq("import_id", id).order("source_row"),
+    imp.imported_by ? supabase.from("profiles").select("full_name, email").eq("id", imp.imported_by).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  const lines = (linesRaw ?? []) as ResidualRow[];
+
+  return (
+    <>
+      <PageHeader eyebrow={<TextLink href="/imports">← Imports</TextLink>} title={imp.file_name}
+        description={<>{imp.processor} · {periodLabel(imp.period)} · imported {dateTime(imp.created_at)}{by ? ` by ${by.full_name ?? by.email}` : ""} · <span className="font-mono text-xs">sha256 {imp.file_sha256}</span></>} />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <Stat label="Rows in file" value={imp.total_rows} />
+        <Stat accent label="Added" value={imp.inserted_rows} hint={money(imp.inserted_amount)} />
+        <Stat label="Duplicates skipped" value={imp.duplicate_rows} />
+        <Stat label="Rejected" value={imp.error_rows} />
+        <Stat label="New merchants" value={imp.new_merchants} />
+      </div>
+
+      {imp.issues.length > 0 && (
+        <Card title="Row notes" className="mt-6" padded={false}>
+          <table className={table.table + " w-full"}>
+            <thead><tr><th className={table.th}>Row</th><th className={table.th}>MID</th><th className={table.th}>Type</th><th className={table.th}>Detail</th></tr></thead>
+            <tbody>
+              {imp.issues.map((x, i) => (
+                <tr key={i}>
+                  <td className={table.td}>{x.row ?? "—"}</td>
+                  <td className={table.td + " font-mono text-xs"}>{x.mid ?? "—"}</td>
+                  <td className={table.td}><Badge tone={issueTone[x.type as keyof typeof issueTone] ?? "gray"}>{x.type.replace("_", " ")}</Badge></td>
+                  <td className={table.td}>{x.message}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+
+      <Card title="Residual lines created by this import" className="mt-6" padded={false}>
+        {lines.length ? (
+          <div className={table.wrap}>
+            <table className={table.table + " w-full"}>
+              <thead><tr><th className={table.th}>Row</th><th className={table.th}>Merchant</th><th className={table.th}>ISO partner</th><th className={table.thRight}>Volume</th><th className={table.thRight}>Original</th><th className={table.thRight}>Current</th></tr></thead>
+              <tbody>
+                {lines.map((l) => (
+                  <tr key={l.id} className={table.row}>
+                    <td className={table.td}>{l.source_row ?? "—"}</td>
+                    <td className={table.td}><TextLink href={`/residuals/${l.id}`}>{l.dba_name}</TextLink><div className="font-mono text-xs text-slate-400">{l.mid}</div></td>
+                    <td className={table.td}>{l.iso_partner_name ?? <Badge tone="amber">Unassigned</Badge>}</td>
+                    <td className={table.tdRight}>{money(l.volume)}</td>
+                    <td className={table.tdRight}>{money(l.original_amount)}</td>
+                    <td className={table.tdRight}>{money(l.current_amount)}{l.correction_count > 0 && <Badge tone="amber" className="ml-2">corrected</Badge>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <EmptyState title="No lines were added by this import">All rows were duplicates or rejected.</EmptyState>}
+      </Card>
+    </>
+  );
+}

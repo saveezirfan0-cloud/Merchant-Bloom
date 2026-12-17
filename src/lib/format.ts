@@ -1,0 +1,36 @@
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const num = new Intl.NumberFormat("en-US");
+
+export const money = (v: number | string | null | undefined) => (v === null || v === undefined ? "—" : usd.format(Number(v)));
+export const moneyShort = (v: number | string | null | undefined) => (v === null || v === undefined ? "—" : usd0.format(Number(v)));
+export const count = (v: number | string | null | undefined) => (v === null || v === undefined ? "—" : num.format(Number(v)));
+export const pct = (v: number | string | null | undefined) => (v === null || v === undefined ? "—" : `${Number(v).toFixed(Number(v) % 1 ? 2 : 0)}%`);
+
+/** "2026-11-01" -> "Nov 2026" */
+export function periodLabel(period: string | null | undefined) {
+  if (!period) return "—";
+  const [y, m] = period.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+/** "2026-11" or "2026-11-01" -> "2026-11-01"; anything else -> null */
+export function toPeriod(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const m = /^(\d{4})-(\d{2})/.exec(value);
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return null;
+  return `${m[1]}-${m[2]}-01`;
+}
+
+export function dateTime(v: string | null | undefined) {
+  if (!v) return "—";
+  return new Date(v).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" }) + " ET";
+}
+
+export function dateOnly(v: string | null | undefined) {
+  if (!v) return "—";
+  const [y, m, d] = v.slice(0, 10).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
+}
+
+export const roleLabel: Record<string, string> = { owner: "Owner", staff: "Staff editor", iso: "ISO partner (read-only)" };

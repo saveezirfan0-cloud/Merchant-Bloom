@@ -1,0 +1,23 @@
+import "server-only";
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+
+/** Returns the caller's session (or a 401 response). Exports always run under the caller's RLS. */
+export async function exportContext() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: NextResponse.json({ error: "Not signed in" }, { status: 401 }) } as const;
+  const { data: profile } = await supabase.from("profiles").select("role, active, iso_partner_id").eq("id", user.id).maybeSingle();
+  if (!profile?.role || !profile.active) return { error: NextResponse.json({ error: "No access" }, { status: 403 }) } as const;
+  return { supabase, profile } as const;
+}
+
+export function csvResponse(csv: string, filename: string) {
+  return new NextResponse(csv, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${filename.replace(/[^\w.-]/g, "_")}"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

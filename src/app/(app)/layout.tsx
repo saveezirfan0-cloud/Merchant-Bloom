@@ -1,0 +1,54 @@
+import { getSession } from "@/lib/auth";
+import { Nav, type NavItem } from "@/components/Nav";
+import { Logo } from "@/components/Logo";
+import { Badge } from "@/components/ui";
+import { roleLabel } from "@/lib/format";
+import { signOut } from "@/app/login/actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const s = await getSession();
+
+  const items: NavItem[] = [
+    { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
+    { href: "/merchants", label: "Merchants", icon: "merchants" },
+    { href: "/residuals", label: "Residuals", icon: "residuals" },
+  ];
+  if (s.isStaff) {
+    items.push({ href: "/imports", label: "Imports", icon: "imports" }, { href: "/partners", label: "ISO partners", icon: "partners" });
+  }
+  if (s.isOwner) items.push({ href: "/users", label: "Users & access", icon: "users" });
+  if (s.isStaff) items.push({ href: "/audit", label: "Audit log", icon: "audit" });
+
+  return (
+    <div className="min-h-screen lg:pl-64">
+      <aside className="flex flex-col bg-slate-950 px-4 py-5 lg:fixed lg:inset-y-0 lg:left-0 lg:w-64">
+        <div className="mb-6 flex items-center gap-2.5 px-2">
+          <Logo />
+          <div>
+            <div className="text-sm font-semibold text-white">Merchant Bloom</div>
+            <div className="text-[11px] text-slate-500">Residual CRM</div>
+          </div>
+        </div>
+        <Nav items={items} />
+        <div className="mt-6 border-t border-white/10 pt-4 lg:mt-auto">
+          <div className="px-2">
+            <div className="truncate text-sm font-medium text-white">{s.profile.full_name ?? s.email}</div>
+            <div className="truncate text-xs text-slate-500">{s.email}</div>
+            <div className="mt-2 flex flex-wrap gap-1">
+              <Badge tone={s.isIso ? "violet" : s.isOwner ? "green" : "blue"} className="!bg-white/10 !text-slate-200 !ring-white/10">
+                {roleLabel[s.role]}
+              </Badge>
+            </div>
+            {s.partner && <div className="mt-2 text-xs text-slate-400">{s.partner.name}</div>}
+          </div>
+          <form action={signOut} className="mt-3">
+            <button className="w-full rounded-lg px-2 py-1.5 text-left text-xs text-slate-400 hover:bg-white/5 hover:text-white">Sign out</button>
+          </form>
+        </div>
+      </aside>
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8">{children}</main>
+    </div>
+  );
+}

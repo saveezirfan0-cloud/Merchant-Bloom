@@ -6,22 +6,41 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test:db": "bash tests/db/run.sh",
+    "test:e2e": "node tests/e2e/walkthrough.mjs",
+    "verify:isolation": "tsx scripts/verify-isolation.ts",
+    "demo:generate": "tsx scripts/generate-demo-data.ts",
+    "demo:users": "tsx scripts/create-demo-users.ts",
+    "backup": "bash scripts/backup/backup.sh",
+    "backup:test-restore": "bash scripts/backup/test-restore.sh"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.1",
+    "next": "15.5.31",
+    "papaparse": "^5.7.2",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "next": "15.5.31"
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "typescript": "^5",
+    "@eslint/eslintrc": "^3",
+    "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/papaparse": "^5.5.3",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@tailwindcss/postcss": "^4",
-    "tailwindcss": "^4",
+    "dotenv": "^18.0.10",
     "eslint": "^9",
     "eslint-config-next": "15.5.31",
-    "@eslint/eslintrc": "^3"
+    "tailwindcss": "^4",
+    "tsx": "^4.23.16",
+    "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
