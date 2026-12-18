@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { lineTypeLabel } from "@/lib/csv";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -73,7 +74,7 @@ export default async function ImportDetail({ params }: { params: Promise<{ id: s
                 {lines.map((l) => (
                   <tr key={l.id} className={table.row}>
                     <td className={table.td}>{l.source_row ?? "—"}</td>
-                    <td className={table.td}><TextLink href={`/residuals/${l.id}`}>{l.dba_name}</TextLink><div className="font-mono text-xs text-slate-400">{l.mid}</div></td>
+                    <td className={table.td}><TextLink href={`/residuals/${l.id}`}>{l.dba_name}</TextLink><div className="font-mono text-xs text-slate-400">{l.mid}{l.line_type !== "residual" && <span className="ml-2 font-sans text-slate-500">· {lineTypeLabel(l.line_type)}</span>}</div></td>
                     <td className={table.td}>{l.iso_partner_name ?? <Badge tone="amber">Unassigned</Badge>}</td>
                     <td className={table.tdRight}>{money(l.volume)}</td>
                     <td className={table.tdRight}>{money(l.original_amount)}</td>

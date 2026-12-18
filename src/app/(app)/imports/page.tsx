@@ -20,7 +20,7 @@ export default async function ImportsPage() {
   return (
     <>
       <PageHeader title="Residual imports"
-        description="Upload a processor residual CSV. Each file is fingerprinted, so the same file can't be imported twice, and each merchant can have only one residual per processor per month. A wrong file can be voided by the owner (never deleted), and closed months refuse new imports." />
+        description="Upload a processor residual CSV. Each file is fingerprinted, so the same file can't be imported twice, and each merchant can have only one line of each type per processor per month. A wrong file can be voided by the owner (never deleted), and closed months refuse new imports." />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card title="Import a file" className="lg:col-span-3"><ImportForm processors={processors} defaultPeriod={lastMonth} /></Card>
@@ -32,6 +32,7 @@ export default async function ImportsPage() {
             <li><b className="text-slate-900">DBA</b> — DBA Name, Merchant Name</li>
             <li><b className="text-slate-900">Volume</b> — Volume, Sales Volume, Net Volume</li>
             <li><b className="text-slate-900">Transactions</b> — Transactions, Txn Count</li>
+            <li><b className="text-slate-900">Line type</b> — Line Type, Category, Fee Type. Lets one MID have several lines in a month (e.g. residual + monthly fee)</li>
           </ul>
           <p className="mt-3 text-xs text-slate-500">Amounts like <code>$1,234.56</code> and <code>(12.30)</code> are understood. Unknown MIDs are created as unassigned merchants for staff to assign.</p>
         </Card>

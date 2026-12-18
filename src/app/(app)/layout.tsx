@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
 import { Nav, type NavItem } from "@/components/Nav";
 import { Logo } from "@/components/Logo";
 import { Badge } from "@/components/ui";
@@ -10,6 +11,15 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await getSession();
+  let pendingApprovals = 0;
+  if (s.isStaff) {
+    const supabase = await createClient();
+    const [a, b] = await Promise.all([
+      supabase.from("correction_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      supabase.from("merchant_change_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    ]);
+    pendingApprovals = (a.count ?? 0) + (b.count ?? 0);
+  }
 
   const items: NavItem[] = [
     { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
@@ -18,7 +28,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/statements", label: "Statements", icon: "statements" },
   ];
   if (s.isStaff) {
-    items.push({ href: "/imports", label: "Imports", icon: "imports" }, { href: "/partners", label: "ISO partners", icon: "partners" });
+    items.push(
+      { href: "/approvals", label: "Approvals", icon: "approvals", badge: pendingApprovals || undefined },
+      { href: "/imports", label: "Imports", icon: "imports" },
+      { href: "/partners", label: "ISO partners", icon: "partners" },
+    );
   }
   if (s.isOwner) items.push({ href: "/users", label: "Users & access", icon: "users" });
   if (s.isStaff) items.push({ href: "/audit", label: "Audit log", icon: "audit" });

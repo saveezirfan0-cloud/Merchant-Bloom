@@ -28,6 +28,9 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   PGOPTIONS="-c client_min_messages=warning" psql "$TARGET_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -f "$f"
 done
 
+# The migrations seed a default settings row; the backup brings the real one.
+PGOPTIONS="-c session_replication_role=replica" psql "$TARGET_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -c "delete from public.app_settings" >/dev/null 2>&1 || true
+
 echo "Loading data…"
 # session_replication_role=replica suspends triggers for this session only.
 # Auth users first (profiles reference them).
@@ -40,6 +43,8 @@ psql "$TARGET_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 <<'SQL' >/dev/null
 select setval(pg_get_serial_sequence('public.residual_corrections', 'id'), coalesce(max(id), 0) + 1, false) from public.residual_corrections;
 select setval(pg_get_serial_sequence('public.audit_log', 'id'), coalesce(max(id), 0) + 1, false) from public.audit_log;
 select setval(pg_get_serial_sequence('public.rate_limit_hits', 'id'), coalesce(max(id), 0) + 1, false) from public.rate_limit_hits;
+select setval(pg_get_serial_sequence('public.correction_requests', 'id'), coalesce(max(id), 0) + 1, false) from public.correction_requests;
+select setval(pg_get_serial_sequence('public.merchant_change_requests', 'id'), coalesce(max(id), 0) + 1, false) from public.merchant_change_requests;
 SQL
 
 if [ -f "$DUMP.manifest" ]; then

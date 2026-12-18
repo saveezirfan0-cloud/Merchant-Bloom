@@ -53,12 +53,14 @@ function fieldErrors(error: z.ZodError) {
 }
 
 export async function createMerchant(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireRole("owner", "staff");
+  const s = await requireRole("owner", "staff");
   const parsed = parse(formData);
   if (!parsed.success) return { error: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.from("merchants").insert(parsed.data).select("id").single();
+  // Split overrides are owner-only (the database refuses them from staff too); staff propose them afterwards.
+  const row = s.isOwner ? parsed.data : { ...parsed.data, split_pct_override: null };
+  const { data, error } = await supabase.from("merchants").insert(row).select("id").single();
   if (error) return { error: error.code === "23505" ? "A merchant with this MID already exists." : error.message };
   const notes = readNotes(formData);
   if (notes) {
@@ -89,4 +91,67 @@ export async function updateMerchant(id: string, _prev: FormState, formData: For
   revalidatePath(`/merchants/${id}`);
   revalidatePath("/merchants");
   redirect(`/merchants/${id}`);
+}
+
+export type ChangeState = { error?: string; ok?: string };
+
+function refreshMerchant(id: string) {
+  revalidatePath(`/merchants/${id}`);
+  revalidatePath("/merchants");
+  revalidatePath("/approvals");
+}
+
+/** Staff: ask the owner to move a merchant to another ISO and/or change its split. */
+export async function proposeMerchantChange(merchantId: string, _prev: ChangeState, fd: FormData): Promise<ChangeState> {
+  await requireRole("owner", "staff");
+  const changeIso = fd.get("change_iso") === "on";
+  const changeSplit = fd.get("change_split") === "on";
+  const iso = String(fd.get("iso_partner_id") ?? "") || null;
+  const splitRaw = String(fd.get("split_pct_override") ?? "").trim();
+  const split = splitRaw === "" ? null : Number(splitRaw);
+  const reason = String(fd.get("reason") ?? "").trim().slice(0, 1000);
+  if (!changeIso && !changeSplit) return { error: "Tick what you want to change." };
+  if (split !== null && (Number.isNaN(split) || split < 0 || split > 100)) return { error: "Split must be between 0 and 100 (or blank for the partner default)." };
+  if (reason.length < 3) return { error: "A reason is required (at least 3 characters)." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("request_merchant_change", {
+    p_merchant_id: merchantId, p_change_iso: changeIso, p_iso_partner_id: iso,
+    p_change_split: changeSplit, p_split_pct_override: split, p_reason: reason,
+  });
+  if (error) return { error: error.message };
+  refreshMerchant(merchantId);
+  return { ok: "Sent to the owner for approval. Nothing changes until it's approved." };
+}
+
+export async function decideMerchantChange(requestId: number, merchantId: string, _prev: ChangeState, fd: FormData): Promise<ChangeState> {
+  await requireRole("owner");
+  const approve = fd.get("decision") === "approve";
+  const note = String(fd.get("note") ?? "").trim().slice(0, 1000);
+  if (!approve && note.length < 3) return { error: "Give a reason for rejecting; staff will see it." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("decide_merchant_change", { p_request_id: requestId, p_approve: approve, p_note: note || null });
+  if (error) return { error: error.message };
+  refreshMerchant(merchantId);
+  return { ok: approve ? "Approved. The merchant is updated; future imports use the new split." : "Rejected. Nothing was changed." };
+}
+
+export async function cancelMerchantChange(requestId: number, merchantId: string): Promise<void> {
+  await requireRole("owner", "staff");
+  const supabase = await createClient();
+  await supabase.rpc("cancel_merchant_change", { p_request_id: requestId });
+  refreshMerchant(merchantId);
+}
+
+/** Owner only. Merchants with any residual history can never be deleted (the database refuses too). */
+export async function deleteMerchant(id: string, _prev: ChangeState, fd: FormData): Promise<ChangeState> {
+  await requireRole("owner");
+  if (fd.get("confirm") !== "DELETE") return { error: "Type DELETE to confirm." };
+  const supabase = await createClient();
+  const { count } = await supabase.from("residual_lines").select("id", { count: "exact", head: true }).eq("merchant_id", id);
+  if ((count ?? 0) > 0) return { error: "This merchant has residual history, so it can't be deleted. Set its status to Closed instead." };
+  const { data, error } = await supabase.from("merchants").delete().eq("id", id).select("id");
+  if (error) return { error: error.code === "23503" ? "This merchant has history and can't be deleted. Set its status to Closed instead." : error.message };
+  if (!data?.length) return { error: "Not permitted" };
+  revalidatePath("/merchants");
+  redirect("/merchants");
 }

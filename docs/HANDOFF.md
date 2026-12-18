@@ -14,7 +14,7 @@ _Last updated 2026-12-17_
 - **Corrections preserve the original.** `original_amount` is immutable (enforced by trigger), and corrections are append-only with a required reason, author and time.
 - **Splits.** Each partner has a default %, and a merchant can override it. The split is snapshotted per line at import.
 - **CSV exports** (respect RLS), an **audit log**, and **backup / restore / restore-drill scripts**.
-- Dockerfile and docker-compose for self-hosting, plus GitHub Actions for CI (lint/typecheck/build/DB tests) and a nightly backup.
+- Dockerfile and docker-compose for self-hosting, plus GitHub Actions for CI (lint/typecheck/build/DB tests). Backups use Supabase's daily backups (no GitHub backup job).
 - Synthetic seed: 3 ISO partners, 34 merchants, 6 months of residuals, and sample CSVs in `samples/` for the live demo.
 - Docs: `README.md`, `docs/DEPLOYMENT.md`, `docs/SELF_HOSTING.md`, `docs/DEMO_SCRIPT.md`, `docs/CLIENT_ANSWERS.md`, and 15 screenshots in `docs/screenshots/`.
 
@@ -49,6 +49,21 @@ _Last updated 2026-12-17_
 - Verified locally: lint, typecheck, build, DB tests (112 checks incl. 44 new). Demo reset script covers the new tables and
   restores the seed exactly. Not run: browser E2E and backup drill (no Docker / live DB in that session).
 - Deferred: saved column mappings per processor, multi-level splits, merchant bulk import.
+
+### Saturday demo build (branch `saturday-demo`, PR open, 2026-12-17)
+Vladimir's test found that a staff correction changed the residual and payout immediately. Fixed, plus his other asks:
+- Migration `20261218000001_approvals_mfa_line_types.sql` (**apply to the live project after merging**, then reset the demo):
+  `correction_requests` + `merchant_change_requests` with owner-only `decide_*` RPCs; staff can no longer insert corrections
+  or set splits; `require_mfa_all` (MFA for every role incl. ISO, enforced in RLS); `residual_lines.line_type` with the
+  duplicate key now *(merchant, processor, month, line type)*.
+- App: `/approvals` (badge in nav), propose/approve/reject/withdraw on residual and merchant pages, owner-only exports (403 for
+  staff), owner-only merchant delete (only with no residuals), MFA policy Optional / Staff / Everyone, line type column
+  everywhere, audit labels for sign-ins and downloads, sample `4_northline_fees_2026-12_multi_line.csv`.
+- Backup: Supabase daily backups (decision 2026-12-17: no GitHub backup job; workflow removed). Restore drill = restore
+  into a new Supabase project, compare `scripts/backup/manifest.sql`, run `verify:isolation`. Manual `pg_dump` scripts kept
+  (restore bug fixed: migration-seeded `app_settings` row collided with the restored one).
+- Verified locally against a full Supabase stack: DB tests (3 suites), all E2E checks, backup drill, MFA-for-all in browser + API,
+  reset script restores the exact seed.
 
 ### Not done yet
 1. **Supabase project.** Decision: create `merchant-bloom-demo` in the hospitality company (THC) org via the dashboard; the Skofi org is at its free limit. Previously: The Skofi org was at its free-plan limit, so **"The Edit" was paused** to free a slot (restore it from the dashboard when needed). Pausing may not have been enough: the retry still reported the limit while the pause was in progress.
@@ -124,7 +139,7 @@ PHASE 2: TIGHTEN (after I approve)
   adjustment lines referencing the original.
 - Performance advisor fixes: indexes on profiles.iso_partner_id, residual_corrections.created_by,
   residual_imports.imported_by; (select auth.uid()) in policies; split iso_partners_owner_write.
-- Backups: enable the nightly workflow (BACKUP_DATABASE_URL secret), encrypt backups at rest,
+- Backups: Supabase daily backups on Pro (consider PITR); monthly restore drill into a new project, encrypt any manual dumps at rest,
   retention policy, monthly scheduled restore drill that fails loudly; document restore time.
 
 DELIVERABLES: small commits per item; update README, docs/SELF_HOSTING.md, docs/DEMO_SCRIPT.md and

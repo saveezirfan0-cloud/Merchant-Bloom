@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { lineTypeLabel } from "@/lib/csv";
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -52,7 +53,7 @@ export default async function ResidualsPage({ searchParams }: { searchParams: Pr
           : "Monthly residuals by merchant. Original amounts are never overwritten — click a line to see or add corrections."}
         actions={<>
           <Link href={`/statements?${exportQs}`} className={button("secondary")}>Statement</Link>
-          <a href={`/api/export/residuals?${exportQs}`} className={button("secondary")}>Export CSV</a>
+          {(s.isOwner || s.isIso) && <a href={`/api/export/residuals?${exportQs}`} className={button("secondary")}>Export CSV</a>}
         </>} />
 
       <Card padded={false}>
@@ -91,7 +92,7 @@ export default async function ResidualsPage({ searchParams }: { searchParams: Pr
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.id} className={table.row}>
-                    <td className={table.td}><TextLink href={`/residuals/${r.id}`}>{r.dba_name}</TextLink><div className="font-mono text-xs text-slate-400">{r.mid}</div></td>
+                    <td className={table.td}><TextLink href={`/residuals/${r.id}`}>{r.dba_name}</TextLink><div className="font-mono text-xs text-slate-400">{r.mid}{r.line_type !== "residual" && <span className="ml-2 font-sans text-slate-500">· {lineTypeLabel(r.line_type)}</span>}</div></td>
                     {s.isStaff && <td className={table.td}>{r.iso_partner_name ?? <Badge tone="amber">Unassigned</Badge>}</td>}
                     <td className={table.td}>{r.processor}</td>
                     <td className={table.tdRight}>{money(r.volume)}</td>

@@ -7,12 +7,14 @@ import { Alert, button, input, label } from "@/components/ui";
 
 type Action = (prev: FormState, fd: FormData) => Promise<FormState>;
 
-export function MerchantForm({ action, merchant, partners, cancelHref, notes = "", canAssign = true }: {
+export function MerchantForm({ action, merchant, partners, cancelHref, notes = "", canAssign = true, canSetSplit = canAssign }: {
   action: Action; merchant?: Merchant; partners: IsoPartner[]; cancelHref: string;
   /** Internal staff notes (stored separately; never visible to ISO users). */
   notes?: string;
   /** Only the owner may change an existing merchant's ISO or split. */
   canAssign?: boolean;
+  /** Only the owner may set a split override (staff propose it instead). */
+  canSetSplit?: boolean;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
   const fe = state.fieldErrors ?? {};
@@ -53,14 +55,16 @@ export function MerchantForm({ action, merchant, partners, cancelHref, notes = "
           </select>
           <p className="mt-1 text-xs text-slate-500">{canAssign
             ? <>Only this partner&apos;s users will be able to see this merchant.</>
-            : <>Only the owner can move a merchant to another ISO or change its split.</>}</p>
+            : <>Only the owner can move a merchant to another ISO. Use &ldquo;Propose ISO / split change&rdquo; on the merchant page.</>}</p>
         </div>
         <div>
           <label htmlFor="split_pct_override" className={label}>Split override %</label>
           <input id="split_pct_override" name="split_pct_override" type="number" step="0.01" min="0" max="100"
-            defaultValue={merchant?.split_pct_override ?? ""} placeholder="Use partner default" className={input} disabled={!canAssign} />
+            defaultValue={merchant?.split_pct_override ?? ""} placeholder="Use partner default" className={input} disabled={!canSetSplit} />
           {fe.split_pct_override && <p className="mt-1 text-xs text-rose-600">{fe.split_pct_override}</p>}
-          <p className="mt-1 text-xs text-slate-500">Applies to future imports. Past months keep the split they were imported with.</p>
+          <p className="mt-1 text-xs text-slate-500">{canSetSplit
+            ? <>Applies to future imports. Past months keep the split they were imported with.</>
+            : <>Owner only. Staff propose split changes for owner approval.</>}</p>
         </div>
       </fieldset>
 

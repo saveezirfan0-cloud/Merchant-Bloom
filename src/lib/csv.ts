@@ -8,6 +8,8 @@ export type ResidualRow = {
   volume: number | null;
   transactions: number | null;
   amount: number | null;
+  /** Optional line type, so one MID can have several legitimate lines in a month. */
+  line_type: string;
 };
 
 export type ParseResult = {
@@ -17,7 +19,7 @@ export type ParseResult = {
   problems: { row: number; message: string }[];
 };
 
-type Field = "mid" | "dba_name" | "volume" | "transactions" | "amount";
+type Field = "mid" | "dba_name" | "volume" | "transactions" | "amount" | "line_type";
 
 /** Header aliases so processor exports with different column names still map. */
 const ALIASES: Record<Field, string[]> = {
@@ -26,6 +28,8 @@ const ALIASES: Record<Field, string[]> = {
   volume: ["volume", "sales volume", "net volume", "gross volume", "processing volume", "net sales"],
   transactions: ["transactions", "transaction count", "txn count", "txns", "# transactions", "count", "items"],
   amount: ["residual", "net residual", "residual amount", "residual_amount", "amount", "payout", "net revenue", "net income"],
+  line_type: ["line type", "line_type", "type", "category", "fee type", "fee category", "residual type", "revenue type",
+    "charge type", "line item", "item type", "description"],
 };
 const REQUIRED: Field[] = ["mid", "amount"];
 
@@ -93,9 +97,22 @@ export function parseResidualCsv(text: string): ParseResult {
       volume: volume === null || Number.isNaN(volume) ? null : volume,
       transactions: transactions === null || Number.isNaN(transactions) ? null : transactions,
       amount: amount === null || Number.isNaN(amount) ? null : amount,
+      line_type: normalizeLineType(get("line_type")),
     });
   });
   return { rows, columns, missingRequired, problems };
+}
+
+/** "  Monthly   FEE " -> "monthly fee"; blank -> "residual" (the database applies the same rule). */
+export function normalizeLineType(v: string | null | undefined): string {
+  const t = (v ?? "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 60);
+  return t || "residual";
+}
+
+/** "monthly fee" -> "Monthly fee" for display. */
+export function lineTypeLabel(v: string | null | undefined): string {
+  const t = normalizeLineType(v);
+  return t[0].toUpperCase() + t.slice(1);
 }
 
 /** Serialise rows to CSV with a header; values are quoted when needed. */

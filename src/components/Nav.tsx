@@ -3,13 +3,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cx } from "@/components/ui";
 
-export type NavItem = { href: string; label: string; icon: keyof typeof icons };
+export type NavItem = { href: string; label: string; icon: keyof typeof icons; badge?: number };
 
 const icons = {
   dashboard: "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z",
   merchants: "M4 4h16v2H4zm0 4h16l-1 12H5L4 8zm5 3v6h2v-6H9zm4 0v6h2v-6h-2z",
   residuals: "M3 17l6-6 4 4 8-8M15 7h6v6",
   statements: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
+  approvals: "M9 12l2 2 4-4M12 3l7 4v5c0 4.5-3 8-7 9-4-1-7-4.5-7-9V7l7-4z",
   imports: "M12 3v12m0 0l-4-4m4 4l4-4M4 17v3h16v-3",
   partners: "M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21a8 8 0 0116 0",
   users: "M12 12a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0M19 8v6m3-3h-6",
@@ -31,6 +32,7 @@ export function Nav({ items }: { items: NavItem[] }) {
               <path d={icons[it.icon]} />
             </svg>
             {it.label}
+            {it.badge ? <span className="ml-auto rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-950" aria-label={`${it.badge} waiting`}>{it.badge}</span> : null}
           </Link>
         );
       })}

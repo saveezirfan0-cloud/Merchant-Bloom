@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { lineTypeLabel } from "@/lib/csv";
 import { getSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, button, input, table } from "@/components/ui";
@@ -50,7 +51,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
         <PageHeader title="Partner statement"
           description={s.isIso ? "Your monthly statement. Print it or save it as a PDF from the print dialog." : "A monthly statement per ISO partner, ready to print or save as PDF and send."}
           actions={<>
-            <a href={`/api/export/residuals?${csvQs}`} className={button("secondary")}>CSV</a>
+            {(s.isOwner || s.isIso) && <a href={`/api/export/residuals?${csvQs}`} className={button("secondary")}>CSV</a>}
             {rows.length > 0 && <PrintButton />}
           </>} />
         <Card padded={false} className="mb-6">
@@ -99,7 +100,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="break-inside-avoid">
-                    <td className={table.td + " whitespace-normal"}>{r.dba_name}{r.correction_count > 0 && <span className="ml-1 text-xs text-amber-700">*</span>}</td>
+                    <td className={table.td + " whitespace-normal"}>{r.dba_name}{r.correction_count > 0 && <span className="ml-1 text-xs text-amber-700">*</span>}{r.line_type !== "residual" && <div className="text-xs text-slate-500">{lineTypeLabel(r.line_type)}</div>}</td>
                     <td className={table.td + " font-mono text-xs"}>{r.mid}</td>
                     <td className={table.td}>{r.processor}</td>
                     <td className={table.tdRight}>{money(r.volume)}</td>

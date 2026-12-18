@@ -5,7 +5,11 @@ import { getSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, button, statusTone, table } from "@/components/ui";
 import { dateOnly, money, pct, periodLabel } from "@/lib/format";
-import type { IsoPartner, Merchant, ResidualRow } from "@/lib/types";
+import type { IsoPartner, Merchant, MerchantChangeRequest, ResidualRow } from "@/lib/types";
+import { lineTypeLabel } from "@/lib/csv";
+import { DecisionForm } from "@/components/DecisionForm";
+import { MerchantChangeForm } from "./MerchantChangeForm";
+import { cancelMerchantChange, decideMerchantChange, proposeMerchantChange } from "../actions";
 
 export const metadata: Metadata = { title: "Merchant" };
 
@@ -18,7 +22,7 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
   const { data: merchant } = await supabase.from("merchants").select("*").eq("id", id).maybeSingle<Merchant>();
   if (!merchant) notFound();
 
-  const [{ data: partner }, { data: linesRaw }, { data: note }] = await Promise.all([
+  const [{ data: partner }, { data: linesRaw }, { data: note }, { data: allPartners }, { data: reqRaw }] = await Promise.all([
     merchant.iso_partner_id
       ? supabase.from("iso_partners").select("*").eq("id", merchant.iso_partner_id).maybeSingle<IsoPartner>()
       : Promise.resolve({ data: null }),
@@ -27,7 +31,25 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
     s.isStaff
       ? supabase.from("merchant_notes").select("notes").eq("merchant_id", id).maybeSingle<{ notes: string }>()
       : Promise.resolve({ data: null }),
+    s.isStaff ? supabase.from("iso_partners").select("*").order("name") : Promise.resolve({ data: [] }),
+    s.isStaff
+      ? supabase.from("merchant_change_requests").select("*").eq("merchant_id", id).order("id", { ascending: false }).limit(10)
+      : Promise.resolve({ data: [] }),
   ]);
+  const partners = (allPartners ?? []) as IsoPartner[];
+  const partnerName = (pid: string | null) => (pid ? partners.find((p) => p.id === pid)?.name ?? "—" : "Unassigned");
+  const requests = (reqRaw ?? []) as MerchantChangeRequest[];
+  const pendingChange = requests.find((r) => r.status === "pending") ?? null;
+  const people = new Map<string, string>();
+  const ids = [...new Set(requests.flatMap((r) => [r.requested_by, r.decided_by]).filter(Boolean))] as string[];
+  if (ids.length) {
+    const { data } = await supabase.from("profiles").select("id, full_name, email").in("id", ids);
+    (data ?? []).forEach((p: { id: string; full_name: string | null; email: string }) => people.set(p.id, p.full_name ?? p.email));
+  }
+  const describe = (r: MerchantChangeRequest) => [
+    r.change_iso ? `ISO: ${partnerName(r.old_iso_partner_id)} → ${partnerName(r.new_iso_partner_id)}` : null,
+    r.change_split ? `Split override: ${r.old_split_pct_override ?? "default"}${r.old_split_pct_override !== null ? "%" : ""} → ${r.new_split_pct_override ?? "default"}${r.new_split_pct_override !== null ? "%" : ""}` : null,
+  ].filter(Boolean).join(" · ");
   const lines = (linesRaw ?? []) as ResidualRow[];
   const total = lines.reduce((a, l) => a + Number(l.current_amount), 0);
   const payout = lines.reduce((a, l) => a + Number(l.iso_payout), 0);
@@ -54,7 +76,8 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
         actions={s.isStaff ? <Link href={`/merchants/${id}/edit`} className={button("secondary")}>Edit merchant</Link> : undefined} />
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card title="Details" className="lg:col-span-1">
+        <div className="space-y-6 lg:col-span-1">
+        <Card title="Details">
           <dl className="space-y-3 text-sm">
             {info.map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4">
@@ -70,6 +93,40 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
           )}
         </Card>
 
+        {pendingChange && (
+          <Card title="ISO / split change waiting for approval">
+            <div className="space-y-2 text-sm">
+              <p className="font-medium text-slate-900">{describe(pendingChange)}</p>
+              <p className="text-slate-700">&ldquo;{pendingChange.reason}&rdquo;</p>
+              <p className="text-xs text-slate-500">Proposed by {people.get(pendingChange.requested_by ?? "") ?? "staff"}. Nothing changes until the owner approves.</p>
+              {s.isOwner && <DecisionForm action={decideMerchantChange.bind(null, pendingChange.id, id)} />}
+              {!s.isOwner && pendingChange.requested_by === s.userId && (
+                <form action={cancelMerchantChange.bind(null, pendingChange.id, id)}><button className={button("secondary")}>Withdraw proposal</button></form>
+              )}
+            </div>
+          </Card>
+        )}
+        {s.isStaff && !s.isOwner && !pendingChange && (
+          <Card title="Propose ISO / split change" description="Changes to who earns from this merchant need the owner's approval.">
+            <MerchantChangeForm action={proposeMerchantChange.bind(null, id)} partners={partners}
+              currentIso={merchant.iso_partner_id} currentSplit={merchant.split_pct_override} />
+          </Card>
+        )}
+        {s.isStaff && requests.some((r) => r.status !== "pending") && (
+          <Card title="Change history">
+            <ul className="space-y-3 text-sm">
+              {requests.filter((r) => r.status !== "pending").map((r) => (
+                <li key={r.id}>
+                  <div className="flex flex-wrap items-center gap-2"><span>{describe(r)}</span>
+                    <Badge tone={r.status === "approved" ? "green" : r.status === "rejected" ? "red" : "gray"}>{r.status}</Badge></div>
+                  <p className="text-xs text-slate-500">&ldquo;{r.reason}&rdquo; · {people.get(r.requested_by ?? "") ?? "—"}{r.decided_by && r.status !== "cancelled" ? ` · decided by ${people.get(r.decided_by) ?? "owner"}` : ""}{r.decision_note ? ` · “${r.decision_note}”` : ""}</p>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+        </div>
+
         <Card title="Residual history" className="lg:col-span-2" padded={false}
           description={`${lines.length} month(s) · ${money(total)} total residual · ${money(payout)} ISO payout`}>
           {lines.length ? (
@@ -83,7 +140,8 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
                 <tbody>
                   {lines.map((l) => (
                     <tr key={l.id} className={table.row}>
-                      <td className={table.td}><TextLink href={`/residuals/${l.id}`}>{periodLabel(l.period)}</TextLink></td>
+                      <td className={table.td}><TextLink href={`/residuals/${l.id}`}>{periodLabel(l.period)}</TextLink>
+                        {l.line_type !== "residual" && <div className="text-xs text-slate-500">{lineTypeLabel(l.line_type)}</div>}</td>
                       <td className={table.td}>{l.processor}</td>
                       <td className={table.tdRight}>{money(l.volume)}</td>
                       <td className={table.tdRight + (l.correction_count ? " text-slate-400 line-through decoration-slate-300" : "")}>{money(l.original_amount)}</td>

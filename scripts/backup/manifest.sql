@@ -16,3 +16,6 @@ select 'corrections_hash|'     || md5(coalesce(string_agg(id::text || ':' || cor
 select 'merchant_notes|'       || count(*) from public.merchant_notes;
 select 'period_locks|'         || count(*) from public.period_locks;
 select 'voided_lines|'         || count(*) from public.residual_lines where voided;
+select 'correction_requests|'  || count(*) || ':' || count(*) filter (where status = 'pending') from public.correction_requests;
+select 'merchant_change_requests|' || count(*) || ':' || count(*) filter (where status = 'pending') from public.merchant_change_requests;
+select 'app_settings|'         || coalesce((select require_staff_mfa::text || ':' || require_mfa_all::text from public.app_settings), 'none');

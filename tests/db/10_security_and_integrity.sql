@@ -182,8 +182,12 @@ select tests.ok((select original_amount from public.residual_lines
   'The duplicate did not change the original amount (still 12.34)');
 
 -- =========================================================================
-\echo '--- Staff editor: corrections keep the original amount ---'
+\echo '--- Corrections keep the original amount (staff propose, owner records) ---'
 select id as line_id, original_amount as orig from public.residual_lines where id = :'beta_line' \gset
+select tests.ok(tests.error_of(format(
+  $q$insert into public.residual_corrections (residual_line_id, previous_amount, corrected_amount, reason) values (%L, 0, 1, 'staff direct')$q$,
+  :'line_id')) is not null, 'Staff cannot write a correction directly (owner approval required)');
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000001","role":"authenticated"}';
 insert into public.residual_corrections (residual_line_id, previous_amount, corrected_amount, reason)
 values (:'line_id', 999999, :orig + 25, 'Processor credit memo #1');
 insert into public.residual_corrections (residual_line_id, previous_amount, corrected_amount, reason)
@@ -198,7 +202,7 @@ select tests.ok((select correction_count from public.residuals_view where id = :
 select tests.ok((select previous_amount from public.residual_corrections where residual_line_id = :'line_id' order by id limit 1) = :orig,
   'Server sets previous_amount (client-supplied 999999 was ignored)');
 select tests.ok((select created_by from public.residual_corrections where residual_line_id = :'line_id' order by id desc limit 1)
-  = '00000000-0000-4000-a000-000000000002', 'Correction is stamped with the staff user');
+  = '00000000-0000-4000-a000-000000000001', 'Correction is stamped with the owner who recorded it');
 select tests.ok((select iso_payout from public.residuals_view where id = :'line_id')
   = round((:orig + 10) * (select split_pct from public.residual_lines where id = :'line_id') / 100, 2),
   'ISO split is calculated on the corrected amount');
@@ -217,6 +221,7 @@ select tests.ok(tests.error_of(format(
 select tests.ok(tests.error_of(format(
   $q$insert into public.residual_corrections (residual_line_id, previous_amount, corrected_amount, reason) values (%L, 0, 1, '')$q$,
   :'line_id')) is not null, 'A correction needs a reason');
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000002","role":"authenticated"}';
 
 -- Staff cannot manage users or partners
 select tests.ok(tests.rows_affected($q$update public.profiles set role = 'owner'

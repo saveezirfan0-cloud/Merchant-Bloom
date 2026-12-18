@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, button, table } from "@/components/ui";
 import { dateTime, periodLabel } from "@/lib/format";
-import { LockPeriodForm, StaffMfaForm } from "./SettingsForms";
+import { LockPeriodForm, MfaPolicyForm } from "./SettingsForms";
 import { unlockPeriod } from "./actions";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -26,8 +26,8 @@ export default async function SettingsPage() {
     <>
       <PageHeader title="Settings" description="Security and month-end controls. Only the owner sees this page." />
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Two-factor for staff" description={<>Your session: {s.aal === "aal2" ? <Badge tone="green">verified with two-factor</Badge> : <Badge tone="gray">password only</Badge>} · <TextLink href="/account">Your account</TextLink></>}>
-          <StaffMfaForm enabled={s.staffMfaRequired} ownerHasMfa={s.aal === "aal2"} />
+        <Card title="Two-factor authentication" description={<>Your session: {s.aal === "aal2" ? <Badge tone="green">verified with two-factor</Badge> : <Badge tone="gray">password only</Badge>} · <TextLink href="/account">Your account</TextLink></>}>
+          <MfaPolicyForm policy={s.allMfaRequired ? "all" : s.staffMfaRequired ? "staff" : "off"} ownerHasMfa={s.aal === "aal2"} />
         </Card>
         <Card title="Close a month" description="A closed month refuses new imports, corrections and voids, so paid-out figures can't change. Reopening is logged.">
           <LockPeriodForm defaultPeriod={lastMonth} />

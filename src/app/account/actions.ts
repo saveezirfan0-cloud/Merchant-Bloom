@@ -75,7 +75,7 @@ export async function verifyCode(_prev: CodeState, fd: FormData): Promise<CodeSt
 
 export async function removeFactor(factorId: string): Promise<void> {
   const s = await loadSession();
-  if (s.isStaff && s.staffMfaRequired) redirect("/account?error=mfa_required");
+  if (s.allMfaRequired || (s.isStaff && s.staffMfaRequired)) redirect("/account?error=mfa_required");
   if (s.aal !== "aal2") redirect("/account?required=mfa");
   const supabase = await createClient();
   await supabase.auth.mfa.unenroll({ factorId });
