@@ -22,6 +22,7 @@ Merchant / ISO-partner / residuals CRM. Built with Next.js 15 and Supabase (Post
 | **Month close & void** | The owner can close a month: imports, corrections and voids for it are then refused by the database. A wrong import can be **voided** with a reason: lines are flagged, never deleted, drop out of totals, and the corrected file can be imported. | DB tests |
 | **Account security** | TOTP two-factor; the owner can require it for owner/staff or for **everyone including ISO partners** (enforced in RLS via the JWT `aal` claim: a session without a verified code reads nothing). New logins must replace their temporary password. Deactivating a user also blocks their sign-in. Sign-ins, failed sign-ins and exports are audited; exports and imports are rate-limited. CSP, HSTS and frame blocking headers. | DB tests |
 | **Partner statements** | Printable per-ISO monthly statement (print → PDF) with corrections and reasons listed. | `/statements` |
+| **Tutorial video** | A narrated walkthrough opens the first time each user signs in (team tour for owner/staff, partner tour for ISO users), with captions. Reopen it from *Watch the tutorial* in the sidebar. Rebuild the videos after UI changes with `scripts/tutorial/record-tutorial.mjs` (Playwright + Piper TTS + ffmpeg, against seeded demo data). | `public/tutorial/`, E2E |
 | **Self-hosting** | Dockerfile (Next.js standalone) and docker-compose. The database is plain PostgreSQL migrations that run on Supabase Cloud or the open-source self-hosted Supabase. | `docker build` |
 
 ## Project layout

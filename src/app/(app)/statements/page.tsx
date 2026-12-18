@@ -92,7 +92,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
           </dl>
 
           {rows.length ? (
-            <table className={table.table + " w-full"}>
+            <div className={table.wrap}><table className={table.table + " w-full"}>
               <thead><tr>
                 <th className={table.th}>Merchant</th><th className={table.th}>MID</th><th className={table.th}>Processor</th>
                 <th className={table.thRight}>Volume</th><th className={table.thRight}>Residual</th><th className={table.thRight}>Split</th><th className={table.thRight}>Payout</th>
@@ -119,14 +119,14 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
                   <td className={table.tdRight}>{money(sum("iso_payout"))}</td>
                 </tr>
               </tfoot>
-            </table>
+            </table></div>
           ) : <EmptyState title={`No residuals for ${partner.name} in ${periodLabel(period)}`} />}
 
           {corrections.length > 0 && (
             <section className="mt-8 break-inside-avoid">
               <h3 className="text-sm font-semibold text-slate-900">* Corrections this month</h3>
               <p className="text-xs text-slate-500">The amount the processor reported is kept; each correction is listed with its reason.</p>
-              <table className={table.table + " mt-2 w-full"}>
+              <div className={table.wrap + " mt-2"}><table className={table.table + " w-full"}>
                 <thead><tr><th className={table.th}>Merchant</th><th className={table.thRight}>From</th><th className={table.thRight}>To</th><th className={table.th}>Reason</th><th className={table.th}>When</th></tr></thead>
                 <tbody>
                   {corrections.map((c) => (
@@ -139,7 +139,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </section>
           )}
 

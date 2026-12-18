@@ -17,7 +17,7 @@ export const input =
 export const label = "block text-xs font-medium uppercase tracking-wide text-slate-500 mb-1.5";
 
 export const table = {
-  wrap: "overflow-x-auto",
+  wrap: "overflow-x-auto print:overflow-visible",
   table: "min-w-full text-sm",
   th: "px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-slate-200 whitespace-nowrap",
   thRight: "px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-slate-200 whitespace-nowrap",
@@ -43,17 +43,17 @@ export function Card({ title, description, action, children, className, padded =
   title?: ReactNode; description?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; padded?: boolean;
 }) {
   return (
-    <section className={cx("rounded-xl border border-slate-200 bg-white shadow-sm", className)}>
+    <section className={cx("min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm", className)}>
       {(title || action) && (
-        <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
-          <div>
+        <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-slate-100 px-5 py-4">
+          <div className="min-w-0">
             {title && <h2 className="text-sm font-semibold text-slate-900">{title}</h2>}
             {description && <p className="mt-0.5 text-xs text-slate-500">{description}</p>}
           </div>
           {action}
         </header>
       )}
-      <div className={padded ? "p-5" : ""}>{children}</div>
+      <div className={padded ? "p-5" : "overflow-x-auto print:overflow-visible"}>{children}</div>
     </section>
   );
 }
