@@ -45,3 +45,4 @@ backups/
 supabase/.temp/
 supabase/.branches/
 !.env.example
+walkthrough-out/
