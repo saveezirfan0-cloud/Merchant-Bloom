@@ -128,12 +128,12 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
         </div>
 
         <Card title="Residual history" className="lg:col-span-2" padded={false}
-          description={`${lines.length} month(s) · ${money(total)} total residual · ${money(payout)} ISO payout`}>
+          description={`${new Set(lines.map((l) => l.period)).size} month(s)${lines.length > new Set(lines.map((l) => l.period)).size ? `, ${lines.length} lines` : ""} · ${money(total)} total residual · ${money(payout)} ISO payout`}>
           {lines.length ? (
             <div className={table.wrap}>
               <table className={table.table + " w-full"}>
                 <thead><tr>
-                  <th className={table.th}>Month</th><th className={table.th}>Processor</th>
+                  <th className={table.th}>Month</th>
                   <th className={table.thRight}>Volume</th><th className={table.thRight}>Original</th>
                   <th className={table.thRight}>Current</th><th className={table.thRight}>Split</th><th className={table.thRight}>ISO payout</th>
                 </tr></thead>
@@ -141,11 +141,10 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
                   {lines.map((l) => (
                     <tr key={l.id} className={table.row}>
                       <td className={table.td}><TextLink href={`/residuals/${l.id}`}>{periodLabel(l.period)}</TextLink>
-                        {l.line_type !== "residual" && <div className="text-xs text-slate-500">{lineTypeLabel(l.line_type)}</div>}</td>
-                      <td className={table.td}>{l.processor}</td>
+                        <div className="text-xs text-slate-500">{l.line_type !== "residual" ? `${lineTypeLabel(l.line_type)} · ` : ""}{l.processor}</div></td>
                       <td className={table.tdRight}>{money(l.volume)}</td>
                       <td className={table.tdRight + (l.correction_count ? " text-slate-400 line-through decoration-slate-300" : "")}>{money(l.original_amount)}</td>
-                      <td className={table.tdRight + " font-medium text-slate-900"}>{money(l.current_amount)}{l.correction_count > 0 && <Badge tone="amber" className="ml-2">{l.correction_count} corr.</Badge>}</td>
+                      <td className={table.tdRight + " font-medium text-slate-900"}>{money(l.current_amount)}{l.correction_count > 0 && <div><Badge tone="amber">{l.correction_count} correction{l.correction_count > 1 ? "s" : ""}</Badge></div>}</td>
                       <td className={table.tdRight}>{pct(l.split_pct)}</td>
                       <td className={table.tdRight}>{money(l.iso_payout)}</td>
                     </tr>
