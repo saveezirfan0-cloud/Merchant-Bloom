@@ -7,3 +7,11 @@
 
 html { color-scheme: light; }
 body { @apply bg-slate-50 text-slate-900 antialiased; }
+
+/* Video captions: smaller than the browser default so they don't cover the screen being shown. */
+video::cue {
+  font-size: 0.62em;
+  line-height: 1.35;
+  background-color: rgba(15, 23, 42, 0.78);
+  color: #fff;
+}

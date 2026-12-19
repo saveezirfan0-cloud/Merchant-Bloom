@@ -1,0 +1,212 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.806
+This is a recorded walkthrough of Merchant Bloom, a partner and residual C R M for a merchant services ISO.
+
+00:00:06.806 --> 00:00:11.449
+Saveez at Skofi designed and built it as a working demo for this project.
+
+00:00:11.449 --> 00:00:16.919
+Every record you will see is synthetic test data, and the narration is text to speech.
+
+00:00:16.919 --> 00:00:20.417
+Everything on screen is working software, not a mockup.
+
+00:00:20.417 --> 00:00:23.534
+The end of the video lists what is not built yet.
+
+00:00:24.141 --> 00:00:28.853
+We will follow one new merchant from sign up to an active, earning account.
+
+00:00:28.853 --> 00:00:38.778
+Along the way you will see the dashboard, staff tasks and follow up, owner approvals and rejections, then reporting, permissions, automation and integrations.
+
+00:00:39.920 --> 00:00:42.052
+We start signed in as the owner.
+
+00:00:42.052 --> 00:00:50.378
+The dashboard shows the latest month: total residuals, the house share, what the ISO partners earn, and a twelve month trend.
+
+00:00:51.016 --> 00:00:53.740
+The sidebar holds every part of the system.
+
+00:00:53.740 --> 00:00:58.110
+Merchants, residuals, imports and statements for the day to day work.
+
+00:00:58.110 --> 00:01:02.481
+Approvals, partners, users, the audit log and settings for the owner.
+
+00:01:02.481 --> 00:01:06.344
+The badge on Approvals counts what is waiting for a decision.
+
+00:01:06.951 --> 00:01:10.336
+Partners holds each ISO and its default revenue split.
+
+00:01:10.336 --> 00:01:16.793
+Alpha Payments Group earns forty percent by default, and an individual merchant can have its own split.
+
+00:01:17.880 --> 00:01:20.169
+Now we switch to a staff member.
+
+00:01:20.169 --> 00:01:23.245
+A bakery has just signed through ISO Alpha.
+
+00:01:23.245 --> 00:01:26.106
+Staff open Merchants, then New merchant.
+
+00:01:26.707 --> 00:01:33.824
+They enter the MID, the business name, the processor and the partner, with the status set to Pending while the account is being boarded.
+
+00:01:34.459 --> 00:01:39.622
+Internal notes hold the follow up, here a reminder to confirm the terminal delivery.
+
+00:01:39.622 --> 00:01:43.616
+These notes are only ever visible to staff, never to the partner.
+
+00:01:44.222 --> 00:01:48.563
+The partner agreement gives this merchant fifty percent instead of forty.
+
+00:01:48.563 --> 00:01:51.180
+Staff cannot change money settings directly.
+
+00:01:51.180 --> 00:01:55.165
+They propose the new split with a reason, and it goes to the owner.
+
+00:01:55.795 --> 00:01:58.318
+Corrections to money work the same way.
+
+00:01:58.318 --> 00:02:03.040
+A processor credit memo changes last month's residual for Aspen Hardware.
+
+00:02:03.040 --> 00:02:06.145
+Staff enter the corrected amount and the reason.
+
+00:02:06.793 --> 00:02:09.098
+Once it is sent, it waits for the owner.
+
+00:02:09.098 --> 00:02:14.859
+The original imported amount is locked, and nothing changes for the partner until the owner decides.
+
+00:02:15.920 --> 00:02:19.255
+Back as the owner, everything waiting is in Approvals.
+
+00:02:19.255 --> 00:02:23.826
+Each item shows the current value, the proposed value, who asked, and why.
+
+00:02:23.826 --> 00:02:27.222
+There are two corrections and the new merchant's split.
+
+00:02:27.869 --> 00:02:32.025
+The credit memo correction is backed by a document, so the owner approves it.
+
+00:02:32.662 --> 00:02:37.197
+The second correction has no credit memo behind it, so the owner rejects it.
+
+00:02:37.197 --> 00:02:41.134
+Rejecting always needs a reason, and the staff member will see it.
+
+00:02:41.780 --> 00:02:46.125
+Then the owner approves the fifty percent split for the new bakery.
+
+00:02:46.125 --> 00:02:47.617
+The queue is now clear.
+
+00:02:48.237 --> 00:02:51.541
+At month end the processor sends its residual file.
+
+00:02:51.541 --> 00:02:57.824
+Under Imports, the owner or staff upload the C S V, pick the processor and the month, and import.
+
+00:02:58.436 --> 00:03:02.638
+Every row is matched to a merchant by MID, including the new bakery.
+
+00:03:02.638 --> 00:03:13.886
+Amounts with dollar signs or brackets are understood, any unknown MID is created as an unassigned merchant for staff to assign, and each partner's payout is calculated automatically.
+
+00:03:14.501 --> 00:03:22.439
+If someone imports the same month again, even from a re-exported copy with different columns, every row is caught as a duplicate.
+
+00:03:22.439 --> 00:03:24.285
+Nothing is ever counted twice.
+
+00:03:24.910 --> 00:03:26.370
+Here is the bakery now.
+
+00:03:26.370 --> 00:03:31.068
+It has its first residual month, paid at the approved fifty percent split.
+
+00:03:31.068 --> 00:03:35.829
+The owner sets the status to Active, and it is now a live, earning account.
+
+00:03:36.445 --> 00:03:44.375
+For reporting, Residuals lists every line and can be filtered by month, partner, merchant, or only corrected lines.
+
+00:03:44.982 --> 00:03:51.817
+Statements builds each partner's monthly statement, ready to print, save as a P D F, or download as a spreadsheet.
+
+00:03:51.817 --> 00:03:55.835
+Full exports of all merchants and residuals are for the owner only.
+
+00:03:56.436 --> 00:04:00.866
+The audit log is written by the database itself, so nothing can skip it.
+
+00:04:00.866 --> 00:04:08.496
+It shows the new merchant, both proposals, the approval, the rejection with its reason, the imports, sign ins and downloads.
+
+00:04:09.115 --> 00:04:14.398
+Users controls who can sign in and their role: owner, staff, or ISO partner.
+
+00:04:14.398 --> 00:04:20.931
+In Settings, the owner can require two factor sign in for everyone, with an authenticator app.
+
+00:04:22.000 --> 00:04:23.418
+Staff see each outcome.
+
+00:04:23.418 --> 00:04:30.322
+The rejected correction shows the owner's reason, so the follow up is clear: get the credit memo, then resubmit.
+
+00:04:31.400 --> 00:04:34.818
+Finally, the partner's view, signed in as ISO Alpha.
+
+00:04:34.818 --> 00:04:40.800
+Partners only see their own merchants, now including the new bakery, and their own payouts.
+
+00:04:40.800 --> 00:04:42.772
+The whole portal is read only.
+
+00:04:43.411 --> 00:04:47.057
+The approved correction appears on their line with its reason.
+
+00:04:47.057 --> 00:04:49.469
+The rejected proposal never reached them.
+
+00:04:50.096 --> 00:04:55.612
+If a partner opens a direct link to another partner's merchant, they get Record not found.
+
+00:04:55.612 --> 00:05:01.250
+This is enforced inside the database with row level security, not just hidden on the screen.
+
+00:05:02.360 --> 00:05:15.502
+To sum up the automation: duplicate protection on every import, automatic payout splits, unknown merchants flagged for assignment, approval routing, and an audit trail written by the database.
+
+00:05:15.502 --> 00:05:21.799
+Integrations today are file based: processor C S V files in, C S V and P D F statements out.
+
+00:05:21.799 --> 00:05:27.548
+Supabase provides the database, sign in and daily backups, and Vercel hosts the app.
+
+00:05:28.150 --> 00:05:31.872
+To be clear about scope: nothing in this video is a mockup.
+
+00:05:31.872 --> 00:05:43.418
+What is not built yet is a sales lead pipeline before a merchant signs, task reminders and email notifications, live processor A P I feeds, and accounting or e signature integrations.
+
+00:05:43.418 --> 00:05:45.374
+Those can be quoted separately.
+
+00:05:46.000 --> 00:05:55.569
+Saveez built the database design, the security rules, the approval workflow, the import engine, every screen, the automated tests and this walkthrough.
+
+00:05:55.569 --> 00:05:57.027
+Thank you for watching.
+

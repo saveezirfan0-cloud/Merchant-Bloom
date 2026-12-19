@@ -17,6 +17,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { AUDIO_OUT, PIPER_ARGS, VOICE_FX } from "./voice.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BASE = process.env.BASE_URL || "http://localhost:3000";
@@ -72,7 +73,7 @@ const BANNER_JS = (who) => `addEventListener("DOMContentLoaded",()=>{const b=doc
 async function recordSegment(idx, seg, browser) {
   for (const [i, s] of seg.scenes.entries()) {
     s.wav = join(work, `s${idx}-${i}.wav`);
-    run(PIPER_BIN, ["-m", PIPER_VOICE, "-f", s.wav, "--sentence-silence", "0.35", "--length-scale", "1.05"], s.say);
+    run(PIPER_BIN, ["-m", PIPER_VOICE, "-f", s.wav, ...PIPER_ARGS], s.say);
     s.dur = duration(s.wav);
   }
   let state;
@@ -128,13 +129,17 @@ async function recordSegment(idx, seg, browser) {
   seg.scenes.forEach((s) => args.push("-i", s.wav));
   const chains = seg.scenes.map((s, i) => `[${i}]adelay=${Math.round(s.at * 1000)}:all=1[a${i}]`).join(";");
   args.push("-filter_complex", `${chains};${seg.scenes.map((_, i) => `[a${i}]`).join("")}amix=inputs=${seg.scenes.length}:normalize=0,apad[out]`,
-    "-map", "[out]", "-t", total.toFixed(2), "-ar", "44100", "-ac", "1", mix);
+    "-map", "[out]", "-t", total.toFixed(2), "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", mix);
   run("ffmpeg", args);
+  // Video only here; the audio stays lossless WAV until the single final encode.
   const mp4 = join(work, `seg-${String(idx).padStart(2, "0")}.mp4`);
-  run("ffmpeg", ["-y", "-ss", start.toFixed(2), "-i", webm, "-i", mix, "-t", total.toFixed(2), "-map", "0:v", "-map", "1:a",
-    "-c:v", "libx264", "-preset", "medium", "-crf", "24", "-pix_fmt", "yuv420p", "-r", "25", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "1", mp4]);
+  run("ffmpeg", ["-y", "-ss", start.toFixed(2), "-i", webm, "-t", total.toFixed(2), "-an",
+    "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-pix_fmt", "yuv420p", "-r", "25", mp4]);
+  // Trim/pad the narration to the encoded video length so segments never drift.
+  const wav = join(work, `seg-${String(idx).padStart(2, "0")}.wav`);
+  run("ffmpeg", ["-y", "-i", mix, "-af", "apad", "-t", duration(mp4).toFixed(3), "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", wav]);
   console.log(`segment ${idx}: ${total.toFixed(1)}s`);
-  return { mp4, total: duration(mp4), cues };
+  return { mp4, wav, total: duration(mp4), cues };
 }
 
 // ------------------------------------------------------------------ the story ---
@@ -269,14 +274,20 @@ const list = join(work, "list.txt");
 writeFileSync(list, parts.map((p) => `file '${p.mp4}'`).join("\n"));
 const joined = join(work, "joined.mp4");
 run("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", joined]);
+const wlist = join(work, "wavs.txt");
+writeFileSync(wlist, parts.map((p) => `file '${p.wav}'`).join("\n"));
+const voice = join(work, "voice.wav");
+run("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", wlist, "-c", "copy", voice]);
 const final = join(OUT_DIR, "merchant-bloom-walkthrough.mp4");
-run("ffmpeg", ["-y", "-i", joined, "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-movflags", "+faststart", final]);
+run("ffmpeg", ["-y", "-i", joined, "-i", voice, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", VOICE_FX,
+  ...AUDIO_OUT, "-shortest", "-movflags", "+faststart", final]);
+run("ffmpeg", ["-y", "-ss", "2", "-i", final, "-frames:v", "1", "-q:v", "3", join(OUT_DIR, "merchant-bloom-walkthrough.jpg")]);
 const ts = (t) => { const ms = Math.max(0, Math.round(t * 1000)); const p = (n, l = 2) => String(n).padStart(l, "0");
   return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)}.${p(ms % 1000, 3)}`; };
-let vtt = "WEBVTT\n\n", off = 0; const chapters = []; const script = [];
+let vtt = "WEBVTT\n\n", off = 0; const chapters = [], chapterJson = []; const script = [];
 for (const p of parts) {
   for (const c of p.cues) {
-    if (c.chapter) chapters.push(`${Math.floor((off + c.at) / 60)}:${String(Math.floor((off + c.at) % 60)).padStart(2, "0")}  ${c.chapter}`);
+    if (c.chapter) { chapters.push(`${Math.floor((off + c.at) / 60)}:${String(Math.floor((off + c.at) % 60)).padStart(2, "0")}  ${c.chapter}`); chapterJson.push({ t: Math.floor(off + c.at), title: c.chapter }); }
     script.push(c.text);
     const sents = c.text.match(/[^.!?]+[.!?]+/g)?.map((s) => s.trim()) ?? [c.text];
     const n = sents.reduce((a, s) => a + s.length, 0); let t = off + c.at;
@@ -286,5 +297,6 @@ for (const p of parts) {
 }
 writeFileSync(join(OUT_DIR, "merchant-bloom-walkthrough.vtt"), vtt);
 writeFileSync(join(OUT_DIR, "chapters.txt"), chapters.join("\n") + "\n");
+writeFileSync(join(OUT_DIR, "chapters.json"), JSON.stringify(chapterJson, null, 2) + "\n");
 writeFileSync(join(OUT_DIR, "narration-script.txt"), script.join("\n\n") + "\n");
 console.log(`total ${off.toFixed(1)}s\n` + chapters.join("\n"));

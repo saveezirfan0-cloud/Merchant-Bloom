@@ -45,6 +45,13 @@ const shot = (page, name, full = false) => page.screenshot({ path: join(shots, `
   await page.goto(`${BASE}/merchants`);
   check(page.url().includes("/login"), "Signed-out visitor is sent to the login page");
   await shot(page, "01-login");
+  // The product walkthrough video is public (synthetic data only); nothing else is.
+  await page.goto(`${BASE}/walkthrough`);
+  check(page.url().endsWith("/walkthrough") && (await page.locator("video#walkthrough-video").count()) === 1, "Public walkthrough page loads without signing in");
+  const wv = await page.request.get(`${BASE}/walkthrough/merchant-bloom-walkthrough.mp4`, { headers: { Range: "bytes=0-1023" } });
+  check(wv.status() === 206, `Walkthrough video is served publicly (HTTP ${wv.status()})`);
+  const tv = await page.request.get(`${BASE}/tutorial/team-tour.mp4`, { maxRedirects: 0 });
+  check(tv.status() === 307, `In-app tutorial videos still need a sign-in (HTTP ${tv.status()})`);
   await ctx.close();
 }
 

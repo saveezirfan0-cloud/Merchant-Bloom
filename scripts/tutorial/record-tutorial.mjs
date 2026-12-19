@@ -22,6 +22,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { AUDIO_OUT, PIPER_ARGS, VOICE_FX } from "./voice.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BASE = process.env.BASE_URL || "http://localhost:3000";
@@ -67,7 +68,7 @@ async function record(kind, email, scenes, prepare) {
   // Narration first, so each scene knows how long to stay on screen.
   for (const [i, s] of scenes.entries()) {
     s.wav = join(work, `${kind}-${i}.wav`);
-    run(PIPER_BIN, ["-m", PIPER_VOICE, "-f", s.wav, "--sentence-silence", "0.3", "--length-scale", "1.04"], s.say);
+    run(PIPER_BIN, ["-m", PIPER_VOICE, "-f", s.wav, ...PIPER_ARGS], s.say);
     s.dur = duration(s.wav);
   }
   const ctx0 = await chromium.launch();
@@ -129,14 +130,14 @@ async function record(kind, email, scenes, prepare) {
   const args = ["-y"];
   scenes.forEach((s) => args.push("-i", s.wav));
   const chains = scenes.map((s, i) => `[${i}]adelay=${Math.round(s.at * 1000)}:all=1[a${i}]`).join(";");
-  args.push("-filter_complex", `${chains};${scenes.map((_, i) => `[a${i}]`).join("")}amix=inputs=${scenes.length}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,apad[out]`,
-    "-map", "[out]", "-t", total.toFixed(2), "-ar", "44100", mix);
+  args.push("-filter_complex", `${chains};${scenes.map((_, i) => `[a${i}]`).join("")}amix=inputs=${scenes.length}:normalize=0,${VOICE_FX},apad[out]`,
+    "-map", "[out]", "-t", total.toFixed(2), "-ar", "48000", "-c:a", "pcm_s16le", mix);
   run("ffmpeg", args);
 
   const mp4 = join(outDir, `${kind}-tour.mp4`);
   run("ffmpeg", ["-y", "-ss", start.toFixed(2), "-i", webm, "-i", mix, "-t", total.toFixed(2),
     "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "slow", "-crf", "27", "-tune", "stillimage",
-    "-pix_fmt", "yuv420p", "-r", "25", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", mp4]);
+    "-pix_fmt", "yuv420p", "-r", "25", ...AUDIO_OUT, "-movflags", "+faststart", mp4]);
   run("ffmpeg", ["-y", "-ss", "0.8", "-i", mp4, "-frames:v", "1", "-q:v", "4", join(outDir, `${kind}-tour.jpg`)]);
   writeFileSync(join(outDir, `${kind}-tour.vtt`), vtt(cues));
   console.log(`${kind}: ${total.toFixed(1)}s → ${mp4}`);

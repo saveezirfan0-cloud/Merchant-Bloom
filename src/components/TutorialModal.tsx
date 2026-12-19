@@ -57,7 +57,7 @@ export function TutorialModal({ kind, userId }: { kind: TutorialKind; userId: st
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
           <div className="min-w-0">
             <h2 id="tutorial-title" className="text-lg font-semibold text-slate-900">{v.title}</h2>
-            <p className="text-sm text-slate-500">A narrated tour of the screens you&apos;ll use, {v.length}. Captions are on; use the CC button to turn them off.</p>
+            <p className="text-sm text-slate-500">A narrated tour of the screens you&apos;ll use, {v.length}. Turn on captions with the CC button.</p>
           </div>
           <button onClick={close} aria-label="Close tutorial" className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
             <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 5l10 10M15 5L5 15" strokeLinecap="round" /></svg>
@@ -65,7 +65,7 @@ export function TutorialModal({ kind, userId }: { kind: TutorialKind; userId: st
         </div>
         <video ref={videoRef} className="aspect-[16/10] w-full bg-slate-900" controls playsInline preload="metadata" poster={v.poster}>
           <source src={v.src} type="video/mp4" />
-          <track kind="captions" src={v.captions} srcLang="en" label="English" default />
+          <track kind="captions" src={v.captions} srcLang="en" label="English" />
           Your browser can&apos;t play this video.
         </video>
         <div className="flex flex-col gap-3 px-6 py-3 sm:flex-row sm:items-center sm:justify-between">

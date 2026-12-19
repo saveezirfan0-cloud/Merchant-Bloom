@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login"];
+// /walkthrough is the public product video (synthetic demo data only).
+const PUBLIC_PATHS = ["/login", "/walkthrough"];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
