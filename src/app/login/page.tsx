@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { Alert } from "@/components/ui";
 import { LoginForm } from "./LoginForm";
@@ -46,6 +47,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             )}
             <LoginForm next={next} />
           </div>
+          <Link href="/walkthrough" className="mt-6 flex items-center gap-2 text-sm font-medium text-emerald-700 hover:text-emerald-800">
+            <span aria-hidden>▶</span> Watch the 6-minute product walkthrough
+          </Link>
           {DEMO && (
             <div className="mt-8 rounded-lg border border-dashed border-slate-300 p-4 text-xs text-slate-600">
               <div className="mb-2 font-semibold text-slate-700">Demo accounts</div>

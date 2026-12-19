@@ -1,0 +1,50 @@
+[
+  {
+    "t": 0,
+    "title": "Introduction"
+  },
+  {
+    "t": 39,
+    "title": "Dashboard and navigation"
+  },
+  {
+    "t": 77,
+    "title": "New merchant: sign up to active"
+  },
+  {
+    "t": 115,
+    "title": "Staff tasks: corrections"
+  },
+  {
+    "t": 135,
+    "title": "Owner approval and rejection"
+  },
+  {
+    "t": 168,
+    "title": "Import and activation"
+  },
+  {
+    "t": 216,
+    "title": "Reporting"
+  },
+  {
+    "t": 236,
+    "title": "Audit trail and permissions"
+  },
+  {
+    "t": 262,
+    "title": "Staff follow-up"
+  },
+  {
+    "t": 271,
+    "title": "Partner view"
+  },
+  {
+    "t": 302,
+    "title": "Automation and integrations"
+  },
+  {
+    "t": 328,
+    "title": "Built vs not built"
+  }
+]
