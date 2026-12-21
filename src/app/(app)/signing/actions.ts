@@ -1,5 +1,5 @@
 "use server";
-import { headers } from "next/headers";
+import { siteUrl } from "@/lib/server/site";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -37,8 +37,7 @@ export async function submitEnvelope(id: string, _p: FormState): Promise<FormSta
 export async function approveEnvelope(id: string, bodySha: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
   if (!vaultReady()) return { error: "Document encryption is not set up on the server yet (VAULT_ENCRYPTION_KEY)." };
-  const token = newToken(); const h = await headers();
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  const token = newToken(), origin = await siteUrl();
   const r = await rpc("approve_envelope", { p_id: id, p_body_sha256: bodySha, p_token_hash: sha256(token), p_link: `${origin}/sign/${token}`, p_days: num(fd, "days") ?? 14 }, "Approved and sent to the signer.", at(id));
   if (!r.error) await dispatchOutbox(createAdminClient()).catch(() => undefined); // the scheduled job retries
   return r;

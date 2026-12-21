@@ -4,7 +4,6 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ActionForm } from "@/components/ActionForm";
-import { DecisionForm } from "@/components/DecisionForm";
 import { Field, Muted } from "@/components/fields";
 import { Alert, Badge, Card, PageHeader, TextLink, button } from "@/components/ui";
 import { dateTime, words } from "@/lib/format";
@@ -41,7 +40,7 @@ export default async function Envelope({ params }: { params: Promise<{ id: strin
         <div className="space-y-6">
           {e.status === "draft" && <Card title="Ready?"><ActionForm action={submitEnvelope.bind(null, id)} submit="Send to the owner for approval" /></Card>}
           {e.status === "pending_approval" && (s.isOwner ? <Card title="Approve and send" description={`You are approving the text shown here. It goes to ${e.signer_email}.`}><ActionForm action={approveEnvelope.bind(null, id, e.body_sha256)} submit="Approve and send"><Field label="Link works for (days)" type="number" name="days" min={1} max={60} defaultValue={14} /></ActionForm></Card> : <Card title="Waiting for the owner"><p className="text-sm text-slate-600">Only the owner can approve and send.</p></Card>)}
-          {e.status === "review" && s.isOwner && <Card title="Check the signer" description="Accept only after confirming who signed."><DecisionForm action={resolveReview.bind(null, id)} /></Card>}
+          {e.status === "review" && s.isOwner && <Card title="Check the signer" description="Accept only after confirming who signed."><ActionForm action={resolveReview.bind(null, id)} submit={null}><Field label="How did you confirm it?" name="note" required minLength={3} /><div className="flex gap-2"><button name="decision" value="approve" className={button("primary")}>Accept</button><button name="decision" value="reject" className={button("secondary")}>Reject</button></div></ActionForm></Card>}
           {e.status === "signed" && s.isOwner && <Card title="Not sealed yet" description="The signature is saved, but the final PDF is not in the vault."><ActionForm action={sealNow.bind(null, id)} submit="Seal now" /></Card>}
           <Card title="Signer"><dl className="space-y-1 text-sm"><div>{e.signed_name ?? e.signer_name}</div><Muted>{e.signer_email}</Muted>{e.signed_at && <Muted>Signed {dateTime(e.signed_at)}, {e.signature_kind}, from {e.signed_ip}</Muted>}{e.expires_at && !e.signed_at && <Muted>Link expires {dateTime(e.expires_at)}</Muted>}{e.pdf_sha256 && <Muted><span className="break-all">PDF fingerprint {e.pdf_sha256}</span></Muted>}</dl></Card>
           {editable && <Card title="Change details"><ActionForm action={editEnvelope.bind(null, id)} submit="Save" variant="secondary" resetOnOk={false}>{Object.entries(e.fields as Record<string, string>).map(([k, v]) => <Field key={k} label={words(k)} name={`f_${k}`} defaultValue={v} />)}</ActionForm></Card>}

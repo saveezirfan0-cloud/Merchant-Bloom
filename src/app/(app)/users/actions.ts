@@ -4,12 +4,15 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
+import { type FormState, opt, rpc, str } from "@/lib/form";
 
 export type UserState = { error?: string; ok?: string };
-const ROLES = ["owner", "staff", "iso", "referral"] as const;
+const ROLES = ["owner", "staff", "iso", "referral", "cpa", "merchant"] as const;
+
+const LINKED: string[] = ["iso", "referral", "merchant"];
 
 function links(role: string, partnerId: string | null) {
-  return { iso_partner_id: role === "iso" ? partnerId : null, referral_partner_id: role === "referral" ? partnerId : null };
+  return { iso_partner_id: role === "iso" ? partnerId : null, referral_partner_id: role === "referral" ? partnerId : null, merchant_id: role === "merchant" ? partnerId : null };
 }
 
 export async function createUser(_prev: UserState, fd: FormData): Promise<UserState> {
@@ -22,7 +25,7 @@ export async function createUser(_prev: UserState, fd: FormData): Promise<UserSt
   const password = String(fd.get("password") ?? "");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Enter a valid email." };
   if (!ROLES.includes(role)) return { error: "Choose a role." };
-  if ((role === "iso" || role === "referral") && !partner_id) return { error: "Partner users must be linked to a partner." };
+  if (LINKED.includes(role) && !partner_id) return { error: role === "merchant" ? "Choose the merchant this login belongs to." : "Partner users must be linked to a partner." };
   if (password.length < 12) return { error: "Temporary password must be at least 12 characters." };
 
   const admin = createAdminClient();
@@ -44,7 +47,7 @@ export async function updateAccess(userId: string, _prev: UserState, fd: FormDat
   const partner_id = String(fd.get("partner_id") ?? "") || null;
   const active = fd.get("active") === "on";
   if (!ROLES.includes(role)) return { error: "Invalid role" };
-  if ((role === "iso" || role === "referral") && !partner_id) return { error: "Pick a partner" };
+  if (LINKED.includes(role) && !partner_id) return { error: role === "merchant" ? "Pick a merchant" : "Pick a partner" };
   if (userId === s.userId && (role !== "owner" || !active)) return { error: "You can't remove your own owner access" };
 
   const supabase = await createClient();
@@ -65,4 +68,22 @@ export async function updateAccess(userId: string, _prev: UserState, fd: FormDat
   }
   revalidatePath("/users");
   return { ok: `Saved${note}` };
+}
+
+/** One step: work handed over, access and sessions ended, sign-in blocked. The database part is all or nothing. */
+export async function offboard(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner");
+  const id = str(fd, "profile_id");
+  let warn = "";
+  const r = await rpc("offboard_user", { p_profile_id: id, p_backup: opt(fd, "backup"), p_reason: str(fd, "reason", 300) }, (d) => {
+    const x = d as { work: Record<string, number>; program_grants: number; mailboxes: number };
+    const moved = Object.values(x.work ?? {}).reduce((a, n) => a + (typeof n === "number" ? n : 0), 0);
+    return `Access removed. ${moved} open item(s) handed over, ${x.program_grants} program grant(s) and ${x.mailboxes} mailbox(es) revoked.`;
+  }, ["/users", "/overview", "/continuity"]);
+  if (r.error) return r;
+  if (env.hasServiceRoleKey()) {
+    const { error } = await createAdminClient().auth.admin.updateUserById(id, { ban_duration: "876000h" });
+    if (error) warn = ` The sign-in block was not set (${error.message}); the login still sees nothing.`;
+  }
+  return { ok: `${r.ok}${warn}` };
 }

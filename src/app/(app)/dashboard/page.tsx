@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Alert, Badge, Card, EmptyState, PageHeader, Stat, TextLink, button, table } from "@/components/ui";
 import { BarChart } from "@/components/BarChart";
 import { count, dateTime, money, moneyShort, periodLabel } from "@/lib/format";
+import { today } from "@/lib/time";
 import type { ResidualImport, ResidualRow } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -58,6 +59,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       ? supabase.from("residual_imports").select("*").order("created_at", { ascending: false }).limit(5)
       : Promise.resolve({ data: [] as ResidualImport[] }),
   ]);
+  type Sum = Record<"expected" | "collected" | "earned" | "held" | "approved" | "paid" | "awaiting_bank" | "reversed", number | null>;
+  const { data: sumRaw } = latest ? await supabase.rpc("money_summary", { p_from: periods.at(-3) ?? latest, p_to: today() }) : { data: null };
+  const m = sumRaw as Sum | null;
+  const flow: [string, number | null | undefined, string][] = s.isIso
+    ? [["Earned", m?.earned, "Your share"], ["Approved", m?.approved, "Ready to pay"], ["Sent, not confirmed", m?.awaiting_bank, "Waiting for the bank"], ["Paid", m?.paid, "Confirmed by the bank"], ["Returned", m?.reversed, "The bank sent it back"]]
+    : [["Expected", m?.expected, "From statements"], ["Collected", m?.collected, "In the bank"], ["Held", m?.held, "Waiting for a decision"], ["Earned by partners", m?.earned, "Their share"], ["Approved", m?.approved, "Ready to pay"], ["Sent, not confirmed", m?.awaiting_bank, "Waiting for the bank"], ["Paid", m?.paid, "Confirmed by the bank"], ["Returned", m?.reversed, "The bank sent it back"]];
   const top = (topRaw ?? []) as ResidualRow[];
   const imports = (importsRes.data ?? []) as ResidualImport[];
   const partnerRows = latest ? summary.filter((r) => r.period === latest).sort((a, b) => Number(b.current_total) - Number(a.current_total)) : [];
@@ -88,6 +95,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Stat label={s.isIso ? "Your merchants" : "Merchants"} value={count(merchantCount ?? 0)} hint={`${count(activeCount ?? 0)} active`} />
         <Stat label={`Processing volume · ${periodLabel(latest)}`} value={moneyShort(L?.volume ?? 0)} hint={`${count(L?.corrections ?? 0)} corrected line(s)`} />
       </div>
+
+      {m && <Card title={`Where the money is · since ${periodLabel(periods.at(-3) ?? latest)}`} className="mt-6">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">{flow.map(([l, v, h]) => <div key={l}><dt className="text-xs font-medium text-slate-500">{l}</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums text-slate-900">{money(v ?? 0)}</dd><dd className="text-xs text-slate-500">{h}</dd></div>)}</dl>
+      </Card>}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3" title={s.isIso ? "Your payouts by month" : "Residuals by month"}

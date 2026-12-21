@@ -1,3 +1,4 @@
+import { PartyDocs } from "@/components/PartyDocs";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
@@ -111,6 +112,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               <input name="note" placeholder="Evidence (intro email, signed form…)" className={input} />
             </ActionForm>
           </Card>
+          <PartyDocs kind="lead" id={id} />
           <Card title="Account">
             {lead.merchant_id ? <TextLink href={`/merchants/${lead.merchant_id}`}>Open the merchant account →</TextLink> : (
               <ActionForm action={convertLead.bind(null, id)} submit="Create account">

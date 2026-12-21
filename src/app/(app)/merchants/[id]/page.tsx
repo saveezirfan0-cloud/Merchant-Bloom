@@ -1,3 +1,4 @@
+import { PartyDocs } from "@/components/PartyDocs";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -138,6 +139,7 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
           </Card>
         )}
         {s.isStaff && (
+          <><PartyDocs kind="merchant" id={id} />
           <Card title="Terminals">
             <ul className="space-y-2 text-sm">
               {(terminals ?? []).map((t) => (
@@ -160,7 +162,7 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
                 </div>
               </ActionForm>
             </details>
-          </Card>
+          </Card></>
         )}
 
         {pendingChange && (

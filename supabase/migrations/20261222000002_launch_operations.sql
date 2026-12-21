@@ -868,7 +868,7 @@ begin
   if v_set.backup_expected and not exists (select 1 from public.job_heartbeats where job = 'backup' and last_ok_at > now() - interval '26 hours') then
     k := 'backup'; v_keys := v_keys || k;
     if public.raise_alert(k, 'backup_missed', 'critical', 'owner', null, 'Nightly backup missed',
-         'No successful off-site backup in the last 26 hours. Run scripts/backup/backup.sh by hand and check the job.', '/admin') then v_new := v_new + 1; end if;
+         'No successful off-site backup in the last 26 hours. Run scripts/backup/backup.sh by hand and check the job.', '/overview') then v_new := v_new + 1; end if;
   end if;
 
   update public.alerts set resolved_at = now()

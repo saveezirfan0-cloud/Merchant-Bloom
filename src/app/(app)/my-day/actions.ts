@@ -1,4 +1,5 @@
 "use server";
+import { siteUrl } from "@/lib/server/site";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { type FormState, num, opt, revalidate, rpc, str } from "@/lib/form";
@@ -7,6 +8,7 @@ import { newToken, sha256 } from "@/lib/server/crypto";
 import { transcribe, transcribeReady } from "@/lib/server/ai";
 import { allowRate } from "@/lib/audit";
 import { proposeTask } from "@/lib/voice";
+import { today } from "@/lib/time";
 
 export async function readAlert(id: number): Promise<FormState> {
   await requireRole("owner", "staff");
@@ -30,7 +32,7 @@ export async function newFeed(_p: FormState): Promise<FormState> {
   const token = newToken();
   const { error } = await (await createClient()).from("calendar_links").upsert({ profile_id: s.userId, feed_hash: sha256(token) });
   if (error) return { error: error.message };
-  return { ok: `Your calendar address (shown once): ${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/api/calendar/${token}` };
+  return { ok: `Your calendar address (shown once): ${await siteUrl()}/api/calendar/${token}` };
 }
 
 export async function linkCalendar(_p: FormState, fd: FormData): Promise<FormState> {
@@ -84,7 +86,7 @@ export async function proposeVoice(_p: FormState, fd: FormData): Promise<FormSta
     try { text = await transcribe(audio); } catch (e) { return { error: e instanceof Error ? e.message : "Transcription failed." }; }
   }
   if (text.length < 3) return { error: "Say or type the note first." };
-  const { error } = await sb.from("voice_notes").insert({ profile_id: s.userId, transcript: text, proposed: proposeTask(text) });
+  const { error } = await sb.from("voice_notes").insert({ profile_id: s.userId, transcript: text, proposed: proposeTask(text, new Date(`${today()}T00:00:00Z`)) });
   if (error) return { error: error.message };
   revalidate("/my-day");
   return { ok: "Check the proposed task below, then confirm it." };
