@@ -41,8 +41,9 @@ const schema = z.object({
 
 /** Flags with their own rules: house approval is owner-only; restricted is the private owner's. */
 function flags(fd: FormData, s: { isOwner: boolean; isPrivateOwner: boolean }) {
-  const out: { house_approved?: boolean; restricted?: boolean } = {};
+  const out: { house_approved?: boolean; restricted?: boolean; originated_by?: string | null } = {};
   if (s.isOwner && fd.has("flags_present")) out.house_approved = fd.get("house_approved") === "on";
+  if (s.isOwner && fd.has("originated_by")) out.originated_by = String(fd.get("originated_by")) || null;
   if (s.isPrivateOwner && fd.has("flags_present")) out.restricted = fd.get("restricted") === "on";
   return out;
 }

@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, EmptyState, PageHeader, input, label, table } from "@/components/ui";
-import { dateOnly, money, pct } from "@/lib/format";
+import { dateOnly, dateTime, money, pct } from "@/lib/format";
 import { team } from "@/lib/people";
 import { createRule, endRule, previewRule } from "./actions";
 
@@ -13,10 +13,10 @@ function StepRows({ payees }: { payees: { value: string; label: string }[] }) {
   return (
     <div className="space-y-2">
       {[1, 2, 3, 4].map((i) => (
-        <div key={i} className="grid grid-cols-[1fr_4.5rem_8.5rem] gap-2">
+        <div key={i} className="grid grid-cols-[1fr_4.5rem_9.5rem] gap-2">
           <select name={`payee_${i}`} className={input} defaultValue=""><option value="">{i === 1 ? "Step 1 payee…" : `Step ${i} (optional)`}</option>{payees.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select>
           <input name={`pct_${i}`} placeholder="% or $" aria-label={`Step ${i} percentage or dollars per item`} inputMode="decimal" className={input} />
-          <select name={`basis_${i}`} className={input}><option value="remainder">of remainder</option><option value="original">of original</option><option value="per_item">$ per item</option></select>
+          <select name={`basis_${i}`} className={input}><option value="remainder">of remainder</option><option value="original">of original</option><option value="after_fixed">of amount after fixed</option><option value="per_item">$ per item</option></select>
         </div>
       ))}
     </div>
@@ -37,15 +37,17 @@ export default async function RulesPage() {
   const payees = [
     ...(partners ?? []).map((p) => ({ value: `iso:${p.id}`, label: `ISO · ${p.name}` })),
     ...(refs ?? []).map((p) => ({ value: `referral:${p.id}`, label: `Referral · ${p.name}` })),
-    ...people.options.map(([id, name]) => ({ value: `staff:${id}`, label: `Staff · ${name}` })),
+    ...people.options.map(([id, name]) => ({ value: `staff:${id}`, label: `Staff commission · ${name}` })),
+    ...people.options.map(([id, name]) => ({ value: `referrer:${id}`, label: `Staff as referrer · ${name}` })),
   ];
+  const BASIS: Record<string, string> = { remainder: "remainder", original: "original", after_fixed: "the amount after the fixed payment" };
   const payeeName = (kind: string, id: string) => payees.find((p) => p.value === `${kind}:${id}`)?.label ?? id.slice(0, 8);
   const scopeName = (r: { merchant_id: string | null; iso_partner_id: string | null }) =>
     r.merchant_id ? (merchants ?? []).find((m) => m.id === r.merchant_id)?.dba_name ?? "Account" : `All accounts of ${(partners ?? []).find((p) => p.id === r.iso_partner_id)?.name ?? "partner"}`;
 
   return (
     <>
-      <PageHeader title="Split rules" description="Dated, ordered steps kept as data — no code change for a new deal. Each step takes a share of what is left (remainder) or of the original amount; the house keeps the rest. A rule that starts or ends mid-month holds the line unless the rule says otherwise. Paying out more than 100% needs an owner reason." />
+      <PageHeader title="Split rules" description="Dated, ordered steps kept as data — no code change for a new deal. Each step takes a share of what is left (remainder) or of the original amount; the house keeps the rest. A loss never reduces staff pay. When a rule changes mid-month, lines with an earning date use the rule of that day; lines without one are held unless the rule says otherwise. Paying out more than 100% needs an owner reason." />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card padded={false} className="lg:col-span-2">
           {!rules?.length ? <EmptyState title="No split rules">Accounts without a rule use the partner&apos;s split.</EmptyState> : (
@@ -56,7 +58,7 @@ export default async function RulesPage() {
                   <td className={table.td}><div className="font-medium">{r.name}</div><div className="text-xs text-slate-500">{scopeName(r)}</div>
                     {!r.active && <Badge>off</Badge>}{r.over_allocation_reason && <Badge tone="amber">over-allocation allowed</Badge>}</td>
                   <td className={table.td}><ol className="space-y-0.5 text-xs">{(steps ?? []).filter((x) => x.rule_id === r.id).map((x) => (
-                    <li key={x.id}>{x.seq}. {x.basis === "per_item" ? `${money(x.rate)} per item` : `${pct(x.pct)} of ${x.basis}`} → {payeeName(x.payee_kind, x.payee_id)}</li>))}</ol></td>
+                    <li key={x.id}>{x.seq}. {x.basis === "per_item" ? `${money(x.rate)} per item` : `${pct(x.pct)} of ${BASIS[x.basis] ?? x.basis}`} → {payeeName(x.as_referrer ? "referrer" : x.payee_kind, x.payee_id)}{x.ends_at ? ` (ended ${dateTime(x.ends_at)})` : ""}</li>))}</ol></td>
                   <td className={table.td}>{dateOnly(r.effective_from)} – {r.effective_to ? dateOnly(r.effective_to) : "open"}<div className="text-xs text-slate-400">partial month: {r.partial_month === "hold" ? "hold" : "whole month"}</div></td>
                   <td className={table.td}>{s.isOwner && r.active && (
                     <ActionForm action={endRule.bind(null, r.id)} inline submit="End" variant="secondary"><input type="date" name="effective_to" className={input + " w-36"} /></ActionForm>)}</td>

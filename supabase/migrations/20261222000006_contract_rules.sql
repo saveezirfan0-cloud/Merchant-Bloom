@@ -334,6 +334,17 @@ begin
   return v;
 end $$;
 
+-- What the payer stated: the latest file of each program, added up (one processor can send one file per program).
+create or replace function public.statement_total(p_processor_id uuid, p_period date)
+returns numeric language sql stable security definer set search_path = public as $$
+  select sum(control_total) from (
+    select distinct on (y.program_id) i.control_total
+      from public.residual_imports i left join public.import_layouts y on y.id = i.layout_id
+     where i.processor_id = p_processor_id and i.period = date_trunc('month', p_period)::date and i.voided_at is null and i.control_total is not null
+     order by y.program_id, i.created_at desc) x
+$$;
+revoke execute on function public.statement_total(uuid, date) from public, anon, authenticated;
+
 create or replace function public.contract_rows(p_period date)
 returns table (processor_id uuid, processor text, visibility text, expectation_id uuid, shared_base numeric, parent_share numeric, override numeric,
                expected numeric, statement numeric, deposited numeric, calculation_gap numeric, cash_gap numeric, total_gap numeric, status text, evidence text, settled_note text)
@@ -349,7 +360,7 @@ language sql stable security definer set search_path = public as $$
     left join public.contract_expectations e on e.processor_id = p.id and e.period = date_trunc('month', p_period)::date and e.superseded_at is null
     cross join lateral (select e.fees - e.costs as base) b
     cross join lateral (select round(b.base * e.company_pct / 100, 2) as exp) x
-    cross join lateral (select sum(v.current_amount) as amount from public.residuals_view v where v.processor_id = p.id and v.period = date_trunc('month', p_period)::date) st
+    cross join lateral (select public.statement_total(p.id, p_period) as amount) st
     cross join lateral (select sum(z.amount) as amount from public.deposits z where z.processor_id = p.id and z.period = date_trunc('month', p_period)::date) d
    where e.id is not null or st.amount is not null or d.amount is not null
 $$;
@@ -385,6 +396,29 @@ begin
   insert into public.audit_log (actor_id, actor_email, action, table_name, record_id, new_data)
   values (auth.uid(), (select email from public.profiles where id = auth.uid()), 'settle_gap', 'contract_expectations', e.id::text, '{}'::jsonb);
 end $$;
+
+-- C1: the accepted schedule against the first bills that follow it
+create table if not exists public.bill_checks (
+  id              bigint generated always as identity primary key,
+  comparison_id   uuid not null references public.comparisons(id) on delete cascade,
+  schedule_name   text not null check (length(btrim(schedule_name)) > 0),
+  period          date not null check (extract(day from period) = 1),
+  volumes         jsonb not null,
+  expected        numeric(14,2) not null,
+  billed          numeric(14,2) not null,
+  difference      numeric(14,2) generated always as (billed - expected) stored,
+  bill_ref        text not null check (length(btrim(bill_ref)) > 1),
+  created_by      uuid references public.profiles(id) default auth.uid(),
+  created_at      timestamptz not null default now(),
+  unique (comparison_id, schedule_name, period)
+);
+create index if not exists bill_checks_created_by_idx on public.bill_checks (created_by);
+alter table public.bill_checks enable row level security;
+revoke all on public.bill_checks from anon, authenticated;
+grant select, insert on public.bill_checks to authenticated;
+-- Follows the comparison: whoever cannot see it cannot see its bills.
+create policy bill_checks_select on public.bill_checks for select to authenticated using (exists (select 1 from public.comparisons c where c.id = comparison_id));
+create policy bill_checks_insert on public.bill_checks for insert to authenticated with check (public.is_owner() and created_by = auth.uid() and exists (select 1 from public.comparisons c where c.id = comparison_id));
 
 do $$
 declare f text;
@@ -1056,7 +1090,7 @@ begin
     'leads', 'lead_stage_events', 'referral_claims', 'tasks', 'owner_comments', 'owner_comment_versions',
     'split_rules', 'split_rule_steps', 'line_allocations', 'line_adjustments', 'payee_periods', 'deposits',
     'payee_documents', 'payee_bank_accounts', 'payout_batches', 'payout_items', 'payout_transfers',
-    'pricing_schedules', 'contract_expectations',
+    'pricing_schedules', 'contract_expectations', 'bill_checks',
     'cases', 'case_events', 'staff_absences', 'meetings', 'agreements', 'connection_routes', 'mailbox_accounts', 'mailbox_messages', 'ai_drafts', 'agreement_templates', 'signing_envelopes', 'signing_events', 'vault_documents', 'vault_blobs', 'business_expenses', 'line_questions', 'migration_batches', 'migration_items', 'legacy_totals', 'parallel_closes', 'rehearsals', 'item_rates', 'item_events', 'item_payouts', 'comparisons', 'schedule_audits', 'audit_recoveries', 'portfolios', 'portfolio_accounts', 'continuity_contacts', 'pdf_extractions',
     'audit_log']
   loop
@@ -1064,6 +1098,31 @@ begin
       'select %L::text, count(*), coalesce(md5(string_agg(md5(x::text), '''' order by md5(x::text))), md5(''''))
          from public.%I x', t, t);
   end loop;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.reconciliation(p_processor_id uuid, p_period date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_period date := date_trunc('month', p_period)::date;
+  e numeric(14,2);
+  s numeric(14,2);
+  d numeric(14,2);
+begin
+  if not (public.is_private_owner() or (public.is_staff() and public.processor_is_open(p_processor_id))) then
+    raise exception 'Processor not found.';
+  end if;
+  select coalesce(sum(v.current_amount), 0) into e from public.residuals_view v
+   where v.processor_id = p_processor_id and v.period = v_period;
+  s := public.statement_total(p_processor_id, v_period);
+  select coalesce(sum(amount), 0) into d from public.deposits where processor_id = p_processor_id and period = v_period;
+  return jsonb_build_object('expected', e, 'statement', s, 'deposited', d,
+                            'statement_gap', coalesce(s, e) - e, 'deposit_gap', e - d,
+                            'deposits', (select coalesce(jsonb_agg(jsonb_build_object('reference', reference, 'amount', amount) order by id), '[]')
+                                           from public.deposits where processor_id = p_processor_id and period = v_period));
 end $function$;
 
 CREATE OR REPLACE FUNCTION public.schedule_cost(p_schedule_id uuid, p_units numeric, p_txn_amounts numeric[] DEFAULT NULL::numeric[])

@@ -53,6 +53,7 @@ export type Merchant = {
   house_approved?: boolean;
   restricted?: boolean;
   referral_partner_id?: string | null;
+  originated_by?: string | null;
   created_at: string;
   updated_at: string;
 };

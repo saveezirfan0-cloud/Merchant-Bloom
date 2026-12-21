@@ -46,6 +46,9 @@ select tests.ok((public.compute_split(1000, tests.steps('iso:remainder:25 staff:
 select tests.ok((public.compute_split(1000, tests.steps('iso:remainder:20 staff:remainder:5')) ->> 'retained')::numeric = 760
             and (public.compute_split(-1000, tests.steps('iso:remainder:20 staff:remainder:5')) ->> 'retained')::numeric = -800, '[F25] Gain 200/40/760; loss -200/0/-800, nothing taken from staff');
 
+select tests.ok((public.compute_split(5600, tests.steps('iso:per_item:0.40 iso:remainder:25'), 2800) ->> 'retained')::numeric = 3360, '[F21] Owner''s own account, no referral due: company keeps 3,360');
+select tests.ok(public.compute_split(100, tests.steps('iso:original:60 staff:original:50')) @> '{"retained":-10,"over_allocated":true}', '[N14] 110 against 100 shows the loss of 10');
+
 \echo '--- Fixed-payout program: no staff commission, one referrer, recorded terms ---'
 insert into public.split_rules (name, merchant_id, effective_from) values ('Deal A', :'da', '2026-01-01'), ('Deal B', :'db', '2026-01-01');
 select id as ra from public.split_rules where name = 'Deal A' \gset
@@ -88,6 +91,18 @@ select tests.ok((select count(*) from public.statement_exceptions where kind = '
 select tests.ok((select sum(a.amount) from public.line_allocations a join public.residual_lines l on l.id = a.residual_line_id where l.mid = '880014') = 5, '[F27] 5 earned before noon, zero from noon');
 select tests.ok(not exists (select 1 from public.residual_lines l where l.source_line_id in ('D3', 'L3') and not l.held), 'A line a rule holds no longer pays the default split');
 
+insert into public.split_rules (name, merchant_id, effective_from, effective_to) values ('Fixed 0.40', :'dated', '2032-02-01', '2032-02-10'), ('Fixed 0.60', :'dated', '2032-02-11', null);
+select public.import_statement('rt.csv', repeat('c', 63) || '9', 'StdPay', '2032-02-01', '[{"mid":"880013","source_line_id":"G1","amount":2000,"transactions":1000,"earned_at":"2032-02-05"},{"mid":"880013","source_line_id":"G2","amount":3600,"transactions":1800,"earned_at":"2032-02-20"}]', '{"partial":true}') \g /dev/null
+update public.split_rules set effective_to = '2032-01-31' where name = 'Second half';
+insert into public.split_rule_steps (rule_id, seq, payee_kind, payee_id, pct, basis, rate) select id, 1, 'iso', :'q', 0, 'per_item', right(name, 4)::numeric from public.split_rules where name like 'Fixed 0.%';
+select public.publish_period(:'std', '2032-02-01'), public.allocate_period(:'std', '2032-02-01'), public.allocate_period(:'std', '2032-02-01') \g /dev/null
+select tests.ok(public.payee_earnings('iso', :'q', '2032-02-01') = 1480, '[F14] 1,000 at 0.40 + 1,800 at 0.60 = 1,480 fixed, 4,120 left of 5,600; a second run adds nothing');
+
+insert into public.item_rates (program_id, payee_kind, payee_id, rate, effective_from, effective_to) select program_id, 'iso', :'q', 0.40, '2032-01-01', '2032-01-31' from public.merchants where mid = '880016';
+insert into public.item_rates (program_id, payee_kind, payee_id, rate, effective_from) select program_id, 'iso', :'q', 0.60, '2032-02-01' from public.merchants where mid = '880016';
+select public.import_items(:'std', '[{"item":"R1","mid":"880016","status":"success","date":"2032-01-15"},{"item":"R1","mid":"880016","status":"reversed","date":"2032-02-15"}]') \g /dev/null
+select tests.ok((select array_agg(amount order by amount) from public.item_payouts where payee_id = :'q') = '{-0.40,0.40}', '[F17] Reversed after the rate rose to 0.60: the original 0.40 is taken back once');
+
 \echo '--- Partner losses: recovered from all their accounts, one partner at a time ---'
 select public.import_statement('ls.csv', repeat('c', 63) || '3', 'StdPay', '2032-03-01', '[{"mid":"880012","source_line_id":"M1","amount":-1000}]', '{"partial":true}') \g /dev/null
 select public.import_statement('l2.csv', repeat('c', 63) || '4', 'StdPay', '2032-04-01', '[{"mid":"880011","source_line_id":"A1","amount":350},{"mid":"880015","source_line_id":"A2","amount":900},{"mid":"880016","source_line_id":"A3","amount":450}]', '{"partial":true}') \g /dev/null
@@ -113,6 +128,8 @@ select public.import_statement('po.csv', repeat('d', 63) || '1', 'PoolPay', '203
 select tests.ok((select units = 2400 and cost = 2700 and savings = 180 from public.pooled_costs('2032-01-01', '2032-01-31') where schedule_id = :'sch'), '[F01] 900 + 800 + 700 pooled, the other program''s 250 left out: cost 2,700, saving 180');
 select tests.ok((select array_agg(cost order by units desc) from public.pool_by_merchant(:'sch', '2032-01-01')) = '{1012.50,900.00,787.50}', '[F03] Shared by count: 1,012.50 / 900 / 787.50');
 select tests.ok((select sum(units) = 3401 and sum(cost) = 3901.10 from public.pooled_costs('2032-01-01', '2032-02-28') where schedule_id = :'sch'), '[F11] January and February: 3,401 items, 3,901.10. Bands restart each month');
+select tests.ok(public.schedule_cost(:'sch', 1001) = 1201.10 and public.tier_cost_all_volume(1001, :'bands') = 1101.10 and public.tier_cost_all_volume(1000, :'bands') = 1200, '[F18] 1,201.10 under the agreed terms; all-volume 1,101.10 is a preview (1,200 at 1,000 items)');
+select tests.ok(public.schedule_cost(:'sch', 2400) - public.schedule_cost(:'sch', 2399) = 1, '[F12] Correcting 2,400 to 2,399 lowers the cost by 1');
 select tests.ok((select cost from public.pooled_costs('2032-01-01', '2032-01-31') where schedule = 'Pool all volume') = 2400, '[N24] The same volume under all-volume terms costs 2,400; contracts are never pooled together');
 select tests.ok((select cost is null and note like 'On hold%' from public.pooled_costs('2032-01-01', '2032-01-31') where schedule = 'Pool unknown') and tests.error_of('select public.schedule_cost((select id from public.pricing_schedules where name = ''Pool unknown''), 1001)') like '%not confirmed%', '[N36] An unconfirmed tier method holds the result');
 select tests.ok(public.reference_split(:'sch', 2400, 5000, 20) @> '{"actual_net":2300,"basis":2120,"partner":424,"company":1876,"savings":180}', '[F22] Partner 424 on the reference basis, company 1,876 including the 180 saving, total 2,300');
@@ -139,6 +156,23 @@ set local request.jwt.claims = :'staff';
 select tests.ok(tests.error_of('select * from public.contract_check(''2032-01-01'')') is not null and tests.error_of('select * from public.pooled_costs(''2032-01-01'', ''2032-01-31'')') is not null and (select count(*) from public.contract_expectations) = 0
             and not exists (select 1 from public.pricing_schedules_view where name = 'Pool A terms'), '[F23] Staff cannot read contract terms, pooled volume, real tiers or savings');
 select tests.ok(tests.error_of(format('update public.merchants set originated_by = %L where mid = ''880011''', :'u_staff')) like 'Only the owner%', 'Staff cannot name themselves as the referrer');
+
+\echo '--- Statement total: one file per program, latest file each ---'
+set local request.jwt.claims = :'owner';
+select tests.ok((public.reconciliation(:'pool', '2032-01-01') ->> 'statement')::numeric = 40, 'One statement: its control total');
+reset role;
+insert into public.import_layouts (processor_id, program_id, version, headers) values (:'pool', (select id from public.programs where processor_id = :'pool' and name = 'Other program'), 90, '{x}');
+insert into public.residual_imports (file_name, file_sha256, processor, processor_id, period, layout_id, control_total)
+  select 'second.csv', repeat('f', 64), 'PoolPay', :'pool', '2032-01-01', id, 15 from public.import_layouts where version = 90;
+set local role authenticated;
+select tests.ok((public.reconciliation(:'pool', '2032-01-01') ->> 'statement')::numeric = 55, 'A second program''s file adds to the first instead of replacing it');
+
+\echo '--- C1: accepted schedule against the first bills ---'
+insert into public.comparisons (name, inputs, results) values ('Quote', '{}', '{}');
+insert into public.bill_checks (comparison_id, schedule_name, period, volumes, expected, billed, bill_ref) select id, 'Schedule A', '2032-01-01', '{}', 300, 340, 'January bill, page 2' from public.comparisons where name = 'Quote';
+select tests.ok((select difference = 40 from public.bill_checks), '[X17] Expected 300, billed 340: 40 above the quote, linked to the bill');
+set local request.jwt.claims = :'staff';
+select tests.ok((select count(*) from public.bill_checks) = 0, 'Staff do not see bill checks');
 
 \echo '--- Leaving: access ends, commission stops, signed shares continue ---'
 set local request.jwt.claims = :'owner';

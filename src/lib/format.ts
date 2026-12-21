@@ -45,7 +45,7 @@ export const exceptionLabel: Record<string, string> = {
   unknown_account: "Unknown account", ambiguous_account: "Ambiguous account", missing_assignment: "Missing assignment",
   zero_split: "Zero split", missing_row: "Missing row", ambiguous_change: "Changed amount (no line ID)",
   missing_expected_mid: "Expected MID missing", layout_change: "File layout changed", partial_month: "Partial-month rule",
-  fixed_shortfall: "Fixed payment above the line amount",
+  fixed_shortfall: "Fixed payment above the line amount", missing_terms: "Referral terms missing",
 };
 
 /** snake_case -> "Snake case" */

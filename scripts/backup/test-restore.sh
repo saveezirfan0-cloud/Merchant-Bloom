@@ -16,7 +16,7 @@ trap 'psql "$SCRATCH_SERVER_URL" -X -q -c "drop database if exists $SCRATCH_DB w
 
 echo "== 1. Backup source"
 DATABASE_URL="$SOURCE_DATABASE_URL" "$HERE/backup.sh" "$WORK" >/dev/null
-DUMP="$(ls "$WORK"/*.dump)"
+DUMP="$(find "$WORK" -name '*.dump' -o -name '*.dump.gpg')"
 echo "   $(basename "$DUMP") $(du -h "$DUMP" | cut -f1)"
 
 echo "== 2. Create empty scratch database $SCRATCH_DB"
@@ -53,4 +53,6 @@ do $$ begin
   exception when sqlstate 'P0001' then raise notice 'Immutability guard active on restored copy'; end;
 end $$;
 SQL
+ANSWER="$(psql "$SCRATCH_URL" -X -A -t -c "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity")"
+[ "$ANSWER" = "0" ] || { echo "$ANSWER restored tables have no row-level security" >&2; exit 1; }
 echo "BACKUP/RESTORE TEST PASSED"

@@ -3,14 +3,15 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, EmptyState, PageHeader, input, label, table } from "@/components/ui";
-import { dateOnly, money } from "@/lib/format";
-import { allocate, calculate, createSchedule } from "./actions";
+import { DataTable } from "@/components/fields";
+import { dateOnly, money, periodLabel } from "@/lib/format";
+import { allocate, calculate, createSchedule, poolShares, referenceSplit } from "./actions";
 
 export const metadata: Metadata = { title: "Pricing" };
 
 const MODE_LABEL: Record<string, string> = {
   marginal: "Tiered (each band at its own rate)", all_volume: "Tiered (all volume at the reached rate)",
-  flat: "Flat rate", pct_fixed: "% + fixed per transaction",
+  flat: "Flat rate", pct_fixed: "% + fixed per transaction", unconfirmed: "Tier method not confirmed (on hold)",
 };
 type Band = { upto: number | null; rate: number };
 
@@ -22,6 +23,11 @@ export default async function PricingPage() {
     supabase.from("processors").select("id, name").order("name"),
     supabase.from("programs").select("id, name, processor_id").order("name"),
   ]);
+  // The last three months of pooled volume, owner only.
+  const now = new Date();
+  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 3, 1)).toISOString().slice(0, 10);
+  const { data: pooled } = s.isOwner ? await supabase.rpc("pooled_costs", { p_from: from, p_to: now.toISOString().slice(0, 10) }) : { data: null };
+  type Pool = { schedule_id: string; schedule: string; period: string; units: number; merchants: number; cost: number | null; savings: number | null; note: string | null };
   const procName = (id: string | null) => (procs ?? []).find((p) => p.id === id)?.name ?? "Any processor";
 
   return (
@@ -38,14 +44,30 @@ export default async function PricingPage() {
             {sc.mode === "flat" && <p className="mb-3 text-sm">Rate {money(sc.flat_rate)} per unit</p>}
             {sc.mode === "pct_fixed" && <p className="mb-3 text-sm">{sc.pct}% + {money(sc.fixed_fee)} per transaction, minimum {money(sc.min_fee)}</p>}
             {s.isOwner && sc.reference_rate !== null && <p className="mb-3 text-xs text-slate-500">Reference rate (owner only): {money(sc.reference_rate)}</p>}
-            <ActionForm action={calculate.bind(null, sc.id)} inline submit="Calculate" variant="secondary" resetOnOk={false}>
+            {sc.mode === "unconfirmed" && <p className="mb-3 text-sm text-amber-700">No cost is worked out until the agreement confirms how the tiers apply.</p>}
+            {sc.mode !== "unconfirmed" && <ActionForm action={calculate.bind(null, sc.id)} inline submit="Calculate" variant="secondary" resetOnOk={false}>
               {sc.mode === "pct_fixed"
                 ? <div><label className={label}>Transaction amounts</label><input name="txns" placeholder="1, 50, 100" className={input + " w-56"} /></div>
                 : <div><label className={label}>Units</label><input name="units" type="number" step="any" defaultValue={2400} className={input + " w-32"} /></div>}
-            </ActionForm>
+            </ActionForm>}
+            {s.isOwner && sc.reference_rate !== null && sc.mode !== "unconfirmed" && sc.mode !== "pct_fixed" && (
+              <details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-emerald-700">Partner share on the reference cost</summary>
+                <ActionForm action={referenceSplit.bind(null, sc.id)} inline submit="Work out" variant="secondary" resetOnOk={false} className="mt-3">
+                  <div><label className={label}>Items</label><input name="units" defaultValue="2400" inputMode="decimal" className={input + " w-24"} /></div>
+                  <div><label className={label}>Fees collected</label><input name="fees" defaultValue="5000" inputMode="decimal" className={input + " w-28"} /></div>
+                  <div><label className={label}>Partner %</label><input name="pct" defaultValue="20" inputMode="decimal" className={input + " w-20"} /></div>
+                </ActionForm>
+              </details>)}
           </Card>
         ))}
       </div>
+
+      {s.isOwner && (
+        <Card title="Pooled volume by month" className="mt-6" padded={false} description="Every account in the same processor program counts together, and the bands start again each month. A schedule needs a processor to appear here.">
+          <DataTable head={["Month", "Schedule", ">Accounts", ">Items", ">Cost", ">Saving", "Share by account"]} empty="No pooled volume in the last three months"
+            rows={((pooled ?? []) as Pool[]).map((p) => [periodLabel(p.period), p.schedule, p.merchants, p.units, p.cost === null ? "—" : money(p.cost), p.savings === null ? "—" : money(p.savings),
+              p.note ?? <ActionForm key="s" action={poolShares.bind(null, p.schedule_id, p.period)} inline submit="Show" variant="ghost" resetOnOk={false}><span /></ActionForm>])} />
+        </Card>)}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card title="Split a total by weights" description="Leftover cents go to the largest remainders, so the parts always add up.">

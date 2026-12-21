@@ -4,12 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "@/components/ActionForm";
 import { Alert, Badge, Card, EmptyState, PageHeader, input, label, table } from "@/components/ui";
 import { dateTime } from "@/lib/format";
-import { createProcessor, createProgram, grantProgram, revokeProgram, updateProcessor } from "./actions";
+import { createProcessor, createProgram, grantProgram, revokeProgram, setFixedPayout, updateProcessor } from "./actions";
 
 export const metadata: Metadata = { title: "Processors & programs" };
 
 type Processor = { id: string; name: string; visibility: "open" | "selective" | "locked"; created_at: string };
-type Program = { id: string; processor_id: string; name: string; category: string; owner_only: boolean; is_default: boolean; neutral_ref: string };
+type Program = { id: string; processor_id: string; name: string; category: string; owner_only: boolean; is_default: boolean; neutral_ref: string; fixed_payout: boolean };
 type Grant = { id: number; program_id: string; profile_id: string; granted_at: string; revoked_at: string | null };
 type History = { id: number; processor_id: string; old_name: string; new_name: string; changed_at: string };
 
@@ -25,7 +25,7 @@ export default async function ProcessorsPage() {
   const supabase = await createClient();
   const [{ data: procs }, { data: progs }, { data: grants }, { data: hist }, { data: staff }] = await Promise.all([
     supabase.from("processors").select("id, name, visibility, created_at").order("name"),
-    supabase.from("programs").select("id, processor_id, name, category, owner_only, is_default, neutral_ref").order("name"),
+    supabase.from("programs").select("id, processor_id, name, category, owner_only, is_default, neutral_ref, fixed_payout").order("name"),
     supabase.from("program_grants").select("id, program_id, profile_id, granted_at, revoked_at").is("revoked_at", null),
     supabase.from("processor_name_history").select("id, processor_id, old_name, new_name, changed_at").order("changed_at", { ascending: false }),
     s.isOwner ? supabase.from("profiles").select("id, full_name, email").eq("role", "staff").eq("active", true) : Promise.resolve({ data: [] }),
@@ -69,7 +69,9 @@ export default async function ProcessorsPage() {
                         const gs = ((grants ?? []) as Grant[]).filter((x) => x.program_id === g.id);
                         return (
                           <tr key={g.id} className={table.row}>
-                            <td className={table.td}>{g.name}{g.is_default && <span className="ml-1 text-xs text-slate-400">(default)</span>}</td>
+                            <td className={table.td}>{g.name}{g.is_default && <span className="ml-1 text-xs text-slate-400">(default)</span>}
+                              {g.fixed_payout && <span className="ml-1"><Badge tone="amber">fixed payout</Badge></span>}
+                              {s.isPrivateOwner && <ActionForm action={setFixedPayout.bind(null, g.id, !g.fixed_payout)} inline submit={g.fixed_payout ? "Use percentage payout" : "Pays a fixed amount per item"} variant="ghost"><span /></ActionForm>}</td>
                             <td className={table.td}>{g.category}</td>
                             <td className={table.td + " font-mono text-xs"}>{g.neutral_ref}</td>
                             <td className={table.td}>

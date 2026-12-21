@@ -44,6 +44,15 @@ export async function createProgram(processorId: string, _p: FormState, fd: Form
   return { ok: `Program ${name} added.` };
 }
 
+export async function setFixedPayout(programId: string, on: boolean, _p: FormState): Promise<FormState> {
+  await requireRole("owner");
+  const { data, error } = await (await createClient()).from("programs").update({ fixed_payout: on }).eq("id", programId).select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "Not permitted." };
+  revalidate("/processors");
+  return { ok: on ? "Fixed payout: no staff commission in this program." : "Percentage payout." };
+}
+
 export async function grantProgram(programId: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
   const profile = str(fd, "profile_id");
