@@ -157,29 +157,43 @@ set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000002","r
 
 select tests.ok((select count(*) from public.merchants) = :all_merchants, 'Staff sees all merchants');
 
-create temp table r1 as select public.import_residuals('test_2026-12.csv', repeat('b', 64), 'Test Processor', '2026-12-01',
+select processor as test_proc from public.merchants where id = :'alpha_merchant' \gset
+select tests.ok(tests.error_of($q$select public.import_residuals('t.csv', repeat('9', 64), 'Brand New Processor', '2026-12-01', '[]')$q$)
+  like '%Unknown processor%', 'Staff cannot introduce a new processor through an import');
+
+create temp table r1 as select public.import_residuals('test_2026-12.csv', repeat('b', 64), :'test_proc', '2026-12-01',
   format('[{"row":2,"mid":%s,"dba_name":"x","volume":1000,"transactions":10,"amount":12.34},
            {"row":3,"mid":"TEST-NEW-1","dba_name":"New Merchant","amount":"5.00"},
            {"row":4,"mid":"","amount":1},
            {"row":5,"mid":"TEST-NEW-2","amount":"oops"}]',
          to_json((select mid from public.merchants where id = :'alpha_merchant')))::jsonb) as res;
 select tests.ok((select res->>'status' from r1) = 'ok', 'First import succeeds');
-select tests.ok((select (res->>'inserted')::int from r1) = 2, 'First import inserts the 2 valid rows');
+select tests.ok((select (res->>'inserted')::int from r1) = 2, 'First import records the 2 valid rows');
 select tests.ok((select (res->>'errors')::int from r1) = 2, 'Rows with a missing MID / bad amount are rejected and reported');
-select tests.ok((select (res->>'new_merchants')::int from r1) = 1, 'Unknown MID is created as an unassigned merchant');
+select tests.ok((select (res->>'new_merchants')::int from r1) = 0
+            and not exists (select 1 from public.merchants where mid = 'TEST-NEW-1'),
+  'An unknown MID never creates an account by itself');
+select tests.ok((select (res->>'held')::int from r1) = 1 and (select (res->>'held_amount')::numeric from r1) = 5.00
+            and exists (select 1 from public.statement_exceptions where mid = 'TEST-NEW-1' and kind = 'unknown_account' and status = 'open'),
+  'The unknown MID is held in the exception queue ($5.00 unresolved)');
+select tests.ok((select (res->>'control_total')::numeric from r1) = 17.34, 'The control total of the file is kept');
 
-create temp table r2 as select public.import_residuals('test_2026-12 (copy).csv', repeat('b', 64), 'Test Processor', '2026-12-01', '[]'::jsonb) as res;
+create temp table r2 as select public.import_residuals('test_2026-12 (copy).csv', repeat('b', 64), :'test_proc', '2026-12-01', '[]'::jsonb) as res;
 select tests.ok((select res->>'status' from r2) = 'duplicate_file', 'Same file imported twice is refused');
 select tests.ok((select count(*) from public.residual_imports where file_sha256 = repeat('b', 64)) = 1,
   'Second import of the same file creates no new batch');
 
-create temp table r3 as select public.import_residuals('reexport.csv', repeat('c', 64), 'Test Processor', '2026-12-01',
-  format('[{"row":2,"mid":%s,"amount":99.99}]', to_json((select mid from public.merchants where id = :'alpha_merchant')))::jsonb) as res;
+create temp table r3 as select public.import_residuals('reexport.csv', repeat('c', 64), :'test_proc', '2026-12-01',
+  format('[{"row":2,"mid":%s,"amount":12.34}]', to_json((select mid from public.merchants where id = :'alpha_merchant')))::jsonb) as res;
 select tests.ok((select (res->>'inserted')::int from r3) = 0 and (select (res->>'duplicates')::int from r3) = 1,
   'A re-exported file (different bytes, same rows) adds no duplicate residuals');
+create temp table r4 as select public.import_residuals('changed.csv', repeat('7', 64), :'test_proc', '2026-12-01',
+  format('[{"row":2,"mid":%s,"amount":99.99}]', to_json((select mid from public.merchants where id = :'alpha_merchant')))::jsonb) as res;
+select tests.ok((select (res->>'inserted')::int from r4) = 0 and (select (res->>'ambiguous')::int from r4) = 1,
+  'A changed amount without a line ID is held for a decision, never guessed');
 select tests.ok((select original_amount from public.residual_lines
-                  where merchant_id = :'alpha_merchant' and processor = 'Test Processor' and period = '2026-12-01') = 12.34,
-  'The duplicate did not change the original amount (still 12.34)');
+                  where merchant_id = :'alpha_merchant' and processor = :'test_proc' and period = '2026-12-01') = 12.34,
+  'The held change did not touch the original amount (still 12.34)');
 
 -- =========================================================================
 \echo '--- Corrections keep the original amount (staff propose, owner records) ---'
@@ -255,9 +269,20 @@ rollback;
 begin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000001","role":"authenticated"}';
+select id as unknown_ex from public.statement_exceptions where mid = 'TEST-NEW-1' and kind = 'unknown_account' \gset
+insert into public.merchants (mid, dba_name, processor, status) values ('TEST-NEW-1', 'New Merchant', :'test_proc', 'active');
+select id as new_merchant from public.merchants where mid = 'TEST-NEW-1' \gset
+select tests.ok(tests.error_of(format($q$select public.resolve_exception(%s, 'link', '', %L)$q$, :unknown_ex, :'new_merchant')) like '%reason%',
+  'Resolving an exception needs a reason');
+select tests.ok((public.resolve_exception(:unknown_ex, 'link', 'Processor confirmed the new MID', :'new_merchant') ->> 'still_held') = 'missing_assignment',
+  'Linking the unknown MID to an unassigned account keeps it held (missing assignment)');
 update public.merchants set iso_partner_id = :'alpha_id' where mid = 'TEST-NEW-1';
 select tests.ok((select iso_partner_id from public.residual_lines where mid = 'TEST-NEW-1') = :'alpha_id',
   'Unassigned residuals move to the ISO once the merchant is assigned');
+select id as assign_ex from public.statement_exceptions where mid = 'TEST-NEW-1' and kind = 'missing_assignment' and status = 'open' \gset
+select public.resolve_exception(:assign_ex, 'recheck', 'Assigned to Alpha') \g /dev/null
+select tests.ok(not (select held from public.residual_lines where mid = 'TEST-NEW-1'),
+  'After the owner assigns the account and rechecks, the line is released');
 select tests.ok(tests.error_of(format($q$update public.merchants set iso_partner_id = %L where mid = 'TEST-NEW-1'$q$, :'beta_id')) is null
   and (select iso_partner_id from public.residual_lines where mid = 'TEST-NEW-1') = :'alpha_id',
   'Re-assigning the merchant later does not rewrite historical attribution');
