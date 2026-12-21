@@ -15,6 +15,8 @@ alter table public.statement_exceptions add constraint statement_exceptions_kind
   ('unknown_account', 'ambiguous_account', 'missing_assignment', 'zero_split', 'missing_row', 'ambiguous_change', 'missing_expected_mid', 'layout_change', 'partial_month', 'fixed_shortfall', 'missing_terms'));
 
 alter table public.programs add column if not exists fixed_payout boolean not null default false;
+-- Every account needs its own approved terms: no partner default, no rule inherited from other accounts.
+alter table public.programs add column if not exists needs_terms boolean not null default false;
 alter table public.merchants add column if not exists originated_by uuid references public.profiles(id);
 create index if not exists merchants_originated_by_idx on public.merchants (originated_by);
 alter table public.residual_lines add column if not exists earned_at timestamptz;
@@ -138,6 +140,15 @@ begin
 end $$;
 revoke execute on function public.hold_line(public.residual_lines, text, jsonb) from public, anon, authenticated;
 
+create or replace function public.line_lacks_terms(p_line_id uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select (g.fixed_payout and r.id is null) or (g.needs_terms and r.merchant_id is null)
+                     from public.residual_lines l join public.merchants m on m.id = l.merchant_id join public.programs g on g.id = coalesce(l.program_id, m.program_id)
+                     left join lateral public.rule_for_line(l.id) x on true left join public.split_rules r on r.id = x.rule_id
+                    where l.id = p_line_id and m.iso_partner_id is not null), false)
+$$;
+revoke execute on function public.line_lacks_terms(uuid) from public, anon, authenticated;
+
 create or replace function public.allocate_period(p_processor_id uuid, p_period date)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -170,6 +181,11 @@ begin
          exists (select 1 from jsonb_array_elements(v_steps) s where s ->> 'payee_kind' = 'staff' and not (s ->> 'as_referrer')::boolean)
          or (v_origin is not null and not exists (select 1 from jsonb_array_elements(v_steps) s where (s ->> 'as_referrer')::boolean and (s ->> 'payee_id')::uuid = v_origin))) then
       perform public.hold_line(v_line, 'missing_terms', jsonb_build_object('rule_id', v_rule.rule_id, 'reason', 'Fixed-payout program: record the referral terms, staff commission does not apply'));
+      v_held := v_held + 1;
+      continue;
+    end if;
+    if public.line_lacks_terms(v_line.id) then
+      perform public.hold_line(v_line, 'missing_terms', jsonb_build_object('reason', 'This program needs terms approved for the account itself'));
       v_held := v_held + 1;
       continue;
     end if;
@@ -983,9 +999,10 @@ begin
   if exists (select 1 from public.payee_periods where payee_kind = p_kind and payee_id = p_payee_id and period >= v_period) then
     raise exception 'This statement (or a later one) is already closed.' using errcode = 'P0001';
   end if;
-  if exists (select 1 from public.residual_lines l cross join lateral public.rule_for_line(l.id) r
+  if exists (select 1 from public.residual_lines l left join lateral public.rule_for_line(l.id) r on true
               where l.period = v_period and not l.voided and not l.held and l.published_at is not null
                 and not exists (select 1 from public.line_allocations a where a.residual_line_id = l.id)
+                and (r.rule_id is not null or public.line_lacks_terms(l.id))
                 and ((p_kind = 'iso' and l.iso_partner_id = p_payee_id)
                      or exists (select 1 from public.split_rule_steps s where s.rule_id = r.rule_id and s.payee_kind = p_kind and s.payee_id = p_payee_id))) then
     raise exception 'Apply the split rules for % first: some lines for this payee are not split yet.', to_char(v_period, 'Mon YYYY') using errcode = 'P0001';

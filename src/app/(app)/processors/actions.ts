@@ -44,12 +44,13 @@ export async function createProgram(processorId: string, _p: FormState, fd: Form
   return { ok: `Program ${name} added.` };
 }
 
-export async function setFixedPayout(programId: string, on: boolean, _p: FormState): Promise<FormState> {
+export async function setProgramFlag(programId: string, flag: "fixed_payout" | "needs_terms", on: boolean, _p: FormState): Promise<FormState> {
   await requireRole("owner");
-  const { data, error } = await (await createClient()).from("programs").update({ fixed_payout: on }).eq("id", programId).select("id");
+  const { data, error } = await (await createClient()).from("programs").update(flag === "needs_terms" ? { needs_terms: on } : { fixed_payout: on }).eq("id", programId).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Not permitted." };
   revalidate("/processors");
+  if (flag === "needs_terms") return { ok: on ? "Each account needs its own split rule. Without one its income is held." : "Accounts may use the partner's rule or default split." };
   return { ok: on ? "Fixed payout: no staff commission in this program." : "Percentage payout." };
 }
 

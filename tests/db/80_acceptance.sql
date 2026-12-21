@@ -118,6 +118,18 @@ select public.close_payee_period('iso', :'p', '2032-05-01') \g /dev/null
 select tests.ok(public.close_payee_period('iso', :'p', '2032-06-01') @> '{"earnings":70,"recovered":70,"carried_out":130,"payable":0}', '[F31] Only 70 earned: pay zero, 130 still owed');
 select tests.ok(public.close_payee_period('iso', :'p', '2032-07-01') @> '{"recovered":100,"carried_out":30,"payable":0}' and public.close_payee_period('iso', :'p', '2032-08-01') @> '{"recovered":30,"carried_out":0,"payable":20}', '[N11] Then 100 earned leaves 30; then 50 earned pays 20');
 
+\echo '--- A program that needs its own terms inherits nothing ---'
+insert into public.programs (processor_id, name, needs_terms) values (:'std', 'ACH', true);
+insert into public.merchants (mid, dba_name, processor, program_id, iso_partner_id) values ('880018', 'Bank Debit Shop', 'StdPay', (select id from public.programs where processor_id = :'std' and name = 'ACH'), :'q');
+insert into public.split_rules (name, iso_partner_id, effective_from) values ('Partner wide', :'q', '2032-09-01');
+insert into public.split_rule_steps (rule_id, seq, payee_kind, payee_id, pct, basis) select id, 1, 'iso', :'q', 35, 'remainder' from public.split_rules where name = 'Partner wide';
+select public.import_statement('ach.csv', repeat('c', 62) || '10', 'StdPay', '2032-09-01', '[{"mid":"880018","source_line_id":"H1","amount":100},{"mid":"880016","source_line_id":"H2","amount":100}]', '{"partial":true}') \g /dev/null
+select public.publish_period(:'std', '2032-09-01') \g /dev/null
+select tests.ok(tests.error_of(format('select public.close_payee_period(''iso'', %L, ''2032-09-01'')', :'q')) like 'Apply the split rules%', '[N34] The statement cannot close before the rules are applied');
+select public.allocate_period(:'std', '2032-09-01') \g /dev/null
+select tests.ok(public.payee_earnings('iso', :'q', '2032-09-01') = 35 and exists (select 1 from public.statement_exceptions where kind = 'missing_terms' and mid = '880018' and status = 'open'),
+  '[N34] Bank debit without its own terms is held: no partner-wide rule and no default split; the card account is paid');
+
 \echo '--- Pooled cost, owner savings, unconfirmed method ---'
 \set bands '[{"upto":1000,"rate":1.20},{"upto":2000,"rate":1.10},{"upto":null,"rate":1.00}]'
 select program_id as prog from public.merchants where mid = '880021' \gset
@@ -173,6 +185,19 @@ insert into public.bill_checks (comparison_id, schedule_name, period, volumes, e
 select tests.ok((select difference = 40 from public.bill_checks), '[X17] Expected 300, billed 340: 40 above the quote, linked to the bill');
 set local request.jwt.claims = :'staff';
 select tests.ok((select count(*) from public.bill_checks) = 0, 'Staff do not see bill checks');
+
+\echo '--- C3: one quiet feed is one incident, then the merchants themselves ---'
+reset role; set local request.jwt.claims = '{}';
+insert into public.merchants (mid, dba_name, processor, status, house_approved) select 'Q' || lpad(n::text, 3, '0'), 'Quiet ' || n, 'FeedPay', 'active', true from generate_series(1, 20) n;
+select id as feed from public.processors where name = 'FeedPay' \gset
+update public.processors set visibility = 'open' where id = :'feed';
+select public.import_statement('feed1.csv', repeat('e', 64), 'FeedPay', '2033-01-01', (select jsonb_agg(jsonb_build_object('mid', 'Q' || lpad(n::text, 3, '0'), 'source_line_id', 'J' || n, 'amount', 10, 'volume', 1000)) from generate_series(1, 20) n), '{}') \g /dev/null
+set local role authenticated; set local request.jwt.claims = :'owner';
+select tests.ok((select count(*) = 1 and bool_and(kind = 'feed_incident') and max(note) like '20 of 20%' from public.activity_review('2033-02-01') where processor_id = :'feed'), '[X19] Twenty quiet accounts on one feed: one feed incident, no merchant alerts');
+reset role; set local request.jwt.claims = '{}';
+select public.import_statement('feed2.csv', repeat('d', 64), 'FeedPay', '2033-02-01', (select jsonb_agg(jsonb_build_object('mid', 'Q' || lpad(n::text, 3, '0'), 'source_line_id', 'F' || n, 'amount', 10, 'volume', 1000)) from generate_series(1, 19) n), '{}') \g /dev/null
+set local role authenticated; set local request.jwt.claims = :'owner';
+select tests.ok((select count(*) = 1 and bool_and(kind = 'inactive' and mid = 'Q020') from public.activity_review('2033-02-01') where processor_id = :'feed'), '[X19] Once the feed is back, only the one merchant that is really quiet is listed');
 
 \echo '--- Leaving: access ends, commission stops, signed shares continue ---'
 set local request.jwt.claims = :'owner';

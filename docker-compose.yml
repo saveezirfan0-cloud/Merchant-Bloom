@@ -9,10 +9,26 @@ services:
         NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
         NEXT_PUBLIC_DEMO_MODE: ${NEXT_PUBLIC_DEMO_MODE:-false}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
     environment:
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      VAULT_ENCRYPTION_KEY: ${VAULT_ENCRYPTION_KEY}
+      CRON_SECRET: ${CRON_SECRET}
+    # Mail, mailbox, AI and lookup settings from .env.example, when you use them.
+    env_file:
+      - path: .env.server
+        required: false
     ports:
       - "3000:3000"
+    restart: unless-stopped
+
+  # Calls the scheduled job every 5 minutes (mailbox, reminders, alerts, sealed copies).
+  scheduler:
+    image: curlimages/curl:8.11.1
+    environment:
+      CRON_SECRET: ${CRON_SECRET}
+    entrypoint: ["/bin/sh", "-c", "while true; do curl -fsS -m 90 -X POST -H \"Authorization: Bearer $$CRON_SECRET\" http://app:3000/api/cron/tick >/dev/null || echo 'scheduled job failed'; sleep 300; done"]
+    depends_on: [app]
     restart: unless-stopped
 
   # Nightly independent backup to ./backups (pg_dump → your own disk).
@@ -21,8 +37,11 @@ services:
     profiles: ["backup"]
     environment:
       DATABASE_URL: ${BACKUP_DATABASE_URL}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+      BACKUP_HEARTBEAT: ${BACKUP_HEARTBEAT:-}
     volumes:
       - ./scripts/backup:/scripts:ro
       - ./backups:/backups
-    entrypoint: ["/bin/sh", "-c", "apk add --no-cache bash coreutils >/dev/null && while true; do bash /scripts/backup.sh /backups; find /backups -name '*.dump*' -mtime +30 -delete; sleep 86400; done"]
+    entrypoint: ["/bin/sh", "-c", "apk add --no-cache bash coreutils findutils gnupg >/dev/null && while true; do bash /scripts/backup.sh /backups; sleep 86400; done"]
     restart: unless-stopped

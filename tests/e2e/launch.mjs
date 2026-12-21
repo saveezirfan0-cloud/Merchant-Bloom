@@ -158,16 +158,19 @@ if (PART !== "1") {
   check((await O.request.post(`${BASE}/api/cron/tick`)).status() === 401, "Scheduled job: refused without the secret");
   if (process.env.CRON_SECRET) { const r = await O.request.post(`${BASE}/api/cron/tick`, { headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` } }); check(r.status() === 200, "Scheduled job: all steps ran", await r.text()); }
   // Contract check: expected, statement and deposit; an open gap is settled with a note.
-  await O.goto(`${BASE}/money?period=2026-09`);
-  const harbor = O.locator("tr", { hasText: "Harbor Pay" }).filter({ hasText: "contract figures" }); check(/unverified/.test(await harbor.innerText()), "Contract check: a statement alone stays unverified");
-  await harbor.getByText("Enter contract figures").click(); await harbor.locator("[name=fees]").fill("21000"); await harbor.locator("[name=costs]").fill("1000"); await harbor.locator("[name=company_pct]").fill("70"); await harbor.locator("[name=parent_pct]").fill("85"); await harbor.locator("[name=evidence]").fill("September fee report");
-  await harbor.getByRole("button", { name: "Save" }).click(); const row = O.locator("tr", { hasText: "September fee report" }); await row.waitFor();
+  // The first month nobody has checked yet, so the suite can run again on the same data.
+  const harbor = O.locator("tr", { hasText: "Harbor Pay" }).filter({ hasText: "Enter contract figures" });
+  for (const m of ["2026-09", "2026-08", "2026-07", "2026-06"]) { await O.goto(`${BASE}/money?period=${m}`); await O.getByText("Contract check").first().waitFor(); if (await harbor.count()) break; }
+  check(/unverified/.test(await harbor.innerText()), "Contract check: a statement alone stays unverified");
+  await harbor.getByText("Enter contract figures").click(); await harbor.locator("[name=fees]").fill("21000"); await harbor.locator("[name=costs]").fill("1000"); await harbor.locator("[name=company_pct]").fill("70"); await harbor.locator("[name=parent_pct]").fill("85"); await harbor.locator("[name=evidence]").fill("Contract test fee report");
+  await harbor.getByRole("button", { name: "Save" }).click(); const row = O.locator("tr", { hasText: "Contract test fee report" }); await row.waitFor();
   check(/\$14,000\.00/.test(await row.innerText()) && /override \$3,000\.00/.test(await row.innerText()) && /gap/.test(await row.innerText()), "Contract check: 70% of 20,000 is 14,000, override 3,000, gap open", await row.innerText());
   await row.locator("[name=note]").fill("Checked with the payer"); await row.getByRole("button", { name: "Settle" }).click(); await row.getByText("settled").waitFor(); check(true, "Contract check: settled with a note");
   // An accepted schedule against the first bill.
   await O.goto(`${BASE}/compare`); await O.locator("a[href*='open=']").first().click(); await O.getByText("Check the first bills").waitFor(); const bill = O.locator("form", { has: O.getByRole("button", { name: "Check bill" }) });
-  await bill.locator("[name=schedule]").selectOption({ index: 1 }); await bill.locator("[name=month]").fill("2026-11"); await bill.locator("[name=volume]").fill("100000"); await bill.locator("[name=items]").fill("2000"); await bill.locator("[name=billed]").fill("360"); await bill.locator("[name=bill_ref]").fill("November bill, page 2");
-  await bill.getByRole("button", { name: "Check bill" }).click(); await O.getByText(/The bill (is \$\d|matches)/).waitFor(); check(/\$360\.00/.test(await O.locator("tr", { hasText: "November bill, page 2" }).innerText()), "Bill check: the first bill is compared with the accepted schedule", await O.locator("tr", { hasText: "November bill, page 2" }).innerText());
+  const done = await O.locator("tr", { hasText: "bill, page 2" }).count(), billRef = `Test ${done + 1} bill, page 2`;
+  await bill.locator("[name=schedule]").selectOption({ index: 1 }); await bill.locator("[name=month]").fill(new Date(Date.UTC(2026, 9 - done, 1)).toISOString().slice(0, 7)); await bill.locator("[name=volume]").fill("100000"); await bill.locator("[name=items]").fill("2000"); await bill.locator("[name=billed]").fill("360"); await bill.locator("[name=bill_ref]").fill(billRef);
+  await bill.getByRole("button", { name: "Check bill" }).click(); await O.getByText(/The bill (is \$\d|matches)/).waitFor(); check(/\$360\.00/.test(await O.locator("tr", { hasText: billRef }).innerText()), "Bill check: the first bill is compared with the accepted schedule", await O.locator("tr", { hasText: billRef }).innerText());
   // Partner share on the reference cost, and pooled volume.
   await O.goto(`${BASE}/pricing`); await O.getByText("Partner share on the reference cost").first().click(); await O.getByRole("button", { name: "Work out" }).first().click(); await O.getByText(/Partner \$424\.00/).waitFor();
   check(/Company \$1,876\.00/.test(await O.getByText(/Partner \$424\.00/).innerText()), "Pricing: partner 424, company 1,876 with the saving");

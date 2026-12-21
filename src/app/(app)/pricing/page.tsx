@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "@/components/ActionForm";
-import { Badge, Card, EmptyState, PageHeader, input, label, table } from "@/components/ui";
+import { Badge, Card, EmptyState, PageHeader, TextLink, input, label, table } from "@/components/ui";
 import { DataTable } from "@/components/fields";
 import { dateOnly, money, periodLabel } from "@/lib/format";
+import { today } from "@/lib/time";
 import { allocate, calculate, createSchedule, poolShares, referenceSplit } from "./actions";
 
 export const metadata: Metadata = { title: "Pricing" };
@@ -15,7 +16,7 @@ const MODE_LABEL: Record<string, string> = {
 };
 type Band = { upto: number | null; rate: number };
 
-export default async function PricingPage() {
+export default async function PricingPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
   const s = await requireRole("owner", "staff");
   const supabase = await createClient();
   const [{ data: schedules }, { data: procs }, { data: programs }] = await Promise.all([
@@ -23,11 +24,12 @@ export default async function PricingPage() {
     supabase.from("processors").select("id, name").order("name"),
     supabase.from("programs").select("id, name, processor_id").order("name"),
   ]);
-  // The last three months of pooled volume, owner only.
-  const now = new Date();
-  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 3, 1)).toISOString().slice(0, 10);
-  const { data: pooled } = s.isOwner ? await supabase.rpc("pooled_costs", { p_from: from, p_to: now.toISOString().slice(0, 10) }) : { data: null };
+  // Pooled volume of one calendar year with its running total, owner only.
+  const asked = Number((await searchParams).year), thisYear = Number(today().slice(0, 4)), year = asked >= 2000 && asked <= thisYear ? asked : thisYear;
+  const { data: pooled } = s.isOwner ? await supabase.rpc("pooled_costs", { p_from: `${year}-01-01`, p_to: `${year}-12-31` }) : { data: null };
   type Pool = { schedule_id: string; schedule: string; period: string; units: number; merchants: number; cost: number | null; savings: number | null; note: string | null };
+  const pools = (pooled ?? []) as Pool[];
+  const totals = [...new Set(pools.map((p) => p.schedule_id))].map((id) => { const l = pools.filter((p) => p.schedule_id === id); return { name: l[0].schedule, units: l.reduce((a, p) => a + Number(p.units), 0), cost: l.reduce((a, p) => a + Number(p.cost ?? 0), 0), held: l.some((p) => p.cost === null) }; });
   const procName = (id: string | null) => (procs ?? []).find((p) => p.id === id)?.name ?? "Any processor";
 
   return (
@@ -63,10 +65,11 @@ export default async function PricingPage() {
       </div>
 
       {s.isOwner && (
-        <Card title="Pooled volume by month" className="mt-6" padded={false} description="Every account in the same processor program counts together, and the bands start again each month. A schedule needs a processor to appear here.">
-          <DataTable head={["Month", "Schedule", ">Accounts", ">Items", ">Cost", ">Saving", "Share by account"]} empty="No pooled volume in the last three months"
-            rows={((pooled ?? []) as Pool[]).map((p) => [periodLabel(p.period), p.schedule, p.merchants, p.units, p.cost === null ? "—" : money(p.cost), p.savings === null ? "—" : money(p.savings),
+        <Card title={`Pooled volume ${year}`} className="mt-6" padded={false} action={<span className="flex gap-3 text-sm"><TextLink href={`/pricing?year=${year - 1}`}>{year - 1}</TextLink>{year < thisYear && <TextLink href={`/pricing?year=${year + 1}`}>{year + 1}</TextLink>}</span>} description="Every account in the same processor program counts together, and the bands start again each month. A schedule needs a processor to appear here.">
+          <DataTable head={["Month", "Schedule", ">Accounts", ">Items", ">Cost", ">Saving", "Share by account"]} empty={`No pooled volume in ${year}`}
+            rows={pools.map((p) => [periodLabel(p.period), p.schedule, p.merchants, p.units, p.cost === null ? "—" : money(p.cost), p.savings === null ? "—" : money(p.savings),
               p.note ?? <ActionForm key="s" action={poolShares.bind(null, p.schedule_id, p.period)} inline submit="Show" variant="ghost" resetOnOk={false}><span /></ActionForm>])} />
+          {totals.map((t) => <p key={t.name} className="border-t border-slate-100 px-4 py-2 text-sm" data-ytd>{t.name}, year to date: <b>{t.units.toLocaleString("en-US")} items</b>, cost <b>{money(t.cost)}</b>{t.held && " (without the months on hold)"}</p>)}
         </Card>)}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
