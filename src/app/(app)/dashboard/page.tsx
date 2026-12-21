@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
@@ -17,6 +18,7 @@ type Summary = {
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   const s = await getSession();
+  if (s.isReferral) redirect("/referrals");
   const supabase = await createClient();
 
   const [{ data: summaryRaw }, { count: merchantCount }, { count: activeCount }] = await Promise.all([

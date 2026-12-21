@@ -13,6 +13,9 @@ export type Session = {
   isOwner: boolean;
   isStaff: boolean; // owner or staff
   isIso: boolean;
+  isReferral: boolean;
+  /** Owner flagged as designated AND signed in with two-factor: sees private providers. */
+  isPrivateOwner: boolean;
   /** "aal2" once the user has passed a two-factor check in this session. */
   aal: "aal1" | "aal2";
   /** The owner requires two-factor for owner/staff accounts. */
@@ -56,6 +59,8 @@ export const loadSession = cache(async (): Promise<Session> => {
     isOwner: role === "owner",
     isStaff,
     isIso: role === "iso",
+    isReferral: role === "referral",
+    isPrivateOwner: role === "owner" && Boolean(profile.is_designated_owner) && aal === "aal2",
     aal,
     staffMfaRequired,
     allMfaRequired,
@@ -76,6 +81,6 @@ export async function getSession(): Promise<Session> {
 /** Page-level guard. The database enforces the same rules independently (RLS). */
 export async function requireRole(...roles: AppRole[]): Promise<Session> {
   const session = await getSession();
-  if (!roles.includes(session.role)) redirect("/dashboard?error=forbidden");
+  if (!roles.includes(session.role)) redirect(session.role === "referral" ? "/referrals" : "/dashboard?error=forbidden");
   return session;
 }

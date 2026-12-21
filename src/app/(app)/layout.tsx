@@ -16,24 +16,42 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   let pendingApprovals = 0;
   if (s.isStaff) {
     const supabase = await createClient();
-    const [a, b] = await Promise.all([
+    const [a, b, c] = await Promise.all([
       supabase.from("correction_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
       supabase.from("merchant_change_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      supabase.from("line_adjustments").select("id", { count: "exact", head: true }).eq("status", "pending"),
     ]);
-    pendingApprovals = (a.count ?? 0) + (b.count ?? 0);
+    pendingApprovals = (a.count ?? 0) + (b.count ?? 0) + (c.count ?? 0);
   }
 
-  const items: NavItem[] = [
-    { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
-    { href: "/merchants", label: "Merchants", icon: "merchants" },
-    { href: "/residuals", label: "Residuals", icon: "residuals" },
-    { href: "/statements", label: "Statements", icon: "statements" },
-  ];
+  const items: NavItem[] = s.isReferral
+    ? [{ href: "/referrals", label: "My referrals", icon: "leads" }]
+    : [
+        { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
+        { href: "/merchants", label: "Merchants", icon: "merchants" },
+        { href: "/residuals", label: "Residuals", icon: "residuals" },
+        { href: "/statements", label: "Statements", icon: "statements" },
+        { href: "/search", label: "Search", icon: "search" },
+      ];
   if (s.isStaff) {
     items.push(
+      { href: "/leads", label: "Leads", icon: "leads" },
+      { href: "/tasks", label: "Tasks", icon: "tasks" },
       { href: "/approvals", label: "Approvals", icon: "approvals", badge: pendingApprovals || undefined },
       { href: "/imports", label: "Imports", icon: "imports" },
-      { href: "/partners", label: "ISO partners", icon: "partners" },
+      { href: "/exceptions", label: "Exceptions", icon: "exceptions" },
+      { href: "/rules", label: "Split rules", icon: "rules" },
+      { href: "/money", label: "Deposits & statements", icon: "money" },
+      { href: "/payouts", label: "Payouts", icon: "payouts" },
+      { href: "/pricing", label: "Pricing", icon: "pricing" },
+      { href: "/partners", label: "Partners", icon: "partners" },
+      { href: "/processors", label: "Processors", icon: "processors" },
+    );
+  }
+  if (s.isPrivateOwner) {
+    items.push(
+      { href: "/comments", label: "My comments", icon: "comments" },
+      { href: "/restore", label: "Restore check", icon: "restore" },
     );
   }
   if (s.isOwner) items.push({ href: "/users", label: "Users & access", icon: "users" });

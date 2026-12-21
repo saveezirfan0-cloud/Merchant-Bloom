@@ -49,9 +49,12 @@ export async function decideCorrection(requestId: number, lineId: string, _prev:
   const note = String(formData.get("note") ?? "").trim().slice(0, 1000);
   if (!approve && note.length < 3) return { error: "Give a reason for rejecting; staff will see it." };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("decide_correction", { p_request_id: requestId, p_approve: approve, p_note: note || null });
+  const { data, error } = await supabase.rpc("decide_correction", { p_request_id: requestId, p_approve: approve, p_note: note || null });
   if (error) return { error: error.message };
   refresh(lineId);
+  if (approve && (data as { adjustment_id?: number } | null)?.adjustment_id) {
+    return { ok: "Approved. That month is closed, so it stays as paid; the difference is a linked adjustment in the next open month, waiting for your review." };
+  }
   return { ok: approve ? "Approved. The correction is now applied." : "Rejected. Nothing was changed." };
 }
 

@@ -33,4 +33,16 @@ export function dateOnly(v: string | null | undefined) {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
 }
 
-export const roleLabel: Record<string, string> = { owner: "Owner", staff: "Staff editor", iso: "ISO partner (read-only)" };
+export const roleLabel: Record<string, string> = { owner: "Owner", staff: "Staff editor", iso: "ISO partner (read-only)", referral: "Referral partner" };
+
+export const stageLabel: Record<string, string> = {
+  lead: "Lead", qualified: "Qualified", documents_pending: "Documents pending", submitted: "Submitted", approved: "Approved",
+  installed: "Installed", first_settled_sale: "First settled sale", first_matched_residual: "First matched residual",
+  on_hold: "On hold", declined: "Declined", withdrawn: "Withdrawn", closed: "Closed",
+};
+
+export const exceptionLabel: Record<string, string> = {
+  unknown_account: "Unknown account", ambiguous_account: "Ambiguous account", missing_assignment: "Missing assignment",
+  zero_split: "Zero split", missing_row: "Missing row", ambiguous_change: "Changed amount (no line ID)",
+  missing_expected_mid: "Expected MID missing", layout_change: "File layout changed", partial_month: "Partial-month rule",
+};

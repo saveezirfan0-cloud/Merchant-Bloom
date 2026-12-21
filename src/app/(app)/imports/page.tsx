@@ -5,22 +5,27 @@ import { Badge, Card, EmptyState, PageHeader, TextLink, table } from "@/componen
 import { dateTime, money, periodLabel } from "@/lib/format";
 import type { ResidualImport } from "@/lib/types";
 import { ImportForm } from "./ImportForm";
+import { ActionForm } from "@/components/ActionForm";
+import { importAccounts, importDeposits } from "./actions";
 
 export const metadata: Metadata = { title: "Imports" };
 
 export default async function ImportsPage() {
-  await requireRole("owner", "staff");
+  const s = await requireRole("owner", "staff");
   const supabase = await createClient();
-  const { data } = await supabase.from("residual_imports").select("*").order("created_at", { ascending: false }).order("period", { ascending: false }).order("file_name").limit(200);
-  const imports = (data ?? []) as ResidualImport[];
-  const processors = [...new Set(imports.map((i) => i.processor))].sort();
+  const [{ data }, { data: procs }] = await Promise.all([
+    supabase.from("residual_imports").select("*").order("created_at", { ascending: false }).order("period", { ascending: false }).order("file_name").limit(200),
+    supabase.from("processors").select("name").order("name"),
+  ]);
+  const imports = (data ?? []) as (ResidualImport & { held_rows: number; revision_rows: number; control_total: number | null; layout_version: number | null })[];
+  const processors = (procs ?? []).map((p) => p.name);
   const now = new Date();
   const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
 
   return (
     <>
       <PageHeader title="Residual imports"
-        description="Upload a processor residual CSV. Each file is fingerprinted, so the same file can't be imported twice, and each merchant can have only one line of each type per processor per month. A wrong file can be voided by the owner (never deleted), and closed months refuse new imports." />
+        description="Upload a processor statement. The original file, its column layout version, row count and control total are kept. Lines with the processor's own line ID are matched by that ID; a changed amount is staged for owner approval, never overwritten. Unknown accounts, missing assignments and zero splits are held in the exception queue." />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card title="Import a file" className="lg:col-span-3"><ImportForm processors={processors} defaultPeriod={lastMonth} /></Card>
@@ -32,9 +37,25 @@ export default async function ImportsPage() {
             <li><b className="text-slate-900">DBA</b> — DBA Name, Merchant Name</li>
             <li><b className="text-slate-900">Volume</b> — Volume, Sales Volume, Net Volume</li>
             <li><b className="text-slate-900">Transactions</b> — Transactions, Txn Count</li>
-            <li><b className="text-slate-900">Line type</b> — Line Type, Category, Fee Type. Lets one MID have several lines in a month (e.g. residual + monthly fee)</li>
+            <li><b className="text-slate-900">Line ID</b> — Line ID, Reference, Line Ref. Strongly recommended: two lines with the same amount stay two lines</li>
+            <li><b className="text-slate-900">Line type</b> — Line Type, Category, Fee Type</li>
           </ul>
-          <p className="mt-3 text-xs text-slate-500">Amounts like <code>$1,234.56</code> and <code>(12.30)</code> are understood. Unknown MIDs are created as unassigned merchants for staff to assign.</p>
+          <p className="mt-3 text-xs text-slate-500">Amounts like <code>$1,234.56</code>, <code>(12.30)</code> or a <code>net_cents</code> column are understood. Without line IDs, rows are reconciled by grouped counts: identical rows are both kept, and a changed amount next to a missing row is held for an explicit replace / add / reject decision.</p>
+        </Card>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        {s.isOwner && (
+          <Card title="Account file" description="processor, mid, location, partner, split_pct, house_approved — MIDs are kept as text (001 stays 001).">
+            <ActionForm action={importAccounts} submit="Import accounts">
+              <input name="file" type="file" accept=".csv,text/csv" required className="block w-full text-sm" />
+            </ActionForm>
+          </Card>
+        )}
+        <Card title="Bank deposit file" description="processor, month, reference, amount_usd — matched against statements on the Money page.">
+          <ActionForm action={importDeposits} submit="Import deposits">
+            <input name="file" type="file" accept=".csv,text/csv" required className="block w-full text-sm" />
+          </ActionForm>
         </Card>
       </div>
 
@@ -59,6 +80,9 @@ export default async function ImportsPage() {
                         {i.duplicate_rows > 0 && <Badge tone="amber">{i.duplicate_rows} duplicate</Badge>}
                         {i.error_rows > 0 && <Badge tone="red">{i.error_rows} rejected</Badge>}
                         {i.new_merchants > 0 && <Badge tone="blue">{i.new_merchants} new MID</Badge>}
+                        {i.held_rows > 0 && <Badge tone="amber">{i.held_rows} held</Badge>}
+                        {i.revision_rows > 0 && <Badge tone="violet">{i.revision_rows} revision</Badge>}
+                        {i.layout_version && <Badge>layout v{i.layout_version}</Badge>}
                       </div>
                     </td>
                     <td className={table.tdRight + (i.voided_at ? " text-slate-400 line-through" : "")}>{money(i.inserted_amount)}</td>

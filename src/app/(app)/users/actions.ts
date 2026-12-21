@@ -6,7 +6,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 
 export type UserState = { error?: string; ok?: string };
-const ROLES = ["owner", "staff", "iso"] as const;
+const ROLES = ["owner", "staff", "iso", "referral"] as const;
+
+function links(role: string, partnerId: string | null) {
+  return { iso_partner_id: role === "iso" ? partnerId : null, referral_partner_id: role === "referral" ? partnerId : null };
+}
 
 export async function createUser(_prev: UserState, fd: FormData): Promise<UserState> {
   await requireRole("owner");
@@ -14,11 +18,11 @@ export async function createUser(_prev: UserState, fd: FormData): Promise<UserSt
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
   const full_name = String(fd.get("full_name") ?? "").trim() || null;
   const role = String(fd.get("role") ?? "") as (typeof ROLES)[number];
-  const iso_partner_id = String(fd.get("iso_partner_id") ?? "") || null;
+  const partner_id = String(fd.get("partner_id") ?? "") || null;
   const password = String(fd.get("password") ?? "");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Enter a valid email." };
   if (!ROLES.includes(role)) return { error: "Choose a role." };
-  if (role === "iso" && !iso_partner_id) return { error: "ISO partner users must be linked to a partner." };
+  if ((role === "iso" || role === "referral") && !partner_id) return { error: "Partner users must be linked to a partner." };
   if (password.length < 12) return { error: "Temporary password must be at least 12 characters." };
 
   const admin = createAdminClient();
@@ -26,7 +30,7 @@ export async function createUser(_prev: UserState, fd: FormData): Promise<UserSt
   if (error) return { error: error.message };
   // Profile row is created by the database trigger; set the authoritative values.
   const { error: pErr } = await admin.from("profiles").upsert({
-    id: data.user.id, email, full_name, role, iso_partner_id: role === "iso" ? iso_partner_id : null, active: true,
+    id: data.user.id, email, full_name, role, ...links(role, partner_id), active: true,
     must_change_password: true,
   });
   if (pErr) return { error: pErr.message };
@@ -37,15 +41,15 @@ export async function createUser(_prev: UserState, fd: FormData): Promise<UserSt
 export async function updateAccess(userId: string, _prev: UserState, fd: FormData): Promise<UserState> {
   const s = await requireRole("owner");
   const role = String(fd.get("role") ?? "") as (typeof ROLES)[number];
-  const iso_partner_id = String(fd.get("iso_partner_id") ?? "") || null;
+  const partner_id = String(fd.get("partner_id") ?? "") || null;
   const active = fd.get("active") === "on";
   if (!ROLES.includes(role)) return { error: "Invalid role" };
-  if (role === "iso" && !iso_partner_id) return { error: "Pick a partner" };
+  if ((role === "iso" || role === "referral") && !partner_id) return { error: "Pick a partner" };
   if (userId === s.userId && (role !== "owner" || !active)) return { error: "You can't remove your own owner access" };
 
   const supabase = await createClient();
   const { data, error } = await supabase.from("profiles")
-    .update({ role, iso_partner_id: role === "iso" ? iso_partner_id : null, active }).eq("id", userId).select("id");
+    .update({ role, ...links(role, partner_id), active }).eq("id", userId).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Not permitted" };
 

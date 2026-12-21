@@ -1,0 +1,29 @@
+import "server-only";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+
+/** Result every form action returns to <ActionForm>. */
+export type FormState = { error?: string; ok?: string; data?: unknown };
+
+export const str = (fd: FormData, key: string, max = 2000) => String(fd.get(key) ?? "").trim().slice(0, max);
+export const opt = (fd: FormData, key: string, max = 2000) => str(fd, key, max) || null;
+export function num(fd: FormData, key: string): number | null {
+  const s = str(fd, key).replace(/[$,\s]/g, "");
+  if (s === "") return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Calls a database function as the signed-in user (RLS + in-function checks apply). */
+export async function rpc(name: string, args: Record<string, unknown>, ok: string | ((data: unknown) => string),
+                          paths: string[] = []): Promise<FormState> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) return { error: error.message };
+  for (const p of paths) revalidatePath(p);
+  return { ok: typeof ok === "function" ? ok(data) : ok, data };
+}
+
+export function revalidate(...paths: string[]) {
+  for (const p of paths) revalidatePath(p);
+}

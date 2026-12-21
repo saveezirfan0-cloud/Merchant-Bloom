@@ -1,30 +1,32 @@
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { Card, PageHeader, TextLink, table } from "@/components/ui";
+import { Card, PageHeader, TextLink, input, label, table } from "@/components/ui";
 import { pct } from "@/lib/format";
 import type { IsoPartner } from "@/lib/types";
 import { NewPartnerForm, SplitForm } from "./PartnerForms";
-import { createPartner, updatePartnerSplit } from "./actions";
+import { createPartner, createReferralPartner, updatePartnerSplit } from "./actions";
+import { ActionForm } from "@/components/ActionForm";
 
-export const metadata: Metadata = { title: "ISO partners" };
+export const metadata: Metadata = { title: "Partners" };
 
 export default async function PartnersPage() {
   const s = await requireRole("owner", "staff");
   const supabase = await createClient();
-  const [{ data: pRaw }, { data: merchants }, { data: users }] = await Promise.all([
+  const [{ data: pRaw }, { data: merchants }, { data: users }, { data: refs }] = await Promise.all([
     supabase.from("iso_partners").select("*").order("name"),
-    supabase.from("merchants").select("iso_partner_id, split_pct_override"),
-    supabase.from("profiles").select("iso_partner_id, active").eq("role", "iso"),
+    supabase.from("merchants").select("iso_partner_id, referral_partner_id, split_pct_override"),
+    supabase.from("profiles").select("iso_partner_id, referral_partner_id, role, active").in("role", ["iso", "referral"]),
+    supabase.from("referral_partners").select("*").order("name"),
   ]);
   const partners = (pRaw ?? []) as IsoPartner[];
   const mCount = (id: string) => (merchants ?? []).filter((m) => m.iso_partner_id === id).length;
   const oCount = (id: string) => (merchants ?? []).filter((m) => m.iso_partner_id === id && m.split_pct_override !== null).length;
-  const uCount = (id: string) => (users ?? []).filter((u) => u.iso_partner_id === id && u.active).length;
+  const uCount = (id: string) => (users ?? []).filter((u) => u.role === "iso" && u.iso_partner_id === id && u.active).length;
 
   return (
     <>
-      <PageHeader title="ISO partners" description="Each partner's users see only the merchants assigned to that partner. The default split is the share of each residual paid to the partner; merchants can override it." />
+      <PageHeader title="Partners" description="Each partner's users see only the merchants assigned to that partner. The default split is the share of each residual paid to the partner; merchants can override it." />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className={s.isOwner ? "lg:col-span-2" : "lg:col-span-3"} padded={false}>
           <table className={table.table + " w-full"}>
@@ -53,6 +55,39 @@ export default async function PartnersPage() {
           </p>
         </Card>
         {s.isOwner && <Card title="Add ISO partner"><NewPartnerForm action={createPartner} /></Card>}
+      </div>
+
+      <h2 className="mb-3 mt-8 text-sm font-semibold text-slate-900">Referral partners</h2>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className={s.isOwner ? "lg:col-span-2" : "lg:col-span-3"} padded={false}>
+          <table className={table.table + " w-full"}>
+            <thead><tr><th className={table.th}>Referral partner</th><th className={table.th}>Code</th><th className={table.thRight}>Merchants</th><th className={table.thRight}>Logins</th></tr></thead>
+            <tbody>
+              {(refs ?? []).map((r) => (
+                <tr key={r.id} className={table.row}>
+                  <td className={table.td}>{r.name}<div className="text-xs text-slate-400">{[r.contact_name, r.contact_email].filter(Boolean).join(" · ") || "—"}</div></td>
+                  <td className={table.td + " font-mono text-xs"}>{r.code}</td>
+                  <td className={table.tdRight}>{(merchants ?? []).filter((m) => m.referral_partner_id === r.id).length}</td>
+                  <td className={table.tdRight}>{(users ?? []).filter((u) => u.referral_partner_id === r.id && u.active).length}</td>
+                </tr>
+              ))}
+              {!refs?.length && <tr><td className={table.td + " text-slate-400"} colSpan={4}>No referral partners yet.</td></tr>}
+            </tbody>
+          </table>
+          <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">Referral shares are set per merchant or partner on the Split rules page. A referral login sees only its own referrals and earnings.</p>
+        </Card>
+        {s.isOwner && (
+          <Card title="Add referral partner">
+            <ActionForm action={createReferralPartner} submit="Add">
+              <div className="space-y-3">
+                <div><label className={label}>Name</label><input name="name" required className={input} /></div>
+                <div><label className={label}>Code</label><input name="code" required maxLength={20} className={input + " font-mono uppercase"} /></div>
+                <div><label className={label}>Contact name</label><input name="contact_name" className={input} /></div>
+                <div><label className={label}>Contact email</label><input name="contact_email" type="email" className={input} /></div>
+              </div>
+            </ActionForm>
+          </Card>
+        )}
       </div>
     </>
   );

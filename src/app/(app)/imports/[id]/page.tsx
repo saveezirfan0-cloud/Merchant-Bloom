@@ -31,6 +31,11 @@ export default async function ImportDetail({ params }: { params: Promise<{ id: s
     <>
       <PageHeader eyebrow={<TextLink href="/imports">← Imports</TextLink>} title={imp.file_name}
         description={<>{imp.processor} · {periodLabel(imp.period)} · imported {dateTime(imp.created_at)}{by ? ` by ${by.full_name ?? by.email}` : ""} · <span className="font-mono text-xs">sha256 {imp.file_sha256}</span></>} />
+      <div className="mb-6 flex flex-wrap gap-2 text-sm text-slate-600">
+        <Badge>control total {money((imp as unknown as { control_total: number | null }).control_total ?? imp.inserted_amount)}</Badge>
+        {(imp as unknown as { layout_version: number | null }).layout_version && <Badge>layout v{(imp as unknown as { layout_version: number }).layout_version}</Badge>}
+        <a href={`/api/import-file/${imp.id}`} className="font-medium text-emerald-700 hover:underline">Download original file</a>
+      </div>
       {voided && (
         <div className="mb-6">
           <Alert tone="amber" title={`Voided ${dateTime(imp.voided_at)}${voider ? ` by ${voider.full_name ?? voider.email}` : ""}`}>

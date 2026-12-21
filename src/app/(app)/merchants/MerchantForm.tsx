@@ -7,8 +7,17 @@ import { Alert, button, input, label } from "@/components/ui";
 
 type Action = (prev: FormState, fd: FormData) => Promise<FormState>;
 
-export function MerchantForm({ action, merchant, partners, cancelHref, notes = "", canAssign = true, canSetSplit = canAssign }: {
+type Opt = { id: string; name: string };
+
+export function MerchantForm({ action, merchant, partners, cancelHref, notes = "", canAssign = true, canSetSplit = canAssign,
+  processors = [], people = [], canHouseApprove = false, canRestrict = false }: {
   action: Action; merchant?: Merchant; partners: IsoPartner[]; cancelHref: string;
+  /** Processors from the registry (the merchant stores the name; the database links the record). */
+  processors?: Opt[];
+  /** Staff and owners who can be assigned the account. */
+  people?: Opt[];
+  canHouseApprove?: boolean;
+  canRestrict?: boolean;
   /** Internal staff notes (stored separately; never visible to ISO users). */
   notes?: string;
   /** Only the owner may change an existing merchant's ISO or split. */
@@ -35,7 +44,16 @@ export function MerchantForm({ action, merchant, partners, cancelHref, notes = "
         {field("mid", "MID", { required: true, placeholder: "e.g. 841000012345" })}
         {field("dba_name", "DBA name", { required: true })}
         {field("legal_name", "Legal name")}
-        {field("processor", "Processor", { placeholder: "e.g. Northline Processing" })}
+        <div>
+          <label htmlFor="processor" className={label}>Processor</label>
+          <select id="processor" name="processor" defaultValue={merchant?.processor ?? ""} className={input}>
+            <option value="">—</option>
+            {processors.map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}
+            {merchant?.processor && !processors.some((p) => p.name === merchant.processor) && <option value={merchant.processor}>{merchant.processor}</option>}
+          </select>
+          {fe.processor && <p className="mt-1 text-xs text-rose-600">{fe.processor}</p>}
+        </div>
+        {field("location_name", "Location", { placeholder: "e.g. Downtown" })}
         <div>
           <label htmlFor="status" className={label}>Status *</label>
           <select id="status" name="status" defaultValue={merchant?.status ?? "active"} className={input}>
@@ -66,6 +84,33 @@ export function MerchantForm({ action, merchant, partners, cancelHref, notes = "
             ? <>Applies to future imports. Past months keep the split they were imported with.</>
             : <>Owner only. Staff propose split changes for owner approval.</>}</p>
         </div>
+      </fieldset>
+
+      <fieldset className="grid gap-4 sm:grid-cols-2">
+        <legend className="mb-3 text-sm font-semibold text-slate-900">Account work</legend>
+        <div>
+          <label htmlFor="assigned_to" className={label}>Assigned to</label>
+          <select id="assigned_to" name="assigned_to" defaultValue={merchant?.assigned_to ?? ""} className={input}>
+            <option value="">— Nobody —</option>
+            {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </div>
+        {field("source", "Source", { placeholder: "e.g. referral, web, event" })}
+        {field("documents_due", "Documents due", { placeholder: "e.g. voided check, bank letter" })}
+        {field("last_contact_at", "Last contact", { type: "date" })}
+        {field("next_action", "Next action")}
+        {field("next_action_due", "Next action due", { type: "date" })}
+        <input type="hidden" name="flags_present" value="1" />
+        <label className="flex items-start gap-2 text-sm text-slate-700">
+          <input type="checkbox" name="house_approved" defaultChecked={merchant?.house_approved ?? false} disabled={!canHouseApprove} className="mt-0.5 rounded border-slate-300" />
+          <span>House account approved<span className="block text-xs text-slate-500">No partner on purpose: residuals stay with the house instead of being held. Owner only.</span></span>
+        </label>
+        {canRestrict && (
+          <label className="flex items-start gap-2 text-sm text-slate-700">
+            <input type="checkbox" name="restricted" defaultChecked={merchant?.restricted ?? false} className="mt-0.5 rounded border-slate-300" />
+            <span>Restricted<span className="block text-xs text-slate-500">Visible only to the designated owner.</span></span>
+          </label>
+        )}
       </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-2">

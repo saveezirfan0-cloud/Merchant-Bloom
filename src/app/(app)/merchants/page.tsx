@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
@@ -12,6 +13,7 @@ const PAGE_SIZE = 50;
 export default async function MerchantsPage({ searchParams }: { searchParams: Promise<{ q?: string; iso?: string; status?: string; page?: string }> }) {
   const sp = await searchParams;
   const s = await getSession();
+  if (s.isReferral) redirect("/referrals");
   const supabase = await createClient();
   const page = Math.max(1, Number(sp.page) || 1);
   const q = (sp.q ?? "").replace(/[%,()*\\]/g, " ").trim();

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { lineTypeLabel } from "@/lib/csv";
 import Link from "next/link";
@@ -13,6 +14,7 @@ const PAGE_SIZE = 100;
 export default async function ResidualsPage({ searchParams }: { searchParams: Promise<{ period?: string; iso?: string; q?: string; corrected?: string; page?: string }> }) {
   const sp = await searchParams;
   const s = await getSession();
+  if (s.isReferral) redirect("/referrals");
   const supabase = await createClient();
 
   const [{ data: summary }, { data: partnersRaw }] = await Promise.all([

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { lineTypeLabel } from "@/lib/csv";
 import { getSession } from "@/lib/auth";
@@ -12,6 +13,7 @@ export const metadata: Metadata = { title: "Partner statement" };
 export default async function StatementPage({ searchParams }: { searchParams: Promise<{ period?: string; iso?: string }> }) {
   const sp = await searchParams;
   const s = await getSession();
+  if (s.isReferral) redirect("/referrals");
   const supabase = await createClient();
 
   const [{ data: summary }, { data: partnersRaw }] = await Promise.all([
