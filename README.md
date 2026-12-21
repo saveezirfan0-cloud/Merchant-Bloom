@@ -36,7 +36,7 @@ src/app/api/export/    CSV exports
 src/lib/               Supabase clients, auth/role helpers, CSV parser
 samples/               CSVs for the live demo (fresh month, re-export, file with errors)
 scripts/               Demo users, isolation check, backup/restore
-tests/db/              SQL acceptance tests (60+ checks)
+tests/db/              SQL acceptance tests (400+ checks)
 tests/e2e/             Browser walkthrough of the client's acceptance tests (+ screenshots)
 docs/                  Deployment, self-hosting, demo script, client Q&A
 ```
@@ -49,7 +49,8 @@ Requires Node 20+ and Docker.
 npm install
 npx supabase start          # local Postgres + Auth + API (applies migrations + seed)
 cp .env.example .env.local  # fill in the URL/keys printed by `supabase start`
-npm run demo:users          # creates the 4 demo logins
+npm run demo:users          # creates the 7 demo logins
+psql "$DATABASE_URL" -f supabase/seed-launch.sql   # demo cases, agreements and tasks (after demo:users)
 npm run dev                 # http://localhost:3000
 ```
 
@@ -61,14 +62,21 @@ Demo logins (password `BloomDemo!2026`, or set `DEMO_PASSWORD`):
 | Staff editor | staff.demo@example.com |
 | ISO partner Alpha (read-only) | iso.alpha.demo@example.com |
 | ISO partner Beta (read-only) | iso.beta.demo@example.com |
+| Referral partner | referral.demo@example.com |
+| Accountant (export only) | cpa.demo@example.com |
+| Merchant (own account only) | merchant.demo@example.com |
 
 ## Deploy (Supabase Cloud + Vercel)
 
-See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**. In short: create a Supabase project → run the migration + seed → disable public signups → `npm run demo:users` → import the repo into Vercel with 3 env vars.
+See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**. In short: create a Supabase project → run the migrations + seed → disable public signups → `npm run demo:users` → import the repo into Vercel and set the environment variables.
 
 ## V5.3 (Waves 1 and 2)
 
 The processor registry, private providers, lead pipeline, referral partners, exception queue, split rules, deposits, partner statements, simulated payouts, pricing and the restore check are described in [`docs/V53_WAVES_1_2.md`](docs/V53_WAVES_1_2.md).
+
+## Launch phase and options
+
+Signing and vault, support cases, owner profit, migration, contract checks, portals and the priced options are described in [`docs/LAUNCH.md`](docs/LAUNCH.md), with the acceptance map, runbook and go-live list. Start with its "Not proven yet" section.
 
 ## Tests
 
@@ -77,6 +85,7 @@ npm run test:db            # SQL acceptance tests against a throwaway database (
 npm run verify:isolation   # signs in as each ISO via the public API and tries to read the other's data
 npm run test:e2e           # browser walkthrough (app running + fresh seed); writes docs/screenshots/
 npm run test:e2e:v53       # V5.3 screens per role, TIER pricing in the browser
+node tests/e2e/launch.mjs  # Launch screens for all six roles (set CRON_SECRET)
 npm run backup:test-restore
 ```
 
