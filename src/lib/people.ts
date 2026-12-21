@@ -32,3 +32,10 @@ export async function payeeOptions() {
   return [...p.iso.map(([id, n]) => [`iso:${id}`, `${n} (ISO)`] as const), ...p.referral.map(([id, n]) => [`referral:${id}`, `${n} (referral)`] as const), ...t.options.map(([id, n]) => [`staff:${id}`, `${n} (staff)`] as const)];
 }
 export const splitPayee = (v: string) => { const [kind, id] = v.split(":"); return { payee_kind: kind || null, payee_id: id || null }; };
+/** Every party that can sign or have documents, as "kind:id" values. */
+export async function partyOptions() {
+  const sb = await createClient();
+  const [{ data: leads }, accounts, partners] = await Promise.all([sb.from("leads").select("id, dba_name").is("merchant_id", null).order("dba_name").limit(1000), accountOptions(), partnerOptions()]);
+  return [...(leads ?? []).map((l) => [`lead:${l.id}`, `${l.dba_name} (lead)`] as const), ...accounts.map(([id, n]) => [`merchant:${id}`, n] as const),
+    ...partners.iso.map(([id, n]) => [`iso:${id}`, `${n} (ISO)`] as const), ...partners.referral.map(([id, n]) => [`referral:${id}`, `${n} (referral)`] as const)];
+}

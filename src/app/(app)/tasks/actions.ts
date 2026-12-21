@@ -11,7 +11,7 @@ export async function createTask(_p: FormState, fd: FormData): Promise<FormState
   const supabase = await createClient();
   const { error } = await supabase.from("tasks").insert({
     title, details: opt(fd, "details", 2000), assigned_to: opt(fd, "assigned_to") ?? s.userId, backup_to: opt(fd, "backup_to"),
-    due_on: opt(fd, "due_on"), lead_id: sanitized ? null : opt(fd, "lead_id"), merchant_id: sanitized ? null : opt(fd, "merchant_id"),
+    due_on: opt(fd, "due_on"), recurrence: str(fd, "recurrence") || "none", lead_id: sanitized ? null : opt(fd, "lead_id"), merchant_id: sanitized ? null : opt(fd, "merchant_id"),
     sanitized, program_id: sanitized ? opt(fd, "program_id") : null,
   });
   if (error) return { error: error.message };
@@ -25,6 +25,6 @@ export async function setTaskStatus(id: string, status: "open" | "done" | "cance
   const { data, error } = await supabase.from("tasks").update({ status }).eq("id", id).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Task not found." };
-  revalidate("/tasks");
+  revalidate("/tasks", "/my-day");
   return { ok: status === "done" ? "Done." : "Updated." };
 }

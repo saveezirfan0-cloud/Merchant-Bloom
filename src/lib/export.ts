@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { allowRate } from "@/lib/audit";
 
 /** Returns the caller's session (or a 401 response). Exports always run under the caller's RLS. */
-export async function exportContext() {
+export async function exportContext(roles: string[] = ["owner", "iso"]) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: NextResponse.json({ error: "Not signed in" }, { status: 401 }) } as const;
@@ -16,6 +16,7 @@ export async function exportContext() {
   if (profile.role === "staff") {
     return { error: NextResponse.json({ error: "Exports are limited to the owner. Ask the owner for a copy." }, { status: 403 }) } as const;
   }
+  if (!roles.includes(profile.role)) return { error: NextResponse.json({ error: "No access" }, { status: 403 }) } as const;
   // Two-factor (when required) is enforced in the database: staff below aal2 read nothing.
   if (!(await allowRate(supabase, "export", 30, 600))) {
     return { error: NextResponse.json({ error: "Too many exports. Try again in a few minutes." }, { status: 429 }) } as const;

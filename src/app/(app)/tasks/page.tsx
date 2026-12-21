@@ -12,7 +12,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const s = await requireRole("owner", "staff");
   const sp = await searchParams;
   const supabase = await createClient();
-  let q = supabase.from("tasks").select("id, title, details, assigned_to, backup_to, due_on, status, lead_id, merchant_id, sanitized, neutral_ref")
+  let q = supabase.from("tasks").select("id, title, details, assigned_to, backup_to, due_on, status, recurrence, lead_id, merchant_id, sanitized, neutral_ref")
     .order("status").order("due_on", { ascending: true, nullsFirst: false }).limit(500);
   if (!sp.all) q = q.or(`assigned_to.eq.${s.userId},backup_to.eq.${s.userId}`);
   const [{ data }, { data: staff }, { data: programs }] = await Promise.all([
@@ -23,7 +23,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const people = (staff ?? []) as { id: string; full_name: string | null; email: string }[];
   const person = (id: string | null) => people.find((p) => p.id === id)?.full_name ?? "—";
   const today = new Date().toISOString().slice(0, 10);
-  type Task = { id: string; title: string; details: string | null; assigned_to: string | null; backup_to: string | null; due_on: string | null; status: string; lead_id: string | null; merchant_id: string | null; sanitized: boolean; neutral_ref: string | null };
+  type Task = { id: string; title: string; details: string | null; assigned_to: string | null; backup_to: string | null; due_on: string | null; recurrence: string; status: string; lead_id: string | null; merchant_id: string | null; sanitized: boolean; neutral_ref: string | null };
 
   return (
     <>
@@ -40,6 +40,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                     <div className={cx(t.status !== "open" && "text-slate-400 line-through")}>{t.title}</div>
                     <div className="text-xs text-slate-400">
                       {t.sanitized ? <Badge tone="violet">{t.neutral_ref}</Badge> : null}
+                      {t.recurrence !== "none" && <Badge>{t.recurrence}</Badge>}
                       {t.lead_id && <TextLink href={`/leads/${t.lead_id}`}>Lead</TextLink>}
                       {t.merchant_id && <TextLink href={`/merchants/${t.merchant_id}`}>Account</TextLink>}
                     </div>
@@ -61,6 +62,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             <div><label className={label}>Assignee</label><select name="assigned_to" defaultValue={s.userId} className={input}>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></div>
             <div><label className={label}>Backup</label><select name="backup_to" className={input}><option value="">—</option>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></div>
             <div><label className={label}>Due</label><input type="date" name="due_on" className={input} /></div>
+            <div><label className={label}>Repeats</label><select name="recurrence" className={input}><option value="none">Never</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select><p className="mt-1 text-xs text-slate-500">A repeating task needs a due date. Finishing it creates the next one.</p></div>
             {s.isPrivateOwner && (programs ?? []).length > 0 && (
               <fieldset className="rounded-lg border border-violet-200 p-3">
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="sanitized" /> Sanitized release (selective provider)</label>

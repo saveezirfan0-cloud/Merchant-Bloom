@@ -61,3 +61,9 @@ export async function convertLead(id: string, _p: FormState, fd: FormData): Prom
   if (res.error) return res;
   redirect(`/merchants/${res.data as string}`);
 }
+
+/** Takes a lead a partner submitted into the pipeline. Split, pricing and credit are still decided separately. */
+export async function acceptPartnerLead(id: string, _p: FormState): Promise<FormState> {
+  await requireRole("owner", "staff");
+  return rpc("accept_partner_lead", { p_lead_id: id }, "Accepted.", ["/leads", `/leads/${id}`]);
+}
