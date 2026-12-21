@@ -115,17 +115,17 @@ set local request.jwt.claims = :'owner';
 select public.verify_payee_document(id, true, null) from public.payee_documents where payee_id = :'part_a' \g /dev/null
 insert into public.payee_bank_accounts (payee_kind, payee_id, bank_name, account_last4) values ('iso', :'part_a', 'Other Bank', '9999');
 select tests.ok(tests.error_of(format($q$select public.verify_bank_account(%s, true, 'Called the number on file')$q$,
-                (select id from public.payee_bank_accounts where account_last4 = '9999'))) like '%someone other%',
+                (select id from public.payee_bank_accounts where payee_id = :'part_a' and account_last4 = '9999'))) like '%someone other%',
   'Bank details cannot be verified by the person who entered them');
 select tests.ok(tests.error_of(format($q$select public.release_payout_item(%s)$q$, :item)) like '%bank%',
   'Unverified bank details keep the hold');
-select public.verify_bank_account((select id from public.payee_bank_accounts where account_last4 = '4321'), true,
+select public.verify_bank_account((select id from public.payee_bank_accounts where payee_id = :'part_a' and account_last4 = '4321'), true,
                                   'Call-back to the phone number on the signed agreement') \g /dev/null
 select tests.ok(tests.error_of(format($q$select public.release_payout_item(%s)$q$, :item)) like '%waiting for verification%',
   'A pending bank change still holds the payout');
 reset role;
 set local request.jwt.claims = '{}';
-update public.payee_bank_accounts set status = 'rejected' where account_last4 = '9999';
+update public.payee_bank_accounts set status = 'rejected' where payee_id = :'part_a' and account_last4 = '9999';
 -- A change to the batch after approval voids the approval.
 update public.payout_items set amount = 97 where id = :item;
 set local role authenticated;

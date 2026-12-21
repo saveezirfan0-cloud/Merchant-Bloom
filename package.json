@@ -15,7 +15,8 @@
     "demo:generate": "tsx scripts/generate-demo-data.ts",
     "demo:users": "tsx scripts/create-demo-users.ts",
     "backup": "bash scripts/backup/backup.sh",
-    "backup:test-restore": "bash scripts/backup/test-restore.sh"
+    "backup:test-restore": "bash scripts/backup/test-restore.sh",
+    "test:e2e:v53": "node tests/e2e/v53.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

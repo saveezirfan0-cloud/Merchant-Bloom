@@ -1,0 +1,7 @@
+Step,Expected
+00,Import MID as text. Roles A and B are separate read-only ISOs. Use fabricated data only.
+01,3 valid rows. USD 250 net. A earns 100.
+02,0 new rows. Total unchanged.
+03,Review A2. On approval USD 240 net and 96 earned by A. Replay adds zero.
+04,"Beta USD 330 gross file total. B1 USD 200 pays B 60. B4 USD 30 house. Hold B2 missing assignment, B3 zero split and B5 unknown account. USD 100 unresolved. Do not publish until reviewed."
+05,Apply D1 alone then D2. Gap moves from 5 to zero. Maintain document hold until verified. Owner releases once.

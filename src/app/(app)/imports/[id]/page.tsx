@@ -80,7 +80,7 @@ export default async function ImportDetail({ params }: { params: Promise<{ id: s
                   <tr key={l.id} className={table.row}>
                     <td className={table.td}>{l.source_row ?? "—"}</td>
                     <td className={table.td}><TextLink href={`/residuals/${l.id}`}>{l.dba_name}</TextLink><div className="font-mono text-xs text-slate-400">{l.mid}{l.line_type !== "residual" && <span className="ml-2 font-sans text-slate-500">· {lineTypeLabel(l.line_type)}</span>}</div></td>
-                    <td className={table.td}>{l.iso_partner_name ?? <Badge tone="amber">Unassigned</Badge>}</td>
+                    <td className={table.td}>{l.iso_partner_name ?? <Badge tone="amber">Unassigned</Badge>}{(l as { held?: boolean }).held && <Badge tone="amber" className="ml-2">held for review</Badge>}</td>
                     <td className={table.tdRight}>{money(l.volume)}</td>
                     <td className={table.tdRight}>{money(l.original_amount)}</td>
                     <td className={table.tdRight}>{money(l.current_amount)}{l.correction_count > 0 && <Badge tone="amber" className="ml-2">corrected</Badge>}</td>

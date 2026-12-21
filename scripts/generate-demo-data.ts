@@ -124,6 +124,79 @@ select id, 0, round(original_amount - 42.50, 2), 'Processor chargeback adjustmen
 insert into public.residual_corrections (residual_line_id, previous_amount, corrected_amount, reason)
 select id, 0, round(original_amount + 18.75, 2), 'Missed interchange rebate per processor credit memo (demo)'
   from public.residual_lines where mid = ${q(c2.mid)} and period = '2026-11-01';
+`);
+
+// ---- V5.3: registry, referral partner, pipeline, money, pricing -------------
+const referral = { id: uuidFrom("referral:RIVER"), code: "RIVER", name: "Riverside Referrals (demo)" };
+const refMerchants = [merchants[0], merchants[5]];
+const leadRows = [
+  ["Kestrel Coffee Cart (demo lead)", "web", "lead"],
+  ["Larkspur Nail Bar (demo lead)", "referral", "qualified"],
+  ["Osprey Tire & Lube (demo lead)", "event", "documents_pending"],
+  ["Peregrine Deli (demo lead)", "referral", "submitted"],
+  ["Wren Yoga Loft (demo lead)", "web", "on_hold"],
+] as const;
+sql.push(`
+-- V5.3 registry: the processors the imports created stay open to staff; one private
+-- processor is visible only to the designated owner (with two-factor).
+update public.processors set visibility = 'open' where name in (${processors.map(q).join(", ")});
+insert into public.processors (id, name, visibility) values (${q(uuidFrom("processor:private"))}, 'Private Rail (demo, owner only)', 'locked')
+on conflict (id) do nothing;
+
+-- Referral partner credited on two merchants (a share on top of the ISO split).
+insert into public.referral_partners (id, code, name, contact_name, contact_email)
+values (${q(referral.id)}, ${q(referral.code)}, ${q(referral.name)}, 'Riley Sample', 'river.contact@example.com')
+on conflict (id) do nothing;
+update public.merchants set referral_partner_id = ${q(referral.id)} where id in (${refMerchants.map((m) => q(m.id)).join(", ")});
+insert into public.split_rules (id, name, merchant_id, effective_from, partial_month)
+values ${refMerchants.map((m) => `(${q(uuidFrom(`rule:${m.mid}`))}, ${q(`${m.dba}: ISO + referral (demo)`)}, ${q(m.id)}, '2026-06-01', 'whole_month')`).join(",\n       ")}
+on conflict (id) do nothing;
+insert into public.split_rule_steps (rule_id, seq, payee_kind, payee_id, pct, basis)
+select r.id, s.seq, s.kind, s.payee, s.pct, 'remainder'
+  from public.split_rules r
+  join public.merchants m on m.id = r.merchant_id
+  cross join lateral (values (1, 'iso', m.iso_partner_id, 40.0), (2, 'referral', ${q(referral.id)}::uuid, 10.0)) s(seq, kind, payee, pct)
+ where r.id in (${refMerchants.map((m) => q(uuidFrom(`rule:${m.mid}`))).join(", ")})
+   and not exists (select 1 from public.split_rule_steps x where x.rule_id = r.id);
+
+-- Pipeline: a few leads at different stages.
+insert into public.leads (id, dba_name, source, contact_name, contact_email)
+values ${leadRows.map(([n, src], i) => `(${q(uuidFrom(`lead:${i}`))}, ${q(n)}, ${q(src)}, ${q(`Lead Contact ${i + 1}`)}, ${q(`lead${i + 1}@example.com`)})`).join(",\n       ")}
+on conflict (id) do nothing;
+${leadRows.map(([, , stage], i) => stage === "lead" ? "" : `update public.leads set stage = ${q(stage)} where id = ${q(uuidFrom(`lead:${i}`))};`).filter(Boolean).join("\n")}
+update public.leads set next_action = 'Collect voided check', next_action_due = '2026-12-28', documents_due = 'Voided check, ID'
+ where id = ${q(uuidFrom("lead:2"))};
+
+-- Deposits for November: one processor matches its statement, the other is short.
+insert into public.deposits (processor_id, period, reference, amount, received_on, file_name)
+select p.id, '2026-11-01', 'DEP-' || upper(substr(md5(p.name), 1, 6)) || '-1126',
+       round(t.total - case when p.name = ${q(processors[1])} then 5 else 0 end, 2), '2026-12-05', 'bank_deposits_2026-11.csv'
+  from public.processors p
+  join (select processor_id, sum(original_amount) total from public.residual_lines
+         where period = '2026-11-01' and not held group by processor_id) t on t.processor_id = p.id
+ where p.name in (${processors.map(q).join(", ")})
+on conflict do nothing;
+
+-- Pricing: tiered schedule (2,400 units cost 2,700; reference 1.20 → 2,880; saves 180).
+insert into public.pricing_schedules (id, name, processor_id, mode, bands, reference_rate)
+select ${q(uuidFrom("pricing:tiered"))}, 'Standard tiered (demo)', p.id, 'marginal',
+       '[{"upto":1000,"rate":1.20},{"upto":2000,"rate":1.10},{"upto":null,"rate":1.00}]'::jsonb, 1.20
+  from public.processors p where p.name = ${q(processors[0])}
+on conflict (id) do nothing;
+
+-- Payee paperwork: Alpha is fully verified; Beta still has documents outstanding.
+insert into public.payee_documents (payee_kind, payee_id, doc_type, file_name)
+select 'iso', ${q(partners[0].id)}, d, 'alpha_' || d || '_demo.pdf' from unnest(array['id', 'agreement', 'w9', 'bank_proof']) d
+ where not exists (select 1 from public.payee_documents where payee_id = ${q(partners[0].id)});
+update public.payee_documents set status = 'verified', verified_at = now() where payee_id = ${q(partners[0].id)};
+insert into public.payee_documents (payee_kind, payee_id, doc_type, file_name)
+select 'iso', ${q(partners[1].id)}, 'agreement', 'beta_agreement_demo.pdf'
+ where not exists (select 1 from public.payee_documents where payee_id = ${q(partners[1].id)});
+insert into public.payee_bank_accounts (payee_kind, payee_id, bank_name, account_last4)
+select 'iso', ${q(partners[0].id)}, 'Demo Community Bank', '4321'
+ where not exists (select 1 from public.payee_bank_accounts where payee_id = ${q(partners[0].id)});
+update public.payee_bank_accounts set status = 'verified', verification_method = 'Call-back to number on signed agreement (demo)', verified_at = now()
+ where payee_id = ${q(partners[0].id)};
 
 commit;
 `);
@@ -151,5 +224,8 @@ const bad = toCsv(HEADERS, [
   [merchants[1].mid, merchants[1].dba, "2000.00", 40, "$1,234.56"],
 ]);
 writeFileSync(join(root, "samples", "3_harbor_residuals_2026-12_with_errors.csv"), bad);
+
+// V5.3 acceptance files (synthetic, from the brief) for walking through the scenarios.
+mkdirSync(join(root, "samples", "v53"), { recursive: true });
 
 console.log(`Generated seed.sql (${partners.length} partners, ${merchants.length} merchants, ${months.length * processors.length} imports) and 3 sample CSVs.`);

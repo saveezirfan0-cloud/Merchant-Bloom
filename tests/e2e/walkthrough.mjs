@@ -74,6 +74,7 @@ const beta = await login("iso.beta.demo@example.com");
 await beta.page.goto(`${BASE}/merchants`);
 const betaNames = await beta.page.locator("tbody tr td:first-child a").allTextContents();
 await beta.page.goto(`${BASE}${alphaMerchantHref}`);
+await beta.page.getByText("Record not found").first().waitFor({ timeout: 10000 }).catch(() => {});
 const blocked1 = await beta.page.getByText("Record not found").count();
 check(blocked1 > 0, `Beta opening Alpha's merchant link ${alphaMerchantHref} sees "Record not found"`);
 await shot(beta.page, "04-iso-beta-blocked-from-alpha-merchant");
@@ -100,24 +101,40 @@ async function importFile(file, processor, period) {
   return staff.page.locator("[data-import-result=done]").innerText();
 }
 const first = await importFile("1_northline_residuals_2026-12.csv", "Northline Processing", "2026-12");
-check(/Imported/.test(first) && /0\s+duplicate/.test(first), "First import of the December file succeeds");
+check(/Imported/.test(first) && /\b0 already imported/.test(first), "First import of the December file succeeds");
+if (!/Imported/.test(first)) console.log(first);
 await shot(staff.page, "05-import-first-time");
 const second = await importFile("1_northline_residuals_2026-12.csv", "Northline Processing", "2026-12");
 check(/Duplicate file/.test(second), "Importing the exact same file again is refused — nothing imported");
 await shot(staff.page, "06-import-same-file-twice");
 const third = await importFile("2_northline_residuals_2026-12_REEXPORT.csv", "Northline Processing", "2026-12");
-check(/\b0 of \d+ row\(s\) added/.test(third), "A re-exported copy (different columns/format) adds 0 rows — all caught as duplicates");
+check(/File layout changed — nothing was imported/.test(third),
+  "A copy with different column names is held as a layout change — nothing is posted until the owner approves the mapping");
 await shot(staff.page, "07-import-reexport-duplicates");
 const fourth = await importFile("3_harbor_residuals_2026-12_with_errors.csv", "Harbor Pay", "2026-12");
-check(/1\s+row\(s\) rejected|rejected/.test(fourth), "Bad rows are rejected and reported");
+check(/2 row\(s\) rejected/.test(fourth) && /1 held for review/.test(fourth), "Bad rows are rejected and the unknown MID is held for review, not created");
+if (!/rejected/.test(fourth)) console.log(fourth);
 await staff.page.click("text=Review import details");
 await staff.page.waitForURL(/\/imports\//);
 await shot(staff.page, "08-import-detail-row-notes", true);
 
 // --- Multiple legitimate lines for one MID in one month -------------------------
+// This file adds a "Line Type" column, so its layout differs: the owner approves
+// the new mapping in the exception queue first, then the file posts.
+const held = await importFile("4_northline_fees_2026-12_multi_line.csv", "Northline Processing", "2026-12");
+check(/File layout changed/.test(held), "A file with a new column is held until the owner approves the layout");
+const ownerEarly = await login("owner.demo@example.com");
+await ownerEarly.page.goto(`${BASE}/exceptions`);
+const layoutRow = ownerEarly.page.locator("tr", { hasText: "line type" }).first();
+await layoutRow.getByPlaceholder("Why the new columns are right").fill("Processor added a Line Type column for fees (demo)");
+await layoutRow.getByRole("button", { name: "Approve new layout" }).click();
+await ownerEarly.page.waitForTimeout(1500);
+await shot(ownerEarly.page, "08a-owner-approves-layout");
+await ownerEarly.ctx.close();
 const fifth = await importFile("4_northline_fees_2026-12_multi_line.csv", "Northline Processing", "2026-12");
-check(/5 of 8 row\(s\) added/.test(fifth) && /3\s+duplicate/.test(fifth),
+check(/5 new line\(s\)/.test(fifth) && /3 already imported/.test(fifth),
   "Fee/adjustment lines for the same MID+month are added; the 3 base residual lines are caught as duplicates");
+if (!/5 new line/.test(fifth)) console.log(fifth);
 await shot(staff.page, "08b-import-multi-line-types");
 
 // --- Staff exports are blocked (owner-only full exports) -------------------------
@@ -198,7 +215,7 @@ await shot(owner.page, "14-owner-users");
 await owner.page.goto(`${BASE}/partners`);
 await shot(owner.page, "15-owner-partners");
 
-check(tutorialSeen.length === 4, `Tutorial popup shown on first sign-in (${tutorialSeen.length}/4 users)`);
+check(new Set(tutorialSeen).size === 4, `Tutorial popup shown on first sign-in (${new Set(tutorialSeen).size}/4 users)`);
 {
   await owner.page.reload();
   check(!(await owner.page.locator("[data-tutorial-modal]").count()), "Tutorial does not reopen once dismissed");
