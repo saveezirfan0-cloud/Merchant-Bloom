@@ -1,4 +1,4 @@
-export type AppRole = "owner" | "staff" | "iso" | "referral";
+export type AppRole = "owner" | "staff" | "iso" | "referral" | "cpa" | "merchant";
 
 export type Profile = {
   id: string;
@@ -7,6 +7,7 @@ export type Profile = {
   role: AppRole | null;
   iso_partner_id: string | null;
   referral_partner_id?: string | null;
+  merchant_id?: string | null;
   is_designated_owner?: boolean;
   active: boolean;
   must_change_password: boolean;
@@ -20,6 +21,8 @@ export type IsoPartner = {
   contact_name: string | null;
   contact_email: string | null;
   default_split_pct: number;
+  brand_name?: string | null;
+  brand_color?: string | null;
   created_at: string;
 };
 

@@ -17,6 +17,7 @@ const actionsFor: Record<string, [string, string][]> = {
   missing_assignment: [["recheck", "Recheck after assigning"], ["house", "Accept as house income"], ["exclude", "Exclude"]],
   zero_split: [["recheck", "Recheck after fixing split"], ["house", "Confirm zero (house keeps all)"], ["exclude", "Exclude"]],
   partial_month: [["exclude", "Exclude from allocation"], ["acknowledge", "Acknowledge"]],
+  fixed_shortfall: [["recheck", "Recheck after fixing the rule"], ["exclude", "Exclude from allocation"], ["acknowledge", "Acknowledge"]],
   missing_row: [["acknowledge", "Acknowledge"]],
   missing_expected_mid: [["acknowledge", "Acknowledge"]],
   layout_change: [["acknowledge", "Dismiss (file not used)"]],
@@ -94,7 +95,7 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
                               <input name="note" required minLength={3} placeholder="Reason" className={input} />
                             </ActionForm>
                           ) : e.kind === "layout_change" ? (
-                            <ActionForm action={approveLayoutFromException.bind(null, e.processor_id, (e.details.headers as string[]) ?? [])} submit="Approve new layout">
+                            <ActionForm action={approveLayoutFromException.bind(null, e.processor_id, (e.details.headers as string[]) ?? [], (e.details.program_id as string | undefined) ?? null)} submit="Approve new layout">
                               <input name="note" required minLength={3} placeholder="Why the new columns are right" className={input} />
                             </ActionForm>
                           ) : (

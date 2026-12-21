@@ -57,3 +57,14 @@ export async function createReferralPartner(_prev: PartnerState, fd: FormData): 
   revalidatePath("/partners");
   return { ok: `Added ${name}.` };
 }
+
+/** Name and color shown on that partner's portal and on their merchants' portal. */
+export async function saveBrand(id: string, _prev: PartnerState, fd: FormData): Promise<PartnerState> {
+  await requireRole("owner");
+  const name = String(fd.get("brand_name") ?? "").trim().slice(0, 60) || null, color = String(fd.get("brand_color") ?? "");
+  const { data, error } = await (await createClient()).from("iso_partners").update({ brand_name: name, brand_color: name && /^#[0-9a-f]{6}$/i.test(color) ? color : null }).eq("id", id).select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "Not permitted" };
+  revalidatePath("/partners");
+  return { ok: "Branding saved." };
+}

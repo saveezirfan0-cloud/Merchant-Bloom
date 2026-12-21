@@ -5,7 +5,7 @@ import { Card, PageHeader, TextLink, input, label, table } from "@/components/ui
 import { pct } from "@/lib/format";
 import type { IsoPartner } from "@/lib/types";
 import { NewPartnerForm, SplitForm } from "./PartnerForms";
-import { createPartner, createReferralPartner, updatePartnerSplit } from "./actions";
+import { saveBrand, createPartner, createReferralPartner, updatePartnerSplit } from "./actions";
 import { ActionForm } from "@/components/ActionForm";
 
 export const metadata: Metadata = { title: "Partners" };
@@ -40,6 +40,7 @@ export default async function PartnersPage() {
                 <tr key={p.id} className={table.row}>
                   <td className={table.td}>
                     <TextLink href={`/merchants?iso=${p.id}`}>{p.name}</TextLink>
+                    {s.isOwner && <details className="mt-1 text-xs text-slate-500"><summary className="cursor-pointer">Portal branding{p.brand_name ? `: ${p.brand_name}` : ""}</summary><ActionForm action={saveBrand.bind(null, p.id)} inline submit="Save" variant="secondary" resetOnOk={false} className="mt-2"><input name="brand_name" aria-label="Portal name" placeholder="Portal name" defaultValue={p.brand_name ?? ""} maxLength={60} className={input + " w-44"} /><input name="brand_color" aria-label="Portal color" type="color" defaultValue={p.brand_color ?? "#059669"} className="h-9 w-12 rounded" /></ActionForm></details>}
                     <div className="text-xs text-slate-400">{[p.contact_name, p.contact_email].filter(Boolean).join(" · ") || "—"}</div>
                   </td>
                   <td className={table.td + " font-mono text-xs"}>{p.code}</td>

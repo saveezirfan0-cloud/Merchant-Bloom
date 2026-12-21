@@ -78,9 +78,19 @@ export async function getSession(): Promise<Session> {
   return s;
 }
 
+/** Where each role starts. CPA, merchant and referral logins have one screen of their own. */
+export const homeFor = (role: AppRole) => ({ cpa: "/cpa", merchant: "/portal", referral: "/referrals" } as Partial<Record<AppRole, string>>)[role] ?? "/dashboard";
+
+/** Owner features on private providers need the designated owner in a two-factor session. */
+export async function requirePrivateOwner(): Promise<Session> {
+  const session = await requireRole("owner");
+  if (!session.isPrivateOwner) redirect("/dashboard?error=forbidden");
+  return session;
+}
+
 /** Page-level guard. The database enforces the same rules independently (RLS). */
 export async function requireRole(...roles: AppRole[]): Promise<Session> {
   const session = await getSession();
-  if (!roles.includes(session.role)) redirect(session.role === "referral" ? "/referrals" : "/dashboard?error=forbidden");
+  if (!roles.includes(session.role)) redirect(homeFor(session.role) === "/dashboard" ? "/dashboard?error=forbidden" : homeFor(session.role));
   return session;
 }

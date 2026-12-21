@@ -9,7 +9,8 @@ const isDev = process.env.NODE_ENV !== "production";
 // to this site and the Supabase project; nothing may frame the app.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
+  "worker-src 'self' blob:",   // PDF reading and OCR run in the browser, from this site's own files
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
@@ -24,6 +25,7 @@ const csp = [
 const nextConfig: NextConfig = {
   // Produces a self-contained server for Docker / self-hosting (ignored by Vercel).
   output: "standalone",
+  serverExternalPackages: ["@anthropic-ai/sdk"],
   poweredByHeader: false,
   experimental: {
     serverActions: { bodySizeLimit: "10mb" }, // residual CSV uploads
@@ -38,7 +40,7 @@ const nextConfig: NextConfig = {
         { key: "X-Frame-Options", value: "DENY" },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=()" },
       ],
     }];
   },

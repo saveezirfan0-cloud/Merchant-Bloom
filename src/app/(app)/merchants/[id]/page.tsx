@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, button, statusTone, table } from "@/components/ui";
 import { dateOnly, money, pct, periodLabel } from "@/lib/format";
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Merchant" };
 
 export default async function MerchantDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const s = await getSession();
+  const s = await requireRole("owner", "staff", "iso");
   if (s.isReferral) redirect("/referrals");
   const supabase = await createClient();
 

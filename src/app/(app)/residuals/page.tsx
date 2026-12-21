@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { lineTypeLabel } from "@/lib/csv";
 import Link from "next/link";
-import { getSession } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, button, input, table } from "@/components/ui";
 import { money, pct, periodLabel, toPeriod } from "@/lib/format";
@@ -13,7 +13,7 @@ const PAGE_SIZE = 100;
 
 export default async function ResidualsPage({ searchParams }: { searchParams: Promise<{ period?: string; iso?: string; q?: string; corrected?: string; page?: string }> }) {
   const sp = await searchParams;
-  const s = await getSession();
+  const s = await requireRole("owner", "staff", "iso");
   if (s.isReferral) redirect("/referrals");
   const supabase = await createClient();
 

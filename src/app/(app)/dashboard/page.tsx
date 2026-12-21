@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getSession } from "@/lib/auth";
+import { getSession, homeFor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Alert, Badge, Card, EmptyState, PageHeader, Stat, TextLink, button, table } from "@/components/ui";
 import { BarChart } from "@/components/BarChart";
@@ -18,7 +18,7 @@ type Summary = {
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   const s = await getSession();
-  if (s.isReferral) redirect("/referrals");
+  if (homeFor(s.role) !== "/dashboard") redirect(homeFor(s.role));
   const supabase = await createClient();
 
   const [{ data: summaryRaw }, { count: merchantCount }, { count: activeCount }] = await Promise.all([

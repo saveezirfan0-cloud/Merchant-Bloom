@@ -50,6 +50,21 @@ end $$;
 create or replace function public.compute_split(p_amount numeric, p_steps jsonb)
 returns jsonb language sql immutable set search_path = public as $$ select public.compute_split(p_amount, p_steps, null) $$;
 
+drop function if exists public.preview_split(numeric, uuid, jsonb);
+create or replace function public.preview_split(p_amount numeric, p_rule_id uuid default null, p_steps jsonb default null, p_items integer default 0)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_staff() then
+    raise exception 'Only staff can preview split rules.' using errcode = '42501';
+  end if;
+  if p_rule_id is not null and not exists (select 1 from public.split_rules where id = p_rule_id) then
+    raise exception 'Rule not found.';
+  end if;
+  return public.compute_split(p_amount, coalesce(p_steps, public.rule_steps_json(p_rule_id)), p_items);
+end $$;
+revoke execute on function public.preview_split(numeric, uuid, jsonb, integer) from public, anon;
+grant execute on function public.preview_split(numeric, uuid, jsonb, integer) to authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION public.allocate_period(p_processor_id uuid, p_period date)
  RETURNS jsonb
  LANGUAGE plpgsql

@@ -489,8 +489,11 @@ begin
       select id from public.merchants where lower(contact_email) = v_from and merged_into is null
       union select merchant_id from public.merchant_contacts where lower(email) = v_from) x;
 
-    -- Verified = the sender is on file for exactly one account, and any MID named is that account's.
-    if cardinality(v_by_mid) = 1 and v_by_mid[1] = any (v_by_sender) then
+    -- Verified = the sender is on file for exactly one account, any MID named is that account's,
+    -- and the mail service did not flag the sender address as forged (SPF/DKIM/DMARC).
+    if (m ->> 'auth_ok') = 'false' then
+      v_merchant := null; v_status := 'unverified';
+    elsif cardinality(v_by_mid) = 1 and v_by_mid[1] = any (v_by_sender) then
       v_status := 'matched'; v_merchant := v_by_mid[1];
     elsif cardinality(v_by_mid) = 0 and cardinality(v_by_sender) = 1 then
       v_status := 'matched'; v_merchant := v_by_sender[1];

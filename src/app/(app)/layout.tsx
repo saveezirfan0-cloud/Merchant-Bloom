@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { Nav, type NavItem } from "@/components/Nav";
+import { Nav, type NavGroup, type NavItem } from "@/components/Nav";
 import { Logo } from "@/components/Logo";
 import { Badge } from "@/components/ui";
 import { roleLabel } from "@/lib/format";
@@ -13,63 +13,91 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await getSession();
-  let pendingApprovals = 0;
+  let pendingApprovals = 0, alerts = 0;
   if (s.isStaff) {
     const supabase = await createClient();
-    const [a, b, c] = await Promise.all([
+    const [a, b, c, d] = await Promise.all([
       supabase.from("correction_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
       supabase.from("merchant_change_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
       supabase.from("line_adjustments").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      supabase.from("alerts").select("id", { count: "exact", head: true }).is("read_at", null).is("resolved_at", null),
     ]);
     pendingApprovals = (a.count ?? 0) + (b.count ?? 0) + (c.count ?? 0);
+    alerts = d.count ?? 0;
   }
 
-  const items: NavItem[] = s.isReferral
-    ? [{ href: "/referrals", label: "My referrals", icon: "leads" }]
+  const only = (href: string, label: string, icon: NavItem["icon"]): NavGroup[] => [{ items: [{ href, label, icon }] }];
+  const book: NavItem[] = [
+    { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
+    { href: "/merchants", label: "Merchants", icon: "merchants" },
+    { href: "/residuals", label: "Residuals", icon: "residuals" },
+    { href: "/statements", label: "Statements", icon: "statements" },
+    { href: "/search", label: "Search", icon: "search" },
+  ];
+  const owner = (...i: NavItem[]) => (s.isOwner ? i : []);
+  const groups: NavGroup[] =
+    s.role === "referral" ? [{ items: [{ href: "/referrals", label: "My referrals", icon: "leads" }, { href: "/submit-lead", label: "Submit a lead", icon: "partners" }] }]
+    : s.role === "cpa" ? only("/cpa", "Accounting export", "statements")
+    : s.role === "merchant" ? only("/portal", "My account", "merchants")
+    : s.isIso ? [{ items: [...book, { href: "/submit-lead", label: "Submit a lead", icon: "leads" }] }]
     : [
-        { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
-        { href: "/merchants", label: "Merchants", icon: "merchants" },
-        { href: "/residuals", label: "Residuals", icon: "residuals" },
-        { href: "/statements", label: "Statements", icon: "statements" },
-        { href: "/search", label: "Search", icon: "search" },
+        { items: [{ href: "/my-day", label: "My day", icon: "day", badge: alerts || undefined }, ...book] },
+        { title: "Work", items: [
+          { href: "/cases", label: "Cases", icon: "cases" },
+          { href: "/tasks", label: "Tasks", icon: "tasks" },
+          { href: "/meetings", label: "Meetings", icon: "calendar" },
+          { href: "/leads", label: "Leads", icon: "leads" },
+          { href: "/approvals", label: "Approvals", icon: "approvals", badge: pendingApprovals || undefined },
+          { href: "/questions", label: "Partner questions", icon: "comments" },
+        ] },
+        { title: "Money", items: [
+          { href: "/imports", label: "Imports", icon: "imports" },
+          { href: "/exceptions", label: "Exceptions", icon: "exceptions" },
+          { href: "/rules", label: "Split rules", icon: "rules" },
+          { href: "/items", label: "Per-item payments", icon: "tasks" },
+          { href: "/money", label: "Deposits & statements", icon: "money" },
+          { href: "/payouts", label: "Payouts", icon: "payouts" },
+          ...(s.isStaff && !s.isOwner ? [{ href: "/my-commissions", label: "My commissions", icon: "payouts" } as NavItem] : []),
+          ...owner({ href: "/daily", label: "Daily figures", icon: "chart" }, { href: "/profit", label: "Owner profit", icon: "chart" }, { href: "/cpa", label: "Accounting export", icon: "statements" }),
+        ] },
+        { title: "Agreements", items: [
+          { href: "/signing", label: "Signing", icon: "sign" },
+          { href: "/vault", label: "Document vault", icon: "vault" },
+          { href: "/agreements", label: "Renewals", icon: "calendar" },
+          { href: "/pricing", label: "Pricing", icon: "pricing" },
+          ...owner({ href: "/compare", label: "Compare schedules", icon: "scale" }, { href: "/schedule-audit", label: "Schedule audit", icon: "audit" }, { href: "/replay", label: "Replay terms", icon: "restore" }, { href: "/portfolios", label: "Portfolio purchase", icon: "merchants" }),
+        ] },
+        { title: "Operations", items: [
+          { href: "/partners", label: "Partners", icon: "partners" },
+          { href: "/processors", label: "Processors", icon: "processors" },
+          { href: "/connections", label: "Connections", icon: "link" },
+          { href: "/mailbox", label: "Support mailbox", icon: "mail" },
+          { href: "/activity", label: "Account activity", icon: "chart" },
+          ...owner({ href: "/locations", label: "Cost by location", icon: "chart" }),
+          { href: "/continuity", label: "Continuity", icon: "restore" },
+          { href: "/migration", label: "Migration", icon: "imports" },
+        ] },
+        { title: s.isOwner ? "Owner" : undefined, items: [
+          ...(s.isPrivateOwner ? [{ href: "/comments", label: "My comments", icon: "comments" }, { href: "/restore", label: "Restore check", icon: "restore" }] as NavItem[] : []),
+          ...owner({ href: "/overview", label: "Access & backups", icon: "vault" }, { href: "/users", label: "Users & access", icon: "users" }),
+          { href: "/audit", label: "Audit log", icon: "audit" },
+          ...owner({ href: "/settings", label: "Settings", icon: "settings" }),
+        ] },
       ];
-  if (s.isStaff) {
-    items.push(
-      { href: "/leads", label: "Leads", icon: "leads" },
-      { href: "/tasks", label: "Tasks", icon: "tasks" },
-      { href: "/approvals", label: "Approvals", icon: "approvals", badge: pendingApprovals || undefined },
-      { href: "/imports", label: "Imports", icon: "imports" },
-      { href: "/exceptions", label: "Exceptions", icon: "exceptions" },
-      { href: "/rules", label: "Split rules", icon: "rules" },
-      { href: "/money", label: "Deposits & statements", icon: "money" },
-      { href: "/payouts", label: "Payouts", icon: "payouts" },
-      { href: "/pricing", label: "Pricing", icon: "pricing" },
-      { href: "/partners", label: "Partners", icon: "partners" },
-      { href: "/processors", label: "Processors", icon: "processors" },
-    );
-  }
-  if (s.isPrivateOwner) {
-    items.push(
-      { href: "/comments", label: "My comments", icon: "comments" },
-      { href: "/restore", label: "Restore check", icon: "restore" },
-    );
-  }
-  if (s.isOwner) items.push({ href: "/users", label: "Users & access", icon: "users" });
-  if (s.isStaff) items.push({ href: "/audit", label: "Audit log", icon: "audit" });
-  if (s.isOwner) items.push({ href: "/settings", label: "Settings", icon: "settings" });
+  const brand = s.isIso ? s.partner?.brand_name : null;
 
   return (
-    <div className="min-h-screen lg:pl-64 print:pl-0">
-      <SidebarShell badge={pendingApprovals || undefined} brand={
+    <div className="min-h-screen lg:pl-64 print:pl-0" style={s.isIso && s.partner?.brand_color ? { borderTop: `4px solid ${s.partner.brand_color}` } : undefined}>
+      <SidebarShell badge={pendingApprovals + alerts || undefined} brand={
         <div className="flex items-center gap-2.5 px-2">
           <Logo />
           <div>
-            <div className="text-sm font-semibold text-white">Merchant Bloom</div>
-            <div className="text-[11px] text-slate-500">Residual CRM</div>
+            <div className="text-sm font-semibold text-white">{brand ?? "Merchant Bloom"}</div>
+            <div className="text-[11px] text-slate-500">{brand ? "Powered by Merchant Bloom" : "Residual CRM"}</div>
           </div>
         </div>
       }>
-        <Nav items={items} />
+        <Nav groups={groups} />
         <div className="mt-6 border-t border-white/10 pt-4 lg:mt-auto">
           <div className="px-2">
             <div className="truncate text-sm font-medium text-white">{s.profile.full_name ?? s.email}</div>

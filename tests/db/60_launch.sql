@@ -62,6 +62,12 @@ select tests.ok(not exists (select 1 from public.cases where thread_key = 't4'),
 set local request.jwt.claims = :'owner';
 select tests.ok(exists (select 1 from public.cases where thread_key = 't4'), 'The designated owner with two-factor does');
 
+reset role; set local request.jwt.claims = '{}';
+select public.ingest_mail(:'box', '[{"message_id":"<f1@x>","thread_key":"tf","from_email":"east@example.com","subject":"MID 880001 change my bank","body":"now","auth_ok":false}]') \g /dev/null
+select tests.ok((select identity_status = 'unconfirmed' and merchant_id is null from public.cases where thread_key = 'tf'), 'A forged sender address is never treated as verified');
+set local role authenticated; set local request.jwt.claims = :'staff';
+select tests.ok(tests.blocked($q$update public.cases set identity_status = 'confirmed' where thread_key = 'tf'$q$) or (select identity_status from public.cases where thread_key = 'tf') = 'unconfirmed', 'Identity cannot be confirmed by editing the case directly');
+
 \echo '--- B3 deadlines, one escalation, absence cover, no extra rights [X14] ---'
 set local request.jwt.claims = :'staff';
 insert into public.cases (kind, subject, merchant_id, backup_to, due_at) values ('dispute', 'Chargeback 100', :'m1', :'u_staff2', now() - interval '1 hour');

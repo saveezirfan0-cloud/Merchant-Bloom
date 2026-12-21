@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { lineTypeLabel } from "@/lib/csv";
-import { getSession } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, button, input, table } from "@/components/ui";
 import { PrintButton } from "@/components/PrintButton";
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Partner statement" };
 
 export default async function StatementPage({ searchParams }: { searchParams: Promise<{ period?: string; iso?: string }> }) {
   const sp = await searchParams;
-  const s = await getSession();
+  const s = await requireRole("owner", "staff", "iso");
   if (s.isReferral) redirect("/referrals");
   const supabase = await createClient();
 

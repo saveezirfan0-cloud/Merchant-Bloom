@@ -3,7 +3,8 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, EmptyState, PageHeader, input, label, table } from "@/components/ui";
-import { dateOnly, pct } from "@/lib/format";
+import { dateOnly, money, pct } from "@/lib/format";
+import { team } from "@/lib/people";
 import { createRule, endRule, previewRule } from "./actions";
 
 export const metadata: Metadata = { title: "Split rules" };
@@ -12,10 +13,10 @@ function StepRows({ payees }: { payees: { value: string; label: string }[] }) {
   return (
     <div className="space-y-2">
       {[1, 2, 3, 4].map((i) => (
-        <div key={i} className="grid grid-cols-[1fr_5rem_8rem] gap-2">
+        <div key={i} className="grid grid-cols-[1fr_4.5rem_8.5rem] gap-2">
           <select name={`payee_${i}`} className={input} defaultValue=""><option value="">{i === 1 ? "Step 1 payee…" : `Step ${i} (optional)`}</option>{payees.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select>
-          <input name={`pct_${i}`} placeholder="%" inputMode="decimal" className={input} />
-          <select name={`basis_${i}`} className={input}><option value="remainder">of remainder</option><option value="original">of original</option></select>
+          <input name={`pct_${i}`} placeholder="% or $" aria-label={`Step ${i} percentage or dollars per item`} inputMode="decimal" className={input} />
+          <select name={`basis_${i}`} className={input}><option value="remainder">of remainder</option><option value="original">of original</option><option value="per_item">$ per item</option></select>
         </div>
       ))}
     </div>
@@ -32,9 +33,11 @@ export default async function RulesPage() {
     supabase.from("iso_partners").select("id, name").order("name"),
     supabase.from("referral_partners").select("id, name").order("name"),
   ]);
+  const people = await team();
   const payees = [
     ...(partners ?? []).map((p) => ({ value: `iso:${p.id}`, label: `ISO · ${p.name}` })),
     ...(refs ?? []).map((p) => ({ value: `referral:${p.id}`, label: `Referral · ${p.name}` })),
+    ...people.options.map(([id, name]) => ({ value: `staff:${id}`, label: `Staff · ${name}` })),
   ];
   const payeeName = (kind: string, id: string) => payees.find((p) => p.value === `${kind}:${id}`)?.label ?? id.slice(0, 8);
   const scopeName = (r: { merchant_id: string | null; iso_partner_id: string | null }) =>
@@ -53,7 +56,7 @@ export default async function RulesPage() {
                   <td className={table.td}><div className="font-medium">{r.name}</div><div className="text-xs text-slate-500">{scopeName(r)}</div>
                     {!r.active && <Badge>off</Badge>}{r.over_allocation_reason && <Badge tone="amber">over-allocation allowed</Badge>}</td>
                   <td className={table.td}><ol className="space-y-0.5 text-xs">{(steps ?? []).filter((x) => x.rule_id === r.id).map((x) => (
-                    <li key={x.id}>{x.seq}. {pct(x.pct)} of {x.basis} → {payeeName(x.payee_kind, x.payee_id)}</li>))}</ol></td>
+                    <li key={x.id}>{x.seq}. {x.basis === "per_item" ? `${money(x.rate)} per item` : `${pct(x.pct)} of ${x.basis}`} → {payeeName(x.payee_kind, x.payee_id)}</li>))}</ol></td>
                   <td className={table.td}>{dateOnly(r.effective_from)} – {r.effective_to ? dateOnly(r.effective_to) : "open"}<div className="text-xs text-slate-400">partial month: {r.partial_month === "hold" ? "hold" : "whole month"}</div></td>
                   <td className={table.td}>{s.isOwner && r.active && (
                     <ActionForm action={endRule.bind(null, r.id)} inline submit="End" variant="secondary"><input type="date" name="effective_to" className={input + " w-36"} /></ActionForm>)}</td>
@@ -66,6 +69,7 @@ export default async function RulesPage() {
           <Card title="Preview" description="Try steps on any amount. Nothing is posted.">
             <ActionForm action={previewRule} submit="Preview" resetOnOk={false}>
               <div><label className={label}>Amount</label><input name="amount" defaultValue="1000" className={input} /></div>
+              <div><label className={label}>Items (for $ per item steps)</label><input name="items" defaultValue="0" inputMode="numeric" className={input} /></div>
               <div><label className={label}>Existing rule</label><select name="rule_id" className={input}><option value="">— use the steps below —</option>{(rules ?? []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
               <StepRows payees={payees} />
             </ActionForm>
