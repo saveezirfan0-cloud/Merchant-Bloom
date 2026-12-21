@@ -6,6 +6,8 @@
 }
 
 html { color-scheme: light; }
+/* Lets wide tables scroll inside their card instead of stretching the page. */
+@layer base { .grid > * { min-width: 0; } }
 body { @apply bg-slate-50 text-slate-900 antialiased; }
 
 /* Video captions: smaller than the browser default so they don't cover the screen being shown. */

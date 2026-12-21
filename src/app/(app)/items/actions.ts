@@ -31,7 +31,7 @@ export async function importItems(_p: FormState, fd: FormData): Promise<FormStat
   const c = { item: col("item", "itemid", "transactionid", "reference", "trace"), mid: col("mid", "merchantid"), status: col("status", "result"), amount: col("amount", "amountusd"), date: col("date", "settledon", "transactiondate") };
   if (!c.item || !c.mid || !c.status || !c.date) return { error: "The file needs item, mid, status and date columns." };
   const rows = records.map((r) => ({ item: r[c.item!], mid: r[c.mid!], status: r[c.status!].toLowerCase().replace(/[\s-]+/g, "_"), amount: c.amount ? parseMoney(r[c.amount]) : null, date: r[c.date!] }));
-  return rpc("import_items", { p_processor_id: str(fd, "processor_id"), p_rows: rows, p_source: file.name.slice(0, 200) }, (d) => {
+  return rpc("import_items", { p_processor_id: str(fd, "processor_id"), p_rows: rows, p_source: "file" }, (d) => {
     const x = d as { new: number; duplicates: number; held: number; errors: number; net_payout: number };
     return `${x.new} new item(s), $${Number(x.net_payout).toFixed(2)} credited. ${x.duplicates} already counted, ${x.held} held, ${x.errors} could not be read.`;
   }, ["/items"]);

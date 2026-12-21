@@ -12,6 +12,9 @@ const demoAccounts = [
   ["Staff editor", "staff.demo@example.com"],
   ["ISO partner — Alpha (read-only)", "iso.alpha.demo@example.com"],
   ["ISO partner — Beta (read-only)", "iso.beta.demo@example.com"],
+  ["Referral partner", "referral.demo@example.com"],
+  ["Accountant (export only)", "cpa.demo@example.com"],
+  ["Merchant (own account)", "merchant.demo@example.com"],
 ];
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
