@@ -104,6 +104,7 @@ select tests.ok(tests.error_of($q$select public.submit_partner_lead('X shop', nu
 \echo '--- C7 replay reads closed months only ---'
 set local request.jwt.claims = :'owner';
 select tests.ok(tests.error_of($q$select * from public.replay_terms(array['2031-04-01']::date[], '[]')$q$) like '%not closed%', 'An open month cannot be replayed');
+select public.resolve_exception((select id from public.statement_exceptions where kind = 'fixed_shortfall' and mid = '770001'), 'recheck', 'Fixed amount waived for this line') \g /dev/null
 select count(*) as n_audit, (select md5(string_agg(l::text, '|' order by id)) from public.residual_lines l) as h_lines from public.audit_log \gset
 reset role; set local request.jwt.claims = '{}';
 insert into public.period_locks (period) values ('2031-04-01');

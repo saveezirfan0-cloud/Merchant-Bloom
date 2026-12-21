@@ -220,7 +220,7 @@ select id as sched from public.pricing_schedules where name = 'Alpha tiers' \gse
 select tests.ok(public.schedule_savings(:'sched', 2400) = '{"actual": 2700.00, "savings": 180.00, "reference": 2880.00}'::jsonb,
   'Owner sees savings: 2,880 reference vs 2,700 actual = 180');
 set local request.jwt.claims = :'staff';
-select tests.ok(public.schedule_cost(:'sched', 2400) = 2700, 'Staff can price volume on an open processor');
+select tests.ok(tests.error_of(format('select public.schedule_cost(%L, 2400)', :'sched')) like 'Schedule not found%', '[F23] A schedule holding the owner''s real cost does not exist for staff');
 select tests.ok(tests.error_of(format($q$select public.schedule_savings(%L, 2400)$q$, :'sched')) is not null
             and tests.error_of('select reference_rate from public.pricing_schedules') like '%permission denied%'
             and (select reference_rate from public.pricing_schedules_view where id = :'sched') is null,
