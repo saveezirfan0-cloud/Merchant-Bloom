@@ -36,7 +36,7 @@ export default async function PayoutsPage() {
         action={s.isOwner && (
           <ActionForm action={buildBatch} inline submit="Build run" variant="secondary">
             <input type="month" name="period" defaultValue={lastMonth} className={input + " w-40"} />
-            <select name="cadence" className={input + " w-32"}><option value="monthly">Monthly</option><option value="weekly">Weekly</option></select>
+            <select name="cadence" className={input + " w-44"}><option value="monthly">Monthly</option><option value="biweekly">Every two weeks</option><option value="weekly">Weekly</option></select>
           </ActionForm>)}>
         {!batches?.length ? <EmptyState title="No payout runs">Close partner statements on the Deposits &amp; statements page first.</EmptyState> : (
           <table className={table.table + " w-full"}>
@@ -60,7 +60,7 @@ export default async function PayoutsPage() {
                     <td className={table.td}>{t ? <><Badge tone={t.outcome === "confirmed" ? "green" : t.outcome === "failed" ? "red" : "amber"}>{t.outcome}</Badge><div className="font-mono text-xs">{t.reference}</div></> : <Badge>not released</Badge>}</td>
                     <td className={table.td}>{s.isOwner && (t
                       ? (t.outcome === "pending" && <ActionForm action={recordOutcome.bind(null, t.reference)} inline submit="Record">
-                          <select name="outcome" className={input + " w-32"}><option value="confirmed">Confirmed</option><option value="failed">Failed</option><option value="unknown">Unknown</option></select></ActionForm>)
+                          <select name="outcome" className={input + " w-44"}><option value="confirmed">Confirmed</option><option value="failed">Failed</option><option value="unknown">Unknown</option></select></ActionForm>)
                       : b.status === "approved" && <ActionForm action={releaseItem.bind(null, i.id)} submit="Release (simulated)" variant="secondary" />)}</td>
                   </tr>);
               })];

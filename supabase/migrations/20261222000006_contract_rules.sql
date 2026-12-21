@@ -413,6 +413,10 @@ begin
   values (auth.uid(), (select email from public.profiles where id = auth.uid()), 'settle_gap', 'contract_expectations', e.id::text, '{}'::jsonb);
 end $$;
 
+-- Commissions may also be paid every two weeks.
+alter table public.payout_batches drop constraint if exists payout_batches_cadence_check;
+alter table public.payout_batches add constraint payout_batches_cadence_check check (cadence in ('weekly', 'biweekly', 'monthly'));
+
 -- C1: the accepted schedule against the first bills that follow it
 create table if not exists public.bill_checks (
   id              bigint generated always as identity primary key,

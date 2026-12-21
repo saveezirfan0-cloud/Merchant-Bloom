@@ -45,7 +45,7 @@ export async function buildBatch(_p: FormState, fd: FormData): Promise<FormState
   await requireRole("owner");
   const period = toPeriod(str(fd, "period"));
   if (!period) return { error: "Choose the month." };
-  return rpc("build_payout_batch", { p_period: period, p_cadence: str(fd, "cadence") === "weekly" ? "weekly" : "monthly" }, (d) => {
+  return rpc("build_payout_batch", { p_period: period, p_cadence: ["weekly", "biweekly"].includes(str(fd, "cadence")) ? str(fd, "cadence") : "monthly" }, (d) => {
     const r = d as { items: number; already_in_another_run: number };
     return `Run created with ${r.items} payout(s)${r.already_in_another_run ? `; ${r.already_in_another_run} skipped because they are already in another run` : ""}.`;
   }, P);
