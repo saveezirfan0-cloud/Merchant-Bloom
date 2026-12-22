@@ -12,6 +12,8 @@ export type ResidualRow = {
   line_type: string;
   /** The processor's own stable ID for the line, when the file has one. */
   source_line_id?: string;
+  /** When the row was earned, if the file says so. The database reads it and refuses dates outside the month. */
+  earned_at?: string;
 };
 
 export type ParseResult = {
@@ -25,7 +27,7 @@ export type ParseResult = {
   amountUnit: "dollars" | "cents";
 };
 
-type Field = "mid" | "dba_name" | "volume" | "transactions" | "amount" | "amount_cents" | "line_type" | "source_line_id";
+type Field = "mid" | "dba_name" | "volume" | "transactions" | "amount" | "amount_cents" | "line_type" | "source_line_id" | "earned_at";
 
 /** Header aliases so processor exports with different column names still map. */
 const ALIASES: Record<Field, string[]> = {
@@ -36,6 +38,7 @@ const ALIASES: Record<Field, string[]> = {
   amount: ["residual", "net residual", "residual amount", "residual_amount", "amount", "payout", "net revenue", "net income", "net usd", "net", "amount usd"],
   amount_cents: ["net cents", "amount cents", "residual cents", "cents"],
   source_line_id: ["line id", "line ref", "line reference", "reference", "ref", "transaction id", "record id", "item id", "source id"],
+  earned_at: ["earned at", "earned on", "earned date", "earning date", "activity date"],
   line_type: ["line type", "line_type", "type", "category", "fee type", "fee category", "residual type", "revenue type",
     "charge type", "line item", "item type", "description"],
 };
@@ -111,6 +114,7 @@ export function parseResidualCsv(text: string): ParseResult {
       amount: amount === null || Number.isNaN(amount) ? null : amount,
       line_type: normalizeLineType(get("line_type")),
       ...(get("source_line_id") ? { source_line_id: get("source_line_id").slice(0, 120) } : {}),
+      ...(get("earned_at") ? { earned_at: get("earned_at").slice(0, 40) } : {}),
     });
   });
   return { rows, columns, missingRequired, problems, headers, amountUnit };

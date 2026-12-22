@@ -1,6 +1,6 @@
 # Session handoff: Merchant Bloom CRM
 
-_Last updated 2026-12-17_
+_Last updated 2026-12-21_
 
 ## Where things stand
 
@@ -24,7 +24,7 @@ _Last updated 2026-12-17_
 - Browser E2E of the client's scenarios: 18/18 (`npm run test:e2e`)
 - Backup → restore into empty PG17: data fingerprint matches exactly, and RLS plus immutability still work on the restored copy
 - Lint, typecheck and build are clean
-- **Not verified:** `docker build`. The sandbox blocked npm inside Docker. The standalone server it runs was verified directly.
+- **Docker:** the image builds and serves the app. The full compose stack has not been run on a real server.
 
 ### Live Supabase project (2026-12-17)
 - **Project:** `merchant-bloom-demo`, ref `mmwwvxpwqoyhuzyqbxnd`, org **The Hospitality Company**, us-east-1
@@ -69,6 +69,17 @@ Vladimir's test found that a staff correction changed the residual and payout im
 Built at Sav's risk ahead of a signed contract: local only, nothing applied to the live project.
 See `docs/V53_WAVES_1_2.md`. DB suites, the original walkthrough, the V5.3 smoke test and the MFA flow all pass on a fresh local reset.
 After merge: apply the four `202612200000*`/`20261221000001` migrations to mmwwvxpwqoyhuzyqbxnd, reset the demo with the new seed, then run `npm run demo:users` (adds the referral login and marks owner.demo as designated owner).
+
+### Launch phase and options (branch `launch`, stacked on `wave-1-2`, 2026-12-21)
+Nothing is applied to the live project. See `docs/LAUNCH.md`, starting with "Not proven yet".
+
+After both PRs are merged:
+1. Apply every migration from `20261220000001` to `20261222000006` in name order to mmwwvxpwqoyhuzyqbxnd only.
+2. Set `VAULT_ENCRYPTION_KEY`, `CRON_SECRET` and `NEXT_PUBLIC_SITE_URL` in Vercel, then redeploy.
+3. Run `scripts/reset-demo.sql`, `supabase/seed.sql`, `npm run demo:users`, `supabase/seed-launch.sql`, `supabase/seed-v66.sql`.
+4. Run `npm run verify:isolation` and `node tests/e2e/launch.mjs` against the result.
+5. Set up the 5-minute scheduler.
+6. The public `/walkthrough` page still lists these features as not built. Record it again when the client may see them.
 
 ### Not done yet
 1. **Supabase project.** Decision: create `merchant-bloom-demo` in the hospitality company (THC) org via the dashboard; the Skofi org is at its free limit. Previously: The Skofi org was at its free-plan limit, so **"The Edit" was paused** to free a slot (restore it from the dashboard when needed). Pausing may not have been enough: the retry still reported the limit while the pause was in progress.
@@ -185,7 +196,7 @@ Do not touch any other project.
 ```
 Read docs/SELF_HOSTING.md and docs/HANDOFF.md. Prepare a clean handover of Merchant Bloom to
 the client's own infrastructure:
-- Verify `docker build` and `docker compose up` on a clean Linux machine (Postgres + Supabase
+- Verify `docker compose up` on a clean Linux machine (Postgres + Supabase
   self-hosted or Supabase Cloud on THEIR account), and fix anything that fails. Update
   docs/SELF_HOSTING.md with exact steps, required env vars and the minimum server size.
 - Production mode: NEXT_PUBLIC_DEMO_MODE off, demo users and synthetic data removed, owner

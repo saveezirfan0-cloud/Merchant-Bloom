@@ -57,8 +57,9 @@ export function MerchantForm({ action, merchant, partners, cancelHref, notes = "
         <div>
           <label htmlFor="status" className={label}>Status *</label>
           <select id="status" name="status" defaultValue={merchant?.status ?? "active"} className={input}>
-            {["pending", "active", "inactive", "closed"].map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
+            {(merchant ? [...new Set([merchant.status, ...(["pending", "active"].includes(merchant.status) ? ["pending", "active"] : [])])] : ["pending", "active"]).map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
           </select>
+          {merchant && <p className="mt-1 text-xs text-slate-500">Suspend, close or reopen the account on its page, with a date and a reason.</p>}
         </div>
         {field("opened_on", "Opened on", { type: "date" })}
       </fieldset>
@@ -95,6 +96,16 @@ export function MerchantForm({ action, merchant, partners, cancelHref, notes = "
             {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </div>
+        {canHouseApprove && (
+          <div>
+            <label htmlFor="originated_by" className={label}>Brought in by (employee)</label>
+            <select id="originated_by" name="originated_by" defaultValue={merchant?.originated_by ?? ""} className={input}>
+              <option value="">— Not an employee —</option>
+              {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-slate-500">In a fixed-payout program they are paid as the referrer, on the terms in the split rule.</p>
+          </div>
+        )}
         {field("source", "Source", { placeholder: "e.g. referral, web, event" })}
         {field("documents_due", "Documents due", { placeholder: "e.g. voided check, bank letter" })}
         {field("last_contact_at", "Last contact", { type: "date" })}

@@ -1,32 +1,20 @@
--- Resets the DEMO database to its seeded state so the live walkthrough can be
--- repeated (removes everything imported/corrected after seeding).
--- ⚠ Demo only. Never run on production data. Run as postgres in the SQL editor.
+-- Resets the DEMO database so the walkthrough can be repeated. Keeps logins, partners and settings.
+-- ⚠ Demo only. Never run on production data. Run as postgres in the SQL editor, then run
+--   supabase/seed.sql, supabase/seed-launch.sql and supabase/seed-v66.sql again (in that order).
 begin;
 set local session_replication_role = replica;  -- suspend immutability triggers for this transaction
--- Tables added by 20261218000001_approvals_mfa_line_types (skip if not yet migrated).
-do $$ begin
-  if to_regclass('public.correction_requests') is not null then
-    delete from public.correction_requests;
-    delete from public.merchant_change_requests;
-    update public.app_settings set require_mfa_all = false;
+do $$
+declare t text;
+begin
+  if exists (select 1 from public.profiles where email not like '%.demo@example.com') then
+    raise exception 'This database has logins that are not demo logins. Nothing was reset.';
   end if;
+  -- A merchant login needs its merchant; seed.sql puts the same merchants back under the same ids.
+  for t in select tablename from pg_tables where schemaname = 'public'
+            and tablename not in ('profiles', 'staff_records', 'departments', 'application_templates', 'follow_up_rules', 'case_types', 'case_templates', 'ds_settings', 'app_settings', 'ops_settings', 'iso_partners', 'referral_partners', 'processors', 'programs', 'connection_routes', 'processor_name_history') loop
+    execute format('delete from public.%I', t);
+  end loop;
+  update public.app_settings set require_staff_mfa = false, require_mfa_all = false;
+  update public.profiles set must_change_password = false, active = true;
 end $$;
-delete from public.residual_corrections;
-delete from public.residual_lines;
-delete from public.residual_imports;
-delete from public.audit_log;
--- Tables added by 20261217000003_access_tightening (skip if not yet migrated).
-do $$ begin
-  if to_regclass('public.merchant_notes') is not null then
-    delete from public.merchant_notes;
-    delete from public.period_locks;
-    delete from public.rate_limit_hits;
-    update public.app_settings set require_staff_mfa = false;
-    update public.profiles set must_change_password = false where email like '%.demo@example.com';
-  end if;
-end $$;
--- Seeded merchants have fixed ids, so deleting them all also undoes any approved ISO/split change;
--- seed.sql puts them back exactly.
-delete from public.merchants;
 commit;
--- Now run supabase/seed.sql again (it skips partners/merchants that already exist).

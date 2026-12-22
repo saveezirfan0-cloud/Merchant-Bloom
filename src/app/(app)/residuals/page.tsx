@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { lineTypeLabel } from "@/lib/csv";
 import Link from "next/link";
-import { getSession } from "@/lib/auth";
+import { allRows } from "@/lib/pages";
+import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, button, input, table } from "@/components/ui";
 import { money, pct, periodLabel, toPeriod } from "@/lib/format";
@@ -13,7 +14,7 @@ const PAGE_SIZE = 100;
 
 export default async function ResidualsPage({ searchParams }: { searchParams: Promise<{ period?: string; iso?: string; q?: string; corrected?: string; page?: string }> }) {
   const sp = await searchParams;
-  const s = await getSession();
+  const s = await requireRole("owner", "staff", "iso");
   if (s.isReferral) redirect("/referrals");
   const supabase = await createClient();
 
@@ -28,13 +29,14 @@ export default async function ResidualsPage({ searchParams }: { searchParams: Pr
 
   let rows: ResidualRow[] = [];
   if (period) {
-    let query = supabase.from("residuals_view").select("*").eq("period", period).order("dba_name").limit(5000);
-    if (s.isStaff && sp.iso === "none") query = query.is("iso_partner_id", null);
-    else if (s.isStaff && sp.iso) query = query.eq("iso_partner_id", sp.iso);
-    if (q) query = query.or(`dba_name.ilike.%${q}%,mid.ilike.%${q}%`);
-    if (sp.corrected === "1") query = query.gt("correction_count", 0);
-    const { data } = await query;
-    rows = (data ?? []) as ResidualRow[];
+    rows = (await allRows<ResidualRow>((a, b) => {
+      let query = supabase.from("residuals_view").select("*").eq("period", period).order("dba_name").order("id").range(a, b);
+      if (s.isStaff && sp.iso === "none") query = query.is("iso_partner_id", null);
+      else if (s.isStaff && sp.iso) query = query.eq("iso_partner_id", sp.iso);
+      if (q) query = query.or(`dba_name.ilike.%${q}%,mid.ilike.%${q}%`);
+      if (sp.corrected === "1") query = query.gt("correction_count", 0);
+      return query;
+    })).data;
   }
   const sum = (k: keyof ResidualRow) => rows.reduce((a, r) => a + Number(r[k] ?? 0), 0);
   // Totals cover every matching line; the table shows one page at a time.
@@ -55,6 +57,7 @@ export default async function ResidualsPage({ searchParams }: { searchParams: Pr
           : "Monthly residuals by merchant. Original amounts are never overwritten — click a line to see or add corrections."}
         actions={<>
           <Link href={`/statements?${exportQs}`} className={button("secondary")}>Statement</Link>
+          {s.isStaff && !s.isOwner && <a href="/exports" className={button("secondary")}>Ask for an export</a>}
           {(s.isOwner || s.isIso) && <a href={`/api/export/residuals?${exportQs}`} className={button("secondary")}>Export CSV</a>}
         </>} />
 

@@ -117,9 +117,9 @@ select p.id, '2026-11-01', 'DEP-' || upper(substr(md5(p.name), 1, 6)) || '-1126'
 on conflict do nothing;
 
 -- Pricing: tiered schedule (2,400 units cost 2,700; reference 1.20 → 2,880; saves 180).
-insert into public.pricing_schedules (id, name, processor_id, mode, bands, reference_rate)
+insert into public.pricing_schedules (id, name, processor_id, mode, bands, reference_rate, effective_from)
 select '901099da-9d26-4288-a6cd-d311a1f9d93e', 'Standard tiered (demo)', p.id, 'marginal',
-       '[{"upto":1000,"rate":1.20},{"upto":2000,"rate":1.10},{"upto":null,"rate":1.00}]'::jsonb, 1.20
+       '[{"upto":1000,"rate":1.20},{"upto":2000,"rate":1.10},{"upto":null,"rate":1.00}]'::jsonb, 1.20, '2026-01-01'
   from public.processors p where p.name = 'Northline Processing'
 on conflict (id) do nothing;
 

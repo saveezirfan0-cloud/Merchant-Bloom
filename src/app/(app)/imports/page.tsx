@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, table } from "@/components/ui";
 import { dateTime, money, periodLabel } from "@/lib/format";
 import type { ResidualImport } from "@/lib/types";
+import { programOptions } from "@/lib/people";
 import { ImportForm } from "./ImportForm";
 import { ActionForm } from "@/components/ActionForm";
 import { importAccounts, importDeposits } from "./actions";
@@ -13,9 +14,10 @@ export const metadata: Metadata = { title: "Imports" };
 export default async function ImportsPage() {
   const s = await requireRole("owner", "staff");
   const supabase = await createClient();
-  const [{ data }, { data: procs }] = await Promise.all([
+  const [{ data }, { data: procs }, programs] = await Promise.all([
     supabase.from("residual_imports").select("*").order("created_at", { ascending: false }).order("period", { ascending: false }).order("file_name").limit(200),
     supabase.from("processors").select("name").order("name"),
+    programOptions(),
   ]);
   const imports = (data ?? []) as (ResidualImport & { held_rows: number; revision_rows: number; control_total: number | null; layout_version: number | null })[];
   const processors = (procs ?? []).map((p) => p.name);
@@ -28,7 +30,7 @@ export default async function ImportsPage() {
         description="Upload a processor statement. The original file, its column layout version, row count and control total are kept. Lines with the processor's own line ID are matched by that ID; a changed amount is staged for owner approval, never overwritten. Unknown accounts, missing assignments and zero splits are held in the exception queue." />
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <Card title="Import a file" className="lg:col-span-3"><ImportForm processors={processors} defaultPeriod={lastMonth} /></Card>
+        <Card title="Import a file" className="lg:col-span-3"><ImportForm processors={processors} programs={programs} defaultPeriod={lastMonth} /></Card>
         <Card title="Accepted format" className="lg:col-span-2">
           <p className="text-sm text-slate-600">One row per merchant. Column names are matched flexibly:</p>
           <ul className="mt-3 space-y-1.5 text-sm text-slate-600">

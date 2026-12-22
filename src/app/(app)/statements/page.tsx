@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { lineTypeLabel } from "@/lib/csv";
-import { getSession } from "@/lib/auth";
+import { allRows } from "@/lib/pages";
+import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, button, input, table } from "@/components/ui";
 import { PrintButton } from "@/components/PrintButton";
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: "Partner statement" };
 
 export default async function StatementPage({ searchParams }: { searchParams: Promise<{ period?: string; iso?: string }> }) {
   const sp = await searchParams;
-  const s = await getSession();
+  const s = await requireRole("owner", "staff", "iso");
   if (s.isReferral) redirect("/referrals");
   const supabase = await createClient();
 
@@ -30,11 +31,12 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
   let corrections: (Correction & { dba_name: string; mid: string })[] = [];
   let locked = false;
   if (period && partner) {
-    const [{ data }, { data: lock }] = await Promise.all([
-      supabase.from("residuals_view").select("*").eq("period", period).eq("iso_partner_id", partner.id).order("dba_name").limit(10000),
+    const [{ data, error: loadError }, { data: lock }] = await Promise.all([
+      allRows<ResidualRow>((a, b) => supabase.from("residuals_view").select("*").eq("period", period).eq("iso_partner_id", partner.id).order("dba_name").order("id").range(a, b)),
       s.isStaff ? supabase.from("period_locks").select("period").eq("period", period).maybeSingle() : Promise.resolve({ data: null }),
     ]);
-    rows = (data ?? []) as ResidualRow[];
+    if (loadError) throw new Error(loadError); // never show a partial payable total
+    rows = data;
     locked = Boolean(lock);
     const corrected = rows.filter((r) => r.correction_count > 0);
     if (corrected.length) {

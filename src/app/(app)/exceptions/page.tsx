@@ -16,7 +16,9 @@ const actionsFor: Record<string, [string, string][]> = {
   ambiguous_account: [["link", "Link to account"], ["exclude", "Exclude for good"]],
   missing_assignment: [["recheck", "Recheck after assigning"], ["house", "Accept as house income"], ["exclude", "Exclude"]],
   zero_split: [["recheck", "Recheck after fixing split"], ["house", "Confirm zero (house keeps all)"], ["exclude", "Exclude"]],
-  partial_month: [["exclude", "Exclude from allocation"], ["acknowledge", "Acknowledge"]],
+  partial_month: [["recheck", "Release and test again"], ["exclude", "Exclude from allocation"]],
+  fixed_shortfall: [["recheck", "Recheck after fixing the rule"], ["exclude", "Exclude from allocation"]],
+  missing_terms: [["recheck", "Recheck after recording terms"], ["exclude", "Exclude from allocation"]],
   missing_row: [["acknowledge", "Acknowledge"]],
   missing_expected_mid: [["acknowledge", "Acknowledge"]],
   layout_change: [["acknowledge", "Dismiss (file not used)"]],
@@ -77,7 +79,8 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
                       <td className={table.td}><Badge tone={["missing_row", "missing_expected_mid"].includes(e.kind) ? "blue" : "amber"}>{exceptionLabel[e.kind] ?? e.kind}</Badge>
                         <div className="mt-1 text-xs text-slate-400">{dateTime(e.created_at)}{e.import_id && <> · <TextLink href={`/imports/${e.import_id}`}>file</TextLink></>}</div></td>
                       <td className={table.td}>{e.merchant_id ? <TextLink href={`/merchants/${e.merchant_id}`}>{accounts.find((m) => m.id === e.merchant_id)?.dba_name ?? e.mid}</TextLink> : <span className="font-mono">{e.mid ?? "—"}</span>}
-                        {e.kind === "layout_change" && <div className="max-w-md whitespace-normal text-xs text-slate-500">Found: {(e.details.headers as string[] | undefined)?.join(", ")}<br />Expected: {(e.details.expected as string[] | undefined)?.join(", ")}</div>}</td>
+                        {e.kind === "layout_change" && <div className="max-w-md whitespace-normal text-xs text-slate-500">Found: {(e.details.headers as string[] | undefined)?.join(", ")}<br />Expected: {(e.details.expected as string[] | undefined)?.join(", ")}</div>}
+                          {typeof e.details.reason === "string" && <div className="max-w-md whitespace-normal text-xs text-slate-500">{e.details.reason}</div>}</td>
                       <td className={table.tdRight}>{money(e.amount)}</td>
                       <td className={table.td + " min-w-80 whitespace-normal"}>
                         {sp.closed ? <><Badge tone={e.status === "resolved" ? "green" : "gray"}>{e.resolution}</Badge> <span className="text-xs text-slate-500">{e.note} · {dateTime(e.resolved_at)}</span></>
@@ -94,7 +97,7 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
                               <input name="note" required minLength={3} placeholder="Reason" className={input} />
                             </ActionForm>
                           ) : e.kind === "layout_change" ? (
-                            <ActionForm action={approveLayoutFromException.bind(null, e.processor_id, (e.details.headers as string[]) ?? [])} submit="Approve new layout">
+                            <ActionForm action={approveLayoutFromException.bind(null, e.processor_id, (e.details.headers as string[]) ?? [], (e.details.program_id as string | undefined) ?? null)} submit="Approve new layout">
                               <input name="note" required minLength={3} placeholder="Why the new columns are right" className={input} />
                             </ActionForm>
                           ) : (

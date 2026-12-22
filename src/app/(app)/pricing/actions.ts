@@ -1,10 +1,10 @@
 "use server";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type FormState, num, opt, revalidate, str } from "@/lib/form";
+import { type FormState, num, opt, revalidate, rpc, str } from "@/lib/form";
 import { money } from "@/lib/format";
 
-const MODES = ["marginal", "all_volume", "flat", "pct_fixed"] as const;
+const MODES = ["marginal", "all_volume", "flat", "pct_fixed", "unconfirmed"] as const;
 
 function parseBands(text: string) {
   // One band per line: "upto,rate" — leave upto empty for the last band.
@@ -48,6 +48,22 @@ export async function calculate(scheduleId: string, _p: FormState, fd: FormData)
     if (r) msg += ` · Reference ${money(r.reference)} · Savings ${money(r.savings)} (owner only)`;
   }
   return { ok: msg };
+}
+
+export async function referenceSplit(scheduleId: string, _p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner");
+  const units = num(fd, "units"), fees = num(fd, "fees"), pct = num(fd, "pct");
+  if (units === null || fees === null || pct === null) return { error: "Enter the items, the fees and the partner share." };
+  return rpc("reference_split", { p_schedule_id: scheduleId, p_units: units, p_fees: fees, p_partner_pct: pct }, (d) => {
+    const r = d as { basis: number; partner: number; company: number; savings: number; actual_net: number };
+    return `Shared basis ${money(r.basis)} · Partner ${money(r.partner)} · Company ${money(r.company)} (includes the ${money(r.savings)} saving) · Total ${money(r.actual_net)}`;
+  });
+}
+
+export async function poolShares(scheduleId: string, period: string, _p: FormState): Promise<FormState> {
+  await requireRole("owner");
+  return rpc("pool_by_merchant", { p_schedule_id: scheduleId, p_period: period }, (d) =>
+    (d as { dba_name: string; units: number; cost: number }[]).map((r) => `${r.dba_name}: ${r.units} items, ${money(r.cost)}`).join(" · "));
 }
 
 export async function allocate(_p: FormState, fd: FormData): Promise<FormState> {

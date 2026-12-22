@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { toPeriod } from "@/lib/format";
+import { type FormState, num, opt } from "@/lib/form";
 
 export type SettingsState = { error?: string; ok?: string };
 
@@ -35,6 +36,16 @@ export async function lockPeriod(_prev: SettingsState, fd: FormData): Promise<Se
   if (error) return { error: error.code === "23505" ? "That month is already closed." : error.message };
   revalidatePath("/settings");
   return { ok: "Month closed. Imports, corrections and voids for it are now refused." };
+}
+
+export async function saveOps(_p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner");
+  const row = { ai_enabled: fd.get("ai_enabled") === "on", ai_monthly_cap_usd: num(fd, "ai_monthly_cap_usd") ?? 0, ai_max_data_age_days: num(fd, "ai_max_data_age_days"), mailbox_poll_minutes: num(fd, "mailbox_poll_minutes"), case_default_hours: num(fd, "case_default_hours"),
+    case_owner: opt(fd, "case_owner"), backup_person: opt(fd, "backup_person"), backup_expected: fd.get("backup_expected") === "on" };
+  const { data, error } = await (await createClient()).from("ops_settings").update(row).eq("id", true).select("id");
+  if (error || !data?.length) return { error: error?.message ?? "Not permitted" };
+  revalidatePath("/settings");
+  return { ok: "Saved." };
 }
 
 export async function unlockPeriod(period: string): Promise<void> {

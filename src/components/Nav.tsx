@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { cx } from "@/components/ui";
 
 export type NavItem = { href: string; label: string; icon: keyof typeof icons; badge?: number };
+export type NavGroup = { title?: string; items: NavItem[] };
 
 const icons = {
   dashboard: "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z",
@@ -26,27 +27,43 @@ const icons = {
   pricing: "M20 12l-8 8-9-9V3h8l9 9zM7.5 7.5h.01",
   comments: "M21 12a8 8 0 01-11.5 7.2L3 21l1.8-6.5A8 8 0 1121 12z",
   restore: "M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5",
+  day: "M12 8v4l3 2M12 21a9 9 0 100-18 9 9 0 000 18z",
+  cases: "M4 5h16v11H8l-4 4V5zM8 9h8M8 12h5",
+  mail: "M3 6h18v12H3zM3 7l9 7 9-7",
+  link: "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1",
+  sign: "M4 20h16M6 16l1-4 9-9 3 3-9 9-4 1z",
+  vault: "M4 4h16v16H4zM12 16a4 4 0 100-8 4 4 0 000 8zM12 12h.01M20 8h1M20 16h1",
+  calendar: "M4 6h16v15H4zM4 10h16M8 3v4M16 3v4",
+  chart: "M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3",
+  scale: "M12 3v18M7 21h10M5 7h14M5 7l-3 7h6L5 7zM19 7l-3 7h6l-3-7z",
   settings: "M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z",
 };
 
-export function Nav({ items }: { items: NavItem[] }) {
+export function Nav({ groups }: { groups: NavGroup[] }) {
   const path = usePathname();
+  // The longest matching address wins, so /partners/tree does not also light up /partners.
+  const best = groups.flatMap((g) => g.items).filter((it) => path === it.href || path.startsWith(`${it.href}/`)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
-    <nav className="space-y-1">
-      {items.map((it) => {
-        const active = path === it.href || path.startsWith(`${it.href}/`);
-        return (
-          <Link key={it.href} href={it.href}
-            className={cx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition",
-              active ? "bg-white/10 text-white" : "text-slate-400 hover:bg-white/5 hover:text-white")}>
-            <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={icons[it.icon]} />
-            </svg>
-            {it.label}
-            {it.badge ? <span className="ml-auto rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-950" aria-label={`${it.badge} waiting`}>{it.badge}</span> : null}
-          </Link>
-        );
-      })}
+    <nav className="space-y-5">
+      {groups.filter((g) => g.items.length).map((g, i) => (
+        <div key={g.title ?? i} className="space-y-0.5">
+          {g.title && <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{g.title}</div>}
+          {g.items.map((it) => {
+            const active = it.href === best;
+            return (
+              <Link key={it.href} href={it.href} aria-current={active ? "page" : undefined}
+                className={cx("flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium transition",
+                  active ? "bg-white/10 text-white" : "text-slate-400 hover:bg-white/5 hover:text-white")}>
+                <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d={icons[it.icon]} />
+                </svg>
+                {it.label}
+                {it.badge ? <span className="ml-auto rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-950" aria-label={`${it.badge} waiting`}>{it.badge}</span> : null}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 }

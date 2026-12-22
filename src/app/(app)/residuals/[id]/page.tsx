@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { Badge, Card, PageHeader, TextLink, button } from "@/components/ui";
+import { ActionForm } from "@/components/ActionForm";
+import { askQuestion } from "../../questions/actions";
+import { Badge, Card, PageHeader, TextLink, button, input } from "@/components/ui";
 import { dateTime, money, pct, periodLabel } from "@/lib/format";
 import type { Correction, CorrectionRequest, ResidualRow } from "@/lib/types";
 import { lineTypeLabel } from "@/lib/csv";
@@ -14,7 +16,7 @@ export const metadata: Metadata = { title: "Residual line" };
 
 export default async function ResidualDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const s = await getSession();
+  const s = await requireRole("owner", "staff", "iso");
   if (s.isReferral) redirect("/referrals");
   const supabase = await createClient();
 
@@ -43,6 +45,7 @@ export default async function ResidualDetail({ params }: { params: Promise<{ id:
     (data ?? []).forEach((p: { id: string; full_name: string | null; email: string }) => authors.set(p.id, p.full_name ?? p.email));
   }
   const author = (id: string | null) => (id ? authors.get(id) ?? "Merchant Bloom staff" : "System");
+  const { data: questions } = await supabase.from("line_questions").select("id, question, asked_at, answer, answered_at").eq("residual_line_id", id).order("id", { ascending: false });
   const delta = Number(line.current_amount) - Number(line.original_amount);
 
   return (
@@ -142,9 +145,13 @@ export default async function ResidualDetail({ params }: { params: Promise<{ id:
             </Card>
           )}
           {s.isIso && (
-            <Card title="Questions about this amount?">
-              <p className="text-sm text-slate-600">Partner accounts are read-only. Contact Merchant Bloom staff and quote MID <span className="font-mono">{line.mid}</span>, {periodLabel(line.period)}.</p>
+            <Card title="Questions about this amount?" description="Goes to the Merchant Bloom team. The answer appears on this page.">
+              <ActionForm action={askQuestion.bind(null, id)} submit="Send question" variant="secondary"><textarea name="question" required minLength={5} rows={3} aria-label="Your question" className={input} /></ActionForm>
             </Card>
+          )}
+          {!!questions?.length && (
+            <Card title="Questions and answers"><ul className="space-y-3 text-sm">{questions.map((q) => (
+              <li key={q.id}><p className="text-slate-900">{q.question}</p><p className={q.answer ? "mt-1 text-slate-600" : "mt-1 text-slate-400"}>{q.answer ?? "Waiting for an answer"}</p><p className="text-xs text-slate-400">{dateTime(q.answered_at ?? q.asked_at)}</p></li>))}</ul></Card>
           )}
           <Card title="Line details">
             <dl className="space-y-2 text-sm">

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getSession } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, button, input, statusTone, table } from "@/components/ui";
 import { dateOnly, pct } from "@/lib/format";
@@ -12,7 +12,7 @@ const PAGE_SIZE = 50;
 
 export default async function MerchantsPage({ searchParams }: { searchParams: Promise<{ q?: string; iso?: string; status?: string; page?: string }> }) {
   const sp = await searchParams;
-  const s = await getSession();
+  const s = await requireRole("owner", "staff", "iso");
   if (s.isReferral) redirect("/referrals");
   const supabase = await createClient();
   const page = Math.max(1, Number(sp.page) || 1);
@@ -37,6 +37,7 @@ export default async function MerchantsPage({ searchParams }: { searchParams: Pr
       <PageHeader title="Merchants"
         description={s.isIso ? `Merchants assigned to ${s.partner?.name}.` : "All merchants across ISO partners. Unassigned merchants are visible to staff only."}
         actions={<>
+          {s.isStaff && !s.isOwner && <a href="/exports" className={button("secondary")}>Ask for an export</a>}
           {(s.isOwner || s.isIso) && <a href={`/api/export/merchants`} className={button("secondary")}>Export CSV</a>}
           {s.isStaff && <Link href="/merchants/new" className={button("primary")}>New merchant</Link>}
         </>} />
