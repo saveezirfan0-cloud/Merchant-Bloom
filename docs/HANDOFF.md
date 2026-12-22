@@ -24,7 +24,7 @@ _Last updated 2026-12-21_
 - Browser E2E of the client's scenarios: 18/18 (`npm run test:e2e`)
 - Backup → restore into empty PG17: data fingerprint matches exactly, and RLS plus immutability still work on the restored copy
 - Lint, typecheck and build are clean
-- **Not verified:** `docker build`. The sandbox blocked npm inside Docker. The standalone server it runs was verified directly.
+- **Docker:** the image builds and serves the app. The full compose stack has not been run on a real server.
 
 ### Live Supabase project (2026-12-17)
 - **Project:** `merchant-bloom-demo`, ref `mmwwvxpwqoyhuzyqbxnd`, org **The Hospitality Company**, us-east-1
@@ -196,7 +196,7 @@ Do not touch any other project.
 ```
 Read docs/SELF_HOSTING.md and docs/HANDOFF.md. Prepare a clean handover of Merchant Bloom to
 the client's own infrastructure:
-- Verify `docker build` and `docker compose up` on a clean Linux machine (Postgres + Supabase
+- Verify `docker compose up` on a clean Linux machine (Postgres + Supabase
   self-hosted or Supabase Cloud on THEIR account), and fix anything that fails. Update
   docs/SELF_HOSTING.md with exact steps, required env vars and the minimum server size.
 - Production mode: NEXT_PUBLIC_DEMO_MODE off, demo users and synthetic data removed, owner

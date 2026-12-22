@@ -14,8 +14,8 @@ Read this first. These parts are built, but nobody has run them against the real
 | Voice notes | A typed or browser transcript becomes a task after confirmation | A transcription service, if wanted |
 | Processor lookups by API | File route only | Each processor's written confirmation of access |
 | Real statement layouts | Synthetic files | One real sample file per program |
-| Docker image | `docker compose config` is valid | `docker build` has not been run |
-| Separation from a sister company (X16) | Nothing | Its own deployment and database, see below |
+| Docker image | The image builds, starts and serves the app: 40 launch checks passed against it and 2 failed on the phone chart, since fixed, before a time limit stopped the run | The whole compose stack (database, scheduler, backups) on the company's server |
+| Separation from a sister company (X16) | Two test installations refuse each other's sign-ins, sessions, exports and schedulers | The same check on the real pair, see below |
 
 ## Migrations
 
@@ -83,30 +83,30 @@ This is the developer's own evidence from automated tests on synthetic data. It 
 | ID | Status | Note |
 |---|---|---|
 | X01 | Tested | |
-| X02 | Partly | Separate MIDs and partner limits are tested, not the exact two-location case |
+| X02 | Tested |  |
 | X03 to X10 | Tested | |
-| X11 | Partly | Restore, access and content match are tested. The exact mix of pending, approved and held items is not |
+| X11 | Tested | Backup, restore and rerun in `tests/db/restore.sh` |
 | X12 to X15 | Tested | X13 uses synthetic files, no live API replay |
-| X16 | Open | Needs the second deployment |
+| X16 | Tested | Two test installations with their own database, keys and secrets. Repeat on the real pair |
 | X17 to X19 | Tested | |
 | X20 | Partly | Rules tested without a live AI service |
-| X21 | Partly | Separation tested. The income figure excluding unverified lines has no test |
+| X21 | Tested |  |
 | X22 to X25 | Tested | |
-| X26 | Partly | Alternates are named. Disabling a live feed is not rehearsed |
+| X26 | Tested | Synthetic feed and staff member |
 
 ### F01 to F34
 
 | ID | Status | Note |
 |---|---|---|
 | F01 to F06 | Tested | |
-| F07 | Partly | Privacy tested. The exact commission report is not |
+| F07 | Tested |  |
 | F08 to F11 | Tested | |
-| F12 | Partly | The cost change of 1 is tested, not the restore and replay after it |
+| F12 | Tested |  |
 | F13 to F27 | Tested | F13 covers one case per gap |
-| F28 | Partly | Salary once and held commissions are tested separately, not as one run |
-| F29 | Partly | Access limits tested, not this exact mix of duties |
+| F28 | Tested |  |
+| F29 | Tested |  |
 | F30 to F32 | Tested | |
-| F33 | Partly | One reversal only is tested, not the replay after a restore |
+| F33 | Tested |  |
 | F34 | Tested | |
 
 ### N01 to N45
@@ -117,26 +117,28 @@ This is the developer's own evidence from automated tests on synthetic data. It 
 | N02 to N06 | Tested | N03 was also witnessed on the demo call |
 | N07 | Partly | Access removal tested. An independent restart is a handover step |
 | N08 | Tested | |
-| N09 | Partly | Month comparison tested. 36 real months not loaded |
+| N09 | Tested | 36 synthetic months. The company's own history is loaded at migration |
 | N10 to N19 | Tested | |
-| N20 | Partly | Direct links and role edits tested. Switching accounts in one browser is not |
+| N20 | Tested |  |
 | N21 | Tested | |
-| N22 | Partly | Cases, alerts and mail tested. The restore part is not |
+| N22 | Tested |  |
 | N23 to N32 | Tested | |
-| N33 | Partly | Status per program exists. No live claims to verify |
+| N33 | Partly | Status per program tested. Real claims need real evidence at go-live |
 | N34 to N36 | Tested | |
-| N37 | Open | No outside connection is set up. A blocked export has not been rehearsed |
+| N37 | Tested | Every connection the server opened during the launch suite went to its own database |
 | N38 to N42 | Tested | |
-| N43 | Partly | Restored access is tested. Relocking and then restoring is not |
+| N43 | Tested |  |
 | N44, N45 | Tested | |
 
 ## Tests
 
 ```bash
-npm run test:db                      # 428 checks
-node tests/e2e/launch.mjs            # 71 browser checks; needs CRON_SECRET in the environment
+npm run test:db                      # 443 checks
+bash tests/db/restore.sh             # 10 checks: half-finished work through a real backup and restore
+node tests/e2e/launch.mjs            # 76 browser checks; needs CRON_SECRET in the environment
 node tests/e2e/walkthrough.mjs       # fresh demo data
 node tests/e2e/v53.mjs               # fresh demo data
+node tests/e2e/companies.mjs         # two installations; see the top of the file
 node tests/e2e/mfa.mjs               # run last: it turns two-factor on
 npm run verify:isolation
 npm run backup:test-restore

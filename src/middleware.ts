@@ -33,7 +33,8 @@ export async function middleware(request: NextRequest) {
     login.search = path === "/" ? "" : `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
     return NextResponse.redirect(login);
   }
-  if (user && path === "/login") {
+  // Someone whose access was removed stays here and reads why; sending them on would loop.
+  if (user && path === "/login" && request.nextUrl.searchParams.get("error") !== "no_access") {
     const home = request.nextUrl.clone();
     home.pathname = "/dashboard";
     home.search = "";

@@ -161,6 +161,11 @@ if (PART !== "1") {
   // The first month nobody has checked yet, so the suite can run again on the same data.
   const harbor = O.locator("tr", { hasText: "Harbor Pay" }).filter({ hasText: "Enter contract figures" });
   for (const m of ["2026-09", "2026-08", "2026-07", "2026-06"]) { await O.goto(`${BASE}/money?period=${m}`); await O.getByText("Contract check").first().waitFor(); if (await harbor.count()) break; }
+  if (!(await harbor.count())) {   // all demo months are used: add an older one
+    const m = await sql("select (min(period) - interval '1 month')::date from residual_lines where mid = '841000008560'");
+    await sql(`select import_statement('harbor-${m}.csv', md5('${m}') || md5('h${m}'), 'Harbor Pay', '${m}', '[{"mid":"841000008560","source_line_id":"T-${m}","amount":500}]', '{"partial":true}'); select set_config('request.jwt.claims', json_build_object('sub', id, 'role', 'authenticated', 'aal', 'aal2')::text, true) from profiles where email = 'owner.demo@example.com'; select publish_period((select id from processors where name = 'Harbor Pay'), '${m}')`);
+    await O.goto(`${BASE}/money?period=${m.slice(0, 7)}`); await harbor.waitFor();
+  }
   check(/unverified/.test(await harbor.innerText()), "Contract check: a statement alone stays unverified");
   await harbor.getByText("Enter contract figures").click(); await harbor.locator("[name=fees]").fill("21000"); await harbor.locator("[name=costs]").fill("1000"); await harbor.locator("[name=company_pct]").fill("70"); await harbor.locator("[name=parent_pct]").fill("85"); await harbor.locator("[name=evidence]").fill("Contract test fee report");
   await harbor.getByRole("button", { name: "Save" }).click(); const row = O.locator("tr", { hasText: "Contract test fee report" }); await row.waitFor();
@@ -181,13 +186,13 @@ if (PART !== "1") {
   for (const [i, who, n, basis] of [[1, iso, "0.40", "per_item"], [2, iso, "25", "remainder"], [3, ref, "10", "after_fixed"]]) { await pv.locator(`[name=payee_${i}]`).selectOption(who); await pv.locator(`[name=pct_${i}]`).fill(n); await pv.locator(`[name=basis_${i}]`).selectOption(basis); }
   await pv.getByRole("button", { name: "Preview" }).click(); await O.getByText(/House keeps/).waitFor(); check(/House keeps \$2,912\.00/.test(await O.getByText(/House keeps/).innerText()), "Rules: 5,600 less 1,120, 1,120 and 448 leaves 2,912", await O.getByText(/House keeps/).innerText());
   // Buying a portfolio: only verified income with a transfer right counts, and nothing reaches the live list.
-  const before = await sql("select count(*) from merchants"), deal = `Deal ${Date.now()}`;
+  const accounts = await sql("select count(*) from merchants"), deal = `Deal ${Date.now()}`;
   await O.goto(`${BASE}/portfolios`); await O.locator("[name=name]").fill(deal); await O.locator("[name=asking_price]").fill("6000"); await O.locator("form", { has: O.locator("[name=asking_price]") }).locator("button[type=submit], button:not([type])").last().click();
   await O.getByRole("link", { name: deal }).first().click().catch(() => {}); await O.getByText("Import the seller's list").first().waitFor();
   await O.locator("[name=file]").setInputFiles({ name: "seller.csv", mimeType: "text/csv", buffer: Buffer.from("MID,DBA name,Monthly residual\n77001,Good Shop,100\n77002,No Proof,200\n77003,No Right,300\n") }); await O.getByRole("button", { name: "Import" }).click(); await O.getByText("77003").waitFor();
   for (const [mid, v, r] of [["77001", 1, 1], ["77002", 0, 1], ["77003", 1, 0]]) { const row = O.locator("tr", { hasText: mid }); await row.locator("[name=evidence]").fill("Statement"); await row.locator("[name=verified]").setChecked(!!v); await row.locator("[name=transfer_right]").setChecked(!!r); await row.getByRole("button", { name: "Save" }).click(); await O.waitForTimeout(700); }
   await O.reload(); const stats = await O.locator("main").innerText(); check(/Seller's stated income\s+\$600\.00/i.test(stats) && /Income that counts\s+\$100\.00/i.test(stats) && /Left out\s+\$500\.00/i.test(stats), "Portfolio: 600 stated, only the verified and transferable 100 counts", stats.slice(0, 300));
-  check(await sql("select count(*) from merchants") === before, "Portfolio: nothing was added to the live accounts");
+  check(await sql("select count(*) from merchants") === accounts, "Portfolio: nothing was added to the live accounts");
   // Two people on one computer: the second sees nothing of the first.
   { const { ctx, page } = await login("owner.demo@example.com"); await page.goto(`${BASE}/profit`); await page.locator("h1").first().waitFor(); const res = await page.request.get(`${BASE}/profit`); check(/no-store/.test(res.headers()["cache-control"] ?? ""), "Shared computer: private pages are not kept by the browser", res.headers()["cache-control"]);
     await page.getByRole("button", { name: "Sign out" }).first().click(); await page.waitForURL(/login/); await page.goBack().catch(() => {}); await page.waitForTimeout(800); check(!/Owner net|Retained/i.test(await page.locator("body").innerText()), "Shared computer: the back button shows nothing after signing out");

@@ -23,6 +23,8 @@ for (const [s, name] of [[one, "one"], [two, "two"]]) {
   if (error) throw error;
   const { error: e2 } = await s.admin.from("merchants").insert({ mid: s.mid, dba_name: s.shop, processor: "Northline Processing", house_approved: true });
   if (e2) throw e2;
+  const { error: e3 } = await s.admin.from("profiles").upsert({ id: data.user.id, email: s.email, full_name: `Owner ${name}`, role: "owner", active: true, must_change_password: false });
+  if (e3) throw e3;
   s.user = data.user.id;
 }
 for (const k of ["VAULT_ENCRYPTION_KEY", "CRON_SECRET", "NEXT_PUBLIC_SUPABASE_URL"]) check(one.env[k] && one.env[k] !== two.env[k], `Separate ${k}`);
@@ -40,13 +42,16 @@ for (const [here, there] of [[one, two], [two, one]]) {
   const { data: log } = await there.admin.from("audit_log").select("action, new_data, actor_email").order("id", { ascending: false }).limit(20);
   check((log ?? []).some((l) => JSON.stringify(l).includes(here.email)), `${from}: the refused sign-in is in the other site's log`);
   // Its own session, cookies included, carried over to the other site.
-  await page.goto(`${here.url}/login`); await page.fill("#email", here.email); await page.fill("#password", PW); await page.click("button[type=submit]"); await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await page.goto(`${here.url}/login`); await page.fill("#email", here.email); await page.fill("#password", PW); await page.click("button[type=submit]"); await page.waitForURL((u) => !u.pathname.startsWith("/login")); await page.waitForLoadState("networkidle");
   await page.goto(`${here.url}/search?q=${encodeURIComponent("Only ")}`); const mine = await page.locator("body").innerText();
   check(!mine.includes(there.shop), `${from}: search does not find the other company's merchant`);
   const cookies = await ctx.cookies(here.url), other = await browser.newContext(); await other.addCookies(cookies.map(({ name, value }) => ({ name, value, url: there.url })));
   const visit = await other.newPage(); await visit.goto(`${there.url}/merchants`); check(new URL(visit.url()).pathname === "/login", `${from}: its cookies open nothing at the other site`, visit.url());
   for (const path of ["/api/export/merchants", "/api/export/residuals", "/api/export/cpa"]) { const r = await other.request.get(`${there.url}${path}`, { maxRedirects: 0 }); check(r.status() !== 200, `${from}: ${path} refused at the other site`, r.status()); }
   const tick = await fetch(`${there.url}/api/cron/tick`, { method: "POST", headers: { Authorization: `Bearer ${here.env.CRON_SECRET}` } }); check(tick.status === 401, `${from}: its scheduler cannot start the other site's jobs`, tick.status);
+  // Access ended while signed in: told so, with nothing shown and no endless redirect.
+  const { data: ended } = await here.admin.from("profiles").update({ active: false }).eq("id", here.user).select("id"); if (ended?.length !== 1) throw new Error("Access was not ended"); await page.goto(`${here.url}/merchants`).catch(() => {});
+  check(await page.getByText("This account has no access").isVisible().catch(() => false), `${from}: someone whose access ended is told so`, page.url());
   await ctx.close(); await other.close();
 }
 await browser.close();
