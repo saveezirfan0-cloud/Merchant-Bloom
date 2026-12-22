@@ -81,10 +81,10 @@ select tests.ok((select count(*) from public.legal_entities where id = :'secret'
 select tests.ok((select count(*) from public.merchants where legal_entity_id = :'east') = 2, 'The shared entity shows its two public accounts and no trace of the third');
 select tests.ok(tests.error_of(format($q$select public.set_relationship('entity_group', %L, %L, '2026-09-01', 'Guess')$q$, :'secret', :'grp')) = 'Record not found.', 'A guessed ID gives the same answer as a wrong one');
 set local request.jwt.claims = :'isoa';
-select tests.ok((select count(*) from public.merchants where dba_name like 'V66%') = 2, 'ISO A sees its own two accounts');
+select tests.ok((select count(*) from public.partner_merchants where dba_name like 'V66%') = 2, 'ISO A sees its own two accounts');
 select tests.ok((select count(*) from public.contacts) + (select count(*) from public.sites) + (select count(*) from public.merchant_groups) + (select count(*) from public.relationship_periods) + (select count(*) from public.contact_links) = 0, 'Groups, contacts and links tell an ISO nothing');
 set local request.jwt.claims = :'isob';
-select tests.ok((select array_agg(id) from public.merchants where dba_name like 'V66%') = array[:'m3'::uuid], 'ISO B sees only its own account');
+select tests.ok((select array_agg(id) from public.partner_merchants where dba_name like 'V66%') = array[:'m3'::uuid], 'ISO B sees only its own account');
 
 \echo --- Contact log [U60-05, U62-09] ---
 set local request.jwt.claims = :'staff';
@@ -111,7 +111,7 @@ select tests.ok((select parent_id from public.partner_tree('2026-06-30') where i
 select public.set_relationship('account_originator', :'m1', :'ref', '2026-01-01', 'Introduced');
 select tests.ok(tests.error_of(format($q$select public.set_relationship('account_originator', %L, %L, '2026-02-01', 'Second claim')$q$, :'m1', :'third')) like '%already has an originator%', 'A second originator is refused');
 set local request.jwt.claims = :'isoa';
-select tests.ok((select count(*) from public.merchants where id = :'msub') = 0 and (select count(*) from public.partner_tree()) = 0, 'The parent sees neither the child''s account nor the tree');
+select tests.ok((select count(*) from public.partner_merchants where id = :'msub') = 0 and (select count(*) from public.partner_tree()) = 0, 'The parent sees neither the child''s account nor the tree');
 set local request.jwt.claims = :'staff';
 select tests.ok(tests.error_of(format($q$select public.set_relationship('partner_parent', %L, null, '2026-09-01', 'End')$q$, :'sub')) like '%Only the owner%', 'Staff cannot change the tree');
 select tests.ok(tests.error_of($q$insert into public.iso_partners (name, code, default_split_pct) values ('Copy', 'v66sub', 10)$q$) is not null, 'Agent codes are unique whatever the case');
@@ -122,7 +122,7 @@ select tests.ok(tests.blocked(format('delete from public.merchants where id = %L
 select tests.ok(public.close_partner('iso', :'beta', '2026-12-01', 'Contract ended') = 1, 'Closing an ISO ends its logins');
 select tests.ok((select count(*) from public.merchants where iso_partner_id = :'beta') > 0, 'Its accounts and history stay');
 set local request.jwt.claims = :'isob';
-select tests.ok((select count(*) from public.merchants) = 0, 'and its session sees nothing from that moment');
+select tests.ok((select count(*) from public.partner_merchants) = 0, 'and its session sees nothing from that moment');
 
 \echo --- Default deny, module permissions, exports, invitations [U60-19, U60-20, U62-17, U65-04] ---
 set local request.jwt.claims = :'newbie';

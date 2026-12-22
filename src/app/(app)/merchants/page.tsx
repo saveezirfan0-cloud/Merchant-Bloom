@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, button, input, statusTone, table } from "@/components/ui";
 import { dateOnly, pct } from "@/lib/format";
+import { accountsFor } from "@/lib/people";
 import type { IsoPartner, Merchant } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Merchants" };
@@ -22,7 +23,7 @@ export default async function MerchantsPage({ searchParams }: { searchParams: Pr
   const partners = (partnersRaw ?? []) as IsoPartner[];
   const partnerById = new Map(partners.map((p) => [p.id, p]));
 
-  let query = supabase.from("merchants").select("*", { count: "exact" }).order("dba_name").range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  let query = supabase.from(accountsFor(s.role)).select("*", { count: "exact" }).order("dba_name").range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   if (q) query = query.or(`dba_name.ilike.%${q}%,mid.ilike.%${q}%,legal_name.ilike.%${q}%`);
   if (s.isStaff && sp.iso === "none") query = query.is("iso_partner_id", null);
   else if (s.isStaff && sp.iso) query = query.eq("iso_partner_id", sp.iso);

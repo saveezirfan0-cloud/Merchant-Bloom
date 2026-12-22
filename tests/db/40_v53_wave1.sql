@@ -59,10 +59,10 @@ select tests.ok((select processor from public.merchants where id = :'a001') = 'A
 update public.processors set name = 'Alpha' where id = :'alpha';
 
 set local request.jwt.claims = :'iso_a';
-select tests.ok((select count(*) from public.merchants) = 1 and (select mid from public.merchants) = '001',
+select tests.ok((select count(*) from public.partner_merchants) = 1 and (select mid from public.partner_merchants) = '001',
   'ISO A sees only its own account');
 set local request.jwt.claims = :'iso_b';
-select tests.ok((select count(*) from public.merchants) = 2, 'ISO B sees only its two assigned accounts');
+select tests.ok((select count(*) from public.partner_merchants) = 2, 'ISO B sees only its two assigned accounts');
 select tests.ok(tests.rows_affected(format($q$update public.merchants set dba_name = 'x' where id = %L$q$, :'a001')) = 0,
   'ISO B cannot touch ISO A''s account');
 
@@ -192,7 +192,7 @@ select tests.ok(replace(tests.error_of($q$select public.import_statement('p.csv'
 select tests.ok((select count(*) from public.audit_log where table_name = 'merchants' and record_id = :'pm') = 0,
   'Staff cannot see audit entries for private accounts');
 set local request.jwt.claims = :'iso_a';
-select tests.ok((select count(*) from public.merchants where id = :'pm') = 0, 'Assignment does not override the provider lock');
+select tests.ok((select count(*) from public.partner_merchants where id = :'pm') = 0, 'Assignment does not override the provider lock');
 set local request.jwt.claims = :'owner';
 select tests.ok(tests.error_of(format($q$select public.grant_program_access(%L, '00000000-0000-4000-a000-000000000002')$q$,
                 (select id from public.programs where processor_id = :'priv'))) is not null,

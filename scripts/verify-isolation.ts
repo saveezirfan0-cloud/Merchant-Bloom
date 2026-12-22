@@ -33,8 +33,8 @@ async function main() {
   const alpha = await signIn("iso.alpha.demo@example.com");
   const beta = await signIn("iso.beta.demo@example.com");
 
-  const { data: alphaMerchants } = await alpha.from("merchants").select("id, mid, dba_name, iso_partner_id");
-  const { data: betaMerchants } = await beta.from("merchants").select("id, mid, dba_name, iso_partner_id");
+  const { data: alphaMerchants } = await alpha.from("partner_merchants").select("id, mid, dba_name, iso_partner_id");
+  const { data: betaMerchants } = await beta.from("partner_merchants").select("id, mid, dba_name, iso_partner_id");
   const { data: alphaLines } = await alpha.from("residual_lines").select("id").limit(1);
   const { data: betaLines } = await beta.from("residual_lines").select("id").limit(1);
   if (!alphaMerchants?.length || !betaMerchants?.length) throw new Error("Seed data missing");
@@ -45,14 +45,17 @@ async function main() {
     `Alpha lists ${alphaMerchants.length} merchants, Beta lists ${betaMerchants.length}; no overlap`);
 
   const target = betaMerchants[0];
-  const r1 = await alpha.from("merchants").select("*").eq("id", target.id);
-  check(!r1.error && r1.data?.length === 0, `Alpha → GET /rest/v1/merchants?id=eq.${target.id} (Beta's "${target.dba_name}") returns []`);
-  const r2 = await alpha.from("merchants").select("*").eq("mid", target.mid);
+  const r1 = await alpha.from("partner_merchants").select("*").eq("id", target.id);
+  check(!r1.error && r1.data?.length === 0, `Alpha → GET /rest/v1/partner_merchants?id=eq.${target.id} (Beta's "${target.dba_name}") returns []`);
+  const r2 = await alpha.from("partner_merchants").select("*").eq("mid", target.mid);
   check(r2.data?.length === 0, `Alpha → lookup by Beta's MID ${target.mid} returns []`);
   const r3 = await alpha.from("residual_lines").select("*").eq("id", betaLines![0].id);
   check(r3.data?.length === 0, "Alpha → Beta's residual line by id returns []");
   const r4 = await beta.from("residuals_view").select("*").eq("id", alphaLines![0].id);
   check(r4.data?.length === 0, "Beta → Alpha's residual (report view) by id returns []");
+
+  const r5 = await alpha.from("merchants").select("id").limit(1);
+  check(!r5.error && r5.data?.length === 0, "Alpha → the full merchants table, with its internal fields, returns []");
 
   const w1 = await alpha.from("merchants").update({ dba_name: "hijacked" }).eq("id", alphaMerchants[0].id).select();
   check((w1.data?.length ?? 0) === 0, "Alpha → PATCH its own merchant changes nothing (read-only)");

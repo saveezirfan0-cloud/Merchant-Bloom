@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, button, statusTone, table } from "@/components/ui";
 import { dateOnly, money, pct, periodLabel } from "@/lib/format";
+import { accountsFor } from "@/lib/people";
 import type { IsoPartner, Merchant, MerchantChangeRequest, ResidualRow } from "@/lib/types";
 import { lineTypeLabel } from "@/lib/csv";
 import { DecisionForm } from "@/components/DecisionForm";
@@ -22,7 +23,7 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
   const supabase = await createClient();
 
   // RLS: an ISO partner opening another partner's merchant gets no row -> 404.
-  const { data: merchant } = await supabase.from("merchants").select("*").eq("id", id).maybeSingle<Merchant>();
+  const { data: merchant } = await supabase.from(accountsFor(s.role)).select("*").eq("id", id).maybeSingle<Merchant>();
   if (!merchant) notFound();
 
   const [{ data: partner }, { data: linesRaw }, { data: note }, { data: allPartners }, { data: reqRaw }, { data: assignee }] = await Promise.all([

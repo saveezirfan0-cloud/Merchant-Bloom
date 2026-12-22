@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card, EmptyState, PageHeader, TextLink, button, input, table } from "@/components/ui";
 import { stageLabel } from "@/lib/format";
+import { accountsFor } from "@/lib/people";
 
 export const metadata: Metadata = { title: "Search" };
 
@@ -16,7 +17,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     const supabase = await createClient();
     const like = `%${term}%`;
     const [m, c, t, l] = await Promise.all([
-      supabase.from("merchants").select("id, mid, dba_name, legal_name, processor, contact_name").or(`dba_name.ilike.${like},legal_name.ilike.${like},mid.ilike.${like},processor.ilike.${like},contact_name.ilike.${like}`).limit(50),
+      supabase.from(accountsFor(s.role)).select("id, mid, dba_name, legal_name, processor, contact_name").or(`dba_name.ilike.${like},legal_name.ilike.${like},mid.ilike.${like},processor.ilike.${like},contact_name.ilike.${like}`).limit(50),
       s.isStaff ? supabase.from("merchant_contacts").select("merchant_id, full_name, role, email").or(`full_name.ilike.${like},email.ilike.${like}`).limit(50) : Promise.resolve({ data: [] }),
       s.isStaff ? supabase.from("terminals").select("merchant_id, serial, model").ilike("serial", like).limit(50) : Promise.resolve({ data: [] }),
       s.isStaff ? supabase.from("leads").select("id, dba_name, owner_name, contact_name, stage").or(`dba_name.ilike.${like},owner_name.ilike.${like},contact_name.ilike.${like}`).limit(50) : Promise.resolve({ data: [] }),

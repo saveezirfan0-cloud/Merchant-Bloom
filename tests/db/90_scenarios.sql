@@ -24,7 +24,7 @@ insert into public.merchants (mid, dba_name, processor, iso_partner_id, status, 
 insert into public.merchants (mid, dba_name, processor, house_approved, status) values ('990002', 'Twin Cafe', 'OpenRail', true, 'active');
 insert into public.tasks (title, assigned_to, due_on, merchant_id) select 'Visit Twin Cafe East', :'u_staff', current_date + 3, id from public.merchants where mid = '990001';
 set local role authenticated; set local request.jwt.claims = :'iso_a';
-select tests.ok((select array_agg(mid) from public.merchants where dba_name = 'Twin Cafe') = '{990001}', '[X02] The partner finds only its own location of the same name');
+select tests.ok((select array_agg(mid) from public.partner_merchants where dba_name = 'Twin Cafe') = '{990001}', '[X02] The partner finds only its own location of the same name');
 set local request.jwt.claims = :'staff';
 select tests.ok((select count(*) = 2 and count(distinct id) = 2 from public.merchants where dba_name = 'Twin Cafe') and (select assigned_to = :'u_staff' and due_on = current_date + 3 from public.tasks where title = 'Visit Twin Cafe East'),
   '[X02] Both locations stay separate records; the next person and deadline are recorded');
@@ -96,7 +96,7 @@ select tests.ok(public.payee_earnings('referral', :'three', '2034-03-01') = 130 
 set local request.jwt.claims = :'refr';
 select tests.ok((select count(*) from public.merchants) + (select count(*) from public.residual_lines) + (select count(*) from public.line_allocations) + (select count(*) from public.processors) = 0, '[F29] The referral partner opens no merchant, statement line or provider');
 set local request.jwt.claims = :'iso_a';
-select tests.ok((select count(*) from public.merchants where mid in ('990201', '990202')) = 2 and not exists (select 1 from public.merchants where mid = '990101') and not exists (select 1 from public.processors where name = 'DarkRail'), '[F29] The service partner sees its two accounts, not the protected one');
+select tests.ok((select count(*) from public.partner_merchants where mid in ('990201', '990202')) = 2 and not exists (select 1 from public.partner_merchants where mid = '990101') and not exists (select 1 from public.processors where name = 'DarkRail'), '[F29] The service partner sees its two accounts, not the protected one');
 
 \echo '--- Status belongs to a program, not a provider [N33] ---'
 set local request.jwt.claims = :'owner';

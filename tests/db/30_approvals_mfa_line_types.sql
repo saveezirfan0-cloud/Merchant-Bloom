@@ -116,10 +116,10 @@ select tests.ok(tests.error_of('update public.app_settings set require_mfa_all =
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000001","role":"authenticated","aal":"aal2"}';
 update public.app_settings set require_mfa_all = true;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000003","role":"authenticated","aal":"aal1"}';
-select tests.ok((select count(*) from public.merchants) = 0 and (select count(*) from public.residuals_view) = 0,
+select tests.ok((select count(*) from public.partner_merchants) = 0 and (select count(*) from public.residuals_view) = 0,
   'ISO partner without 2FA sees nothing (enforced in the database)');
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000003","role":"authenticated","aal":"aal2"}';
-select tests.ok((select count(*) from public.merchants) > 0, 'ISO partner with 2FA sees its merchants');
+select tests.ok((select count(*) from public.partner_merchants) > 0, 'ISO partner with 2FA sees its merchants');
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000002","role":"authenticated","aal":"aal1"}';
 select tests.ok(not public.is_staff() and (select count(*) from public.merchants) = 0, 'Staff without 2FA sees nothing');
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000001","role":"authenticated","aal":"aal1"}';
