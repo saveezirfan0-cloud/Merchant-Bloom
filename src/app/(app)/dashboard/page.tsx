@@ -63,7 +63,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       : Promise.resolve({ data: [] as ResidualImport[] }),
   ]);
   type Sum = Record<"expected" | "collected" | "earned" | "held" | "approved" | "paid" | "awaiting_bank" | "reversed", number | null>;
-  const { data: sumRaw } = latest ? await supabase.rpc("money_summary", { p_from: periods.at(-3) ?? latest, p_to: today() }) : { data: null };
+  const { data: sumRaw } = latest && mayOpen("/money", s.modules) ? await supabase.rpc("money_summary", { p_from: periods.at(-3) ?? latest, p_to: today() }) : { data: null };
   const m = sumRaw as Sum | null;
   const flow: [string, number | null | undefined, string][] = s.isIso
     ? [["Earned", m?.earned, "Your share"], ["Approved", m?.approved, "Ready to pay"], ["Sent, not confirmed", m?.awaiting_bank, "Waiting for the bank"], ["Paid", m?.paid, "Confirmed by the bank"], ["Returned", m?.reversed, "The bank sent it back"]]

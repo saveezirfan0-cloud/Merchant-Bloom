@@ -7,17 +7,21 @@ import { importColumns, type ResidualImport } from "@/lib/types";
 import { programOptions } from "@/lib/people";
 import { ImportForm } from "./ImportForm";
 import { ActionForm } from "@/components/ActionForm";
-import { importAccounts, importDeposits } from "./actions";
+import { closeRefusedFile, importAccounts, importDeposits } from "./actions";
+import { team } from "@/lib/people";
+import { DataTable, Muted } from "@/components/fields";
 
 export const metadata: Metadata = { title: "Imports" };
 
 export default async function ImportsPage() {
   const s = await requireRole("owner", "staff");
   const supabase = await createClient();
-  const [{ data }, { data: procs }, programs] = await Promise.all([
+  const [{ data }, { data: procs }, programs, { data: refused }, people] = await Promise.all([
     supabase.from("residual_imports").select(importColumns).order("created_at", { ascending: false }).order("period", { ascending: false }).order("file_name").limit(200),
     supabase.from("processors").select("name").order("name"),
     programOptions(),
+    s.isPrivateOwner ? supabase.from("refused_files").select("id, file_name, headers, processor_typed, sender, created_at").is("handled_at", null).order("id", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
+    team(),
   ]);
   const imports = (data ?? []) as (ResidualImport & { held_rows: number; revision_rows: number; control_total: number | null; layout_version: number | null })[];
   const processors = (procs ?? []).map((p) => p.name);
@@ -29,6 +33,8 @@ export default async function ImportsPage() {
       <PageHeader title="Residual imports"
         description="Upload a processor statement. The original file, its column layout version, row count and control total are kept. Lines with the processor's own line ID are matched by that ID; a changed amount is staged for owner approval, never overwritten. Unknown accounts, missing assignments and zero splits are held in the exception queue." />
 
+      {!!refused?.length && <Card title="Files from unknown processors" description="Refused, and the rows were not kept. Only you see this. Register the processor, then ask for the file again." className="mb-6" padded={false}>
+        <DataTable head={["File", "Processor as typed", "Columns", ""]} empty="" rows={refused.map((f) => [<div key="f">{f.file_name}<Muted>{people.name(f.sender)}, {dateTime(f.created_at)}</Muted></div>, f.processor_typed, <span key="h" className="text-xs">{(f.headers as string[]).join(", ")}</span>, <ActionForm key="c" action={closeRefusedFile.bind(null, f.id)} submit="Close" variant="ghost" />])} /></Card>}
       <div className="grid gap-6 lg:grid-cols-5">
         <Card title="Import a file" className="lg:col-span-3"><ImportForm processors={processors} programs={programs} defaultPeriod={lastMonth} /></Card>
         <Card title="Accepted format" className="lg:col-span-2">

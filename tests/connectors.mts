@@ -58,22 +58,22 @@ const quiet = new Date(); if (quiet.getUTCMinutes() < 5) quiet.setUTCMinutes(5);
 
 const a = await pack();
 const r = await sendEnvelope(admin, a, fake);
-check(r.ok && (await state(a)).status === "sent" && svc.created.length === 1, "[DS05] A package goes out once and its envelope ID is kept", r);
+check(r.ok && (await state(a)).status === "sent" && svc.created.length === 1, "[DS07] A package goes out once and its envelope ID is kept", r);
 await sendEnvelope(admin, a, fake);
-check(svc.created.length === 1, "[DS05] Repeating the call sends nothing");
+check(svc.created.length === 1, "[DS07] Repeating the call sends nothing");
 const body = svc.created[0].body, inline = body.compositeTemplates[0].inlineTemplates[0].recipients;
 check(inline.signers[0].roleName === "Signer 1" && inline.signers[1].roleName === "Company 1" && inline.signers[1].routingOrder === "2" && JSON.stringify(inline.signers[0]).includes("Bloom Test LLC") && !JSON.stringify(inline.signers[1]).includes("Bloom Test LLC"), "[DS02] Roles, order and prefilled fields reach the right signer", inline);
-check([...svc.hosts].every((h) => ["demo.docusign.net", "account-d.docusign.com"].includes(h)), "[DS03] Only the test hosts are contacted", [...svc.hosts]);
+check([...svc.hosts].every((h) => ["demo.docusign.net", "account-d.docusign.com"].includes(h)), "[U61-06] Only the test hosts are contacted", [...svc.hosts]);
 let wrong = ""; try { docusign("production", account, fake); } catch (x) { wrong = (x as Error).message; }
-check(/does not match/.test(wrong), "[DS03] The test address is refused for the live account", wrong);
+check(/does not match/.test(wrong), "[U61-06] The test address is refused for the live account", wrong);
 
 svc.mode = "refuse"; forgetToken(); const b = await pack(); await sendEnvelope(admin, b, fake);
-check((await state(b)).status === "ready", "[DS06] A refusal puts the package back, unsent", await state(b));
+check((await state(b)).status === "ready", "[DS07] A refusal puts the package back, unsent", await state(b));
 svc.mode = "timeout"; const c = await pack(); const before = svc.created.length; const rc = await sendEnvelope(admin, c, fake);
-check(!rc.ok && (await state(c)).status === "sending", "[DS06] A lost answer stays open and is not sent again", await state(c));
+check(!rc.ok && (await state(c)).status === "sending", "[DS07] A lost answer stays open and is not sent again", await state(c));
 svc.mode = "ok"; await must(admin.from("ds_envelopes").update({ send_started_at: new Date(Date.now() - 300_000).toISOString() }).eq("id", c).select());
 await syncDocusign(admin, fake, quiet);
-check((await state(c)).status === "sent" && svc.created.length === before + 1, "[DS06] The check finds it by our own ID: one envelope, not two", await state(c));
+check((await state(c)).status === "sent" && svc.created.length === before + 1, "[DS07] The check finds it by our own ID: one envelope, not two", await state(c));
 
 const ext = (await state(a)).external_id as string;
 const msg = (event: string, recipientId?: string, at = new Date().toISOString(), acct = account) => ({ event, generatedDateTime: at, data: { accountId: acct, envelopeId: ext, recipientId } });
@@ -82,16 +82,16 @@ check(validSignature(raw, [sig("new-connect-key-1111")]) && validSignature(raw, 
 check(await receive(admin, msg("envelope-completed", undefined, undefined, "other")) === "wrong_account", "[DS07] Another account's message changes nothing");
 const at = new Date().toISOString();
 await receive(admin, msg("recipient-completed", "1", at));
-check(await receive(admin, msg("recipient-completed", "1", at)) === "duplicate" && (await state(a)).status === "partly_signed", "[DS08] A repeated message counts once", await state(a));
-check(await receive(admin, msg("envelope-completed")) === "recorded" && (await state(a)).status === "partly_signed", "[DS08] A message that arrives too early is kept but not believed");
+check(await receive(admin, msg("recipient-completed", "1", at)) === "duplicate" && (await state(a)).status === "partly_signed", "[DS07] A repeated message counts once", await state(a));
+check(await receive(admin, msg("envelope-completed")) === "recorded" && (await state(a)).status === "partly_signed", "[DS07] A message that arrives too early is kept but not believed");
 svc.read = { status: "completed", recipients: { signers: [{ recipientId: "1", status: "completed" }, { recipientId: "2", status: "completed" }] } };
 svc.mode = "broken-pdf"; await syncDocusign(admin, fake, hourly).catch(() => {});
-check((await state(a)).status === "completed" && (await state(a)).filing === "failed", "[DS08, DS10] The hourly check recovers the lost message; a damaged file is not filed", await state(a));
+check((await state(a)).status === "completed" && (await state(a)).filing === "failed", "[DS07, DS10] The hourly check recovers the lost message; a damaged file is not filed", await state(a));
 svc.mode = "ok"; await syncDocusign(admin, fake, quiet); await syncDocusign(admin, fake, quiet);
 const docs = await must(admin.from("vault_documents").select("id, sha256, file_name, private").like("file_name", `${(await must(admin.from("ds_envelopes").select("ref").eq("id", a)))[0].ref}%`));
-check((await state(a)).filing === "filed" && docs.length === 2, "[DS09] Agreement and certificate are in the vault, once", docs);
+check((await state(a)).filing === "filed" && docs.length === 2, "[DS10] Agreement and certificate are in the vault, once", docs);
 const blob = (await must(admin.from("vault_blobs").select("*").eq("document_id", docs.find((d) => d.file_name.endsWith("-1.pdf"))!.id)))[0];
-check(decryptBlob(blob).equals(files["1"]) && !Buffer.from(blob.ciphertext, "base64").includes("%PDF"), "[DS09] Stored encrypted, and it opens to the same file");
+check(decryptBlob(blob).equals(files["1"]) && !Buffer.from(blob.ciphertext, "base64").includes("%PDF"), "[DS10] Stored encrypted, and it opens to the same file");
 check(envelopeBody({ ...(await must(admin.rpc("ds_payload", { p_id: a })) as DsPayload) }).status === "sent", "The payload can be rebuilt for the record");
 
 // ---- workbook

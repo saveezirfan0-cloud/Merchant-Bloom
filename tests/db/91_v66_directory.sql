@@ -186,7 +186,7 @@ set local request.jwt.claims = :'staff';
 select public.task_step(:'t1', 'submitted', 'Signed copy added');
 set local request.jwt.claims = :'owner';
 select public.decide_task(:'t1', 'accept');
-select tests.ok((select count(*) from public.tasks where previous_task_id = :'t1' and protected and assigned_by = :'u_admin2' and due_on = '2027-01-13' and extract(hour from due_at at time zone 'America/New_York') = 12) = 1, 'The next occurrence keeps assigner, hour and protection');
+select tests.ok((select count(*) from public.tasks where previous_task_id = :'t1' and protected and assigned_by = :'u_admin2' and due_on = '2027-01-11' and extract(hour from due_at at time zone 'America/New_York') = 15) = 1, 'The next occurrence keeps assigner, first hour and protection; the extension moved one date only [V28]');
 insert into public.tasks (title, assigned_to) values ('V66 Own errand', :'u_owner') returning id as t2 \gset
 select tests.ok((select not protected from public.tasks where id = :'t2'), 'A task for yourself is an ordinary task');
 insert into public.tasks (title, assigned_to) values ('V66 From Super Admin', :'u_admin2') returning id as t3 \gset
