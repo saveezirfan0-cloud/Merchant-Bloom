@@ -99,7 +99,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
       <Card title={`Partner statements · ${periodLabel(period)}`} className="mt-6" padded={false}
         description="Earnings include published, unheld lines (split-rule allocations where posted) plus approved adjustments landing in this month. A change to an earlier closed statement is settled in the next one, on its own line.">
         <table className={table.table + " w-full"}>
-          <thead><tr><th className={table.th}>Payee</th><th className={table.thRight}>Earnings</th><th className={table.thRight}>Earlier months</th><th className={table.thRight}>Loss brought in</th><th className={table.thRight}>Recovered</th><th className={table.thRight}>Carried forward</th><th className={table.thRight}>Payable</th><th className={table.th}></th></tr></thead>
+          <thead><tr><th className={table.th}>Payee</th><th className={table.thRight}>Earnings</th><th className={table.thRight}>Earlier months</th><th className={table.thRight}>Loss brought in</th><th className={table.thRight}>Recovered</th><th className={table.thRight}>Carried forward</th><th className={table.thRight}>Payable</th><th className={table.th}><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{payees.map((p, i) => {
             const c = closedRows.find((x) => x.payee_kind === p.kind && x.payee_id === p.id && x.period === period);
             const later = closedRows.some((x) => x.payee_kind === p.kind && x.payee_id === p.id && x.period > period);

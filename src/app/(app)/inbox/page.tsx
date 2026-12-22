@@ -21,7 +21,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
   return (
     <>
       <PageHeader title="Alerts" description="Assignments, deadlines and things that went wrong. An alert clears by itself when the cause is fixed." actions={<><EnableAlerts /><TextLink href={sp.all ? "/inbox" : "/inbox?all=1"}>{sp.all ? "Only open" : "Show earlier ones"}</TextLink></>} />
-      <Card padded={false}><DataTable head={["Alert", "When", ""]} empty="Nothing is waiting for you" rows={(data ?? []).map((a) => [
+      <Card padded={false}><DataTable head={["Alert", "When", ""]} rowKeys={(data ?? []).map((a) => a.id)} empty="Nothing is waiting for you" rows={(data ?? []).map((a) => [
         <div key="t"><Badge tone={a.severity === "critical" ? "red" : a.severity === "warning" ? "amber" : "blue"}>{a.severity}</Badge> {a.href ? <TextLink href={a.href}>{a.title}</TextLink> : <span className="font-medium">{a.title}</span>}<Muted>{a.detail}</Muted></div>,
         <div key="w" className="text-xs">{dateTime(a.created_at)}{(a.alert_deliveries ?? []).map((d) => <Muted key={d.channel}>{DELIVERY[`${d.channel}:${d.status}`]}</Muted>)}</div>, a.resolved_at ? <Badge key="r" tone="green">cleared</Badge> : a.read_at ? <Badge key="r">read</Badge> : <form key="r" action={async () => { "use server"; await readAlert(a.id); }}><button className={button("ghost", "px-2 py-1 text-xs")}>Mark read</button></form>])} />
         <Pager path="/inbox" query={sp} page={page} size={SIZE} total={count ?? 0} /></Card>

@@ -52,7 +52,7 @@ export default async function RulesPage() {
         <Card padded={false} className="lg:col-span-2">
           {!rules?.length ? <EmptyState title="No split rules">Accounts without a rule use the partner&apos;s split.</EmptyState> : (
             <table className={table.table + " w-full"}>
-              <thead><tr><th className={table.th}>Rule</th><th className={table.th}>Steps</th><th className={table.th}>Dates</th><th className={table.th}></th></tr></thead>
+              <thead><tr><th className={table.th}>Rule</th><th className={table.th}>Steps</th><th className={table.th}>Dates</th><th className={table.th}><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>{rules.map((r) => (
                 <tr key={r.id} className="align-top">
                   <td className={table.td}><div className="font-medium">{r.name}</div><div className="text-xs text-slate-500">{scopeName(r)}</div>

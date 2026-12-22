@@ -1,5 +1,6 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
+import { toNumber } from "@/lib/number";
 import { createClient } from "@/lib/supabase/server";
 
 /** Result every form action returns to <ActionForm>. */
@@ -7,11 +8,6 @@ export type FormState = { error?: string; ok?: string; data?: unknown };
 
 export const str = (fd: FormData, key: string, max = 2000) => String(fd.get(key) ?? "").trim().slice(0, max);
 export const opt = (fd: FormData, key: string, max = 2000) => str(fd, key, max) || null;
-/** A comma only groups thousands, so "12,50" and "1.234,56" are refused, not guessed. The file reader (parseMoney) has the same rule. */
-const toNumber = (text: string): number | null => {
-  const s = text.replace(/[$\s]/g, "");
-  return /^-?(\d+|\d{1,3}(,\d{3})+|(?=\.\d))(\.\d*)?$/.test(s) ? Number(s.replace(/,/g, "")) : null;
-};
 export const num = (fd: FormData, key: string) => toNumber(str(fd, key));
 /** Says which entry is not a number. num() gives null for those, the same as for an empty field, so check first and never save a typing mistake as blank or 0. */
 export function badNumber(fd: FormData, ...keys: string[]): string | null {

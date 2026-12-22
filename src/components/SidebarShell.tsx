@@ -20,7 +20,7 @@ export function SidebarShell({ brand, badge, children }: { brand: React.ReactNod
           {!open && !!badge && <span className="absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-amber-400 px-1 text-[10px] font-semibold text-slate-950">{badge}</span>}
         </button>
       </div>
-      <div id="sidebar-menu" className={`${open ? "flex" : "hidden"} mt-4 flex-1 flex-col lg:mt-0 lg:flex`}>{children}</div>
+      <div id="sidebar-menu" onClick={(e) => { if ((e.target as Element).closest("a")) setOpen(false); }} className={`${open ? "flex" : "hidden"} mt-4 flex-1 flex-col lg:mt-0 lg:flex`}>{children}</div>
     </aside>
   );
 }

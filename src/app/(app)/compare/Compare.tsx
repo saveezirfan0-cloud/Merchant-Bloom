@@ -1,20 +1,21 @@
 "use client";
 import { useState, useTransition } from "react";
 import { compare, type Band, type Schedule, type Volumes } from "@/lib/compare";
-import { Alert, Card, button, cx, input, label } from "@/components/ui";
+import { Alert, Card, button, input, label } from "@/components/ui";
 import { money } from "@/lib/format";
+import { toNumber } from "@/lib/number";
 import { saveComparison } from "./actions";
 
 const blank = (name: string): Schedule => ({ name, pct: null, per_item: null, monthly: null, return_fee: null, returns_apply: true, tier_mode: "none", bands: [], company_share: 100 });
-const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(/[$,%\s]/g, "")));
+const num = (v: string) => toNumber(v.replace(/%/g, ""));
 const bandText = (b: Band[]) => b.map((x) => `${x.upto ?? "+"}:${x.rate}`).join(", ");
 export function readBands(t: string): Band[] {
   return t.split(",").map((p) => /^\s*(\+|[\d.]+)\s*:\s*([\d.]+)\s*$/.exec(p)).filter((m): m is RegExpExecArray => Boolean(m)).map((m) => ({ upto: m[1] === "+" ? null : Number(m[1]), rate: Number(m[2]) }));
 }
-/** Text box that keeps what was typed ("0.") while passing on the number. */
+/** Text box that keeps what was typed ("0.") while passing on the number. Something that is not a number counts as missing. */
 function Num({ title, value, onChange, hint }: { title: string; value: number | null; onChange: (n: number | null) => void; hint?: string }) {
-  const [t, setT] = useState(value === null ? "" : String(value)); const n = num(t);
-  return <label className="block"><span className={label}>{title}</span><input inputMode="decimal" value={t} onChange={(e) => { setT(e.target.value); const v = num(e.target.value); if (v === null || Number.isFinite(v)) onChange(v); }} className={cx(input, n !== null && !Number.isFinite(n) && "!border-rose-400")} />{hint && <span className="text-xs text-slate-500">{hint}</span>}</label>;
+  const [t, setT] = useState(value === null ? "" : String(value)); const bad = t.trim() !== "" && num(t) === null;
+  return <label className="block"><span className={label}>{title}</span><input inputMode="decimal" value={t} onChange={(e) => { setT(e.target.value); onChange(num(e.target.value)); }} aria-invalid={bad} className={input} />{bad && <span className="text-xs text-rose-700">Not a number</span>}{hint && <span className="text-xs text-slate-500">{hint}</span>}</label>;
 }
 
 export function Compare({ start }: { start?: { name: string; schedules: Schedule[]; volumes: Volumes } }) {

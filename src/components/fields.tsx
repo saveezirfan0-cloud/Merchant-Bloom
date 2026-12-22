@@ -35,7 +35,7 @@ export function DataTable({ head, rows, rowKeys, empty = "Nothing here yet", foo
   return (
     <div className={table.wrap}>
       <table className={table.table + " w-full"}>
-        <thead><tr>{head.map((h, i) => <th key={i} className={right[i] ? table.thRight : table.th}>{h.replace(/^>/, "")}</th>)}</tr></thead>
+        <thead><tr>{head.map((h, i) => <th key={i} className={right[i] ? table.thRight : table.th}>{h.replace(/^>/, "") || <span className="sr-only">Actions</span>}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => <tr key={rowKeys?.[i] ?? i} className={table.row}>{r.map((c, j) => <td key={j} className={right[j] ? table.tdRight : table.td + " !whitespace-normal align-top"}>{c}</td>)}</tr>)}</tbody>
         {foot && <tfoot><tr className="font-semibold">{foot.map((c, j) => <td key={j} className={right[j] ? table.tdRight : table.td}>{c}</td>)}</tr></tfoot>}
       </table>

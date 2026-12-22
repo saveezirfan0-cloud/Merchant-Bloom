@@ -20,6 +20,7 @@
     "demo:users": "tsx scripts/create-demo-users.ts",
     "backup": "bash scripts/backup/backup.sh",
     "backup:test-restore": "bash scripts/backup/test-restore.sh",
+    "test:e2e:forms": "node tests/e2e/forms.mjs",
     "test:e2e:v53": "node tests/e2e/v53.mjs",
     "predev": "node scripts/copy-ocr.mjs",
     "prebuild": "node scripts/copy-ocr.mjs"

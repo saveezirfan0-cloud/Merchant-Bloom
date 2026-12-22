@@ -54,7 +54,7 @@ export default async function SettingsPage() {
         {locks.length ? (
           <div className={table.wrap}>
             <table className={table.table + " w-full"}>
-              <thead><tr><th className={table.th}>Month</th><th className={table.th}>Note</th><th className={table.th}>Closed</th><th className={table.th}></th></tr></thead>
+              <thead><tr><th className={table.th}>Month</th><th className={table.th}>Note</th><th className={table.th}>Closed</th><th className={table.th}><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {locks.map((l) => (
                   <tr key={l.period} className={table.row}>

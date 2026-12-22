@@ -49,7 +49,7 @@ export default async function PayoutsPage() {
           </ActionForm>)}>
         {!batches?.length ? <EmptyState title="No payout runs">Close partner statements on the Deposits &amp; statements page first.</EmptyState> : (
           <table className={table.table + " w-full"}>
-            <thead><tr><th className={table.th}>Run</th><th className={table.th}>Payee</th><th className={table.thRight}>Amount</th><th className={table.th}>Status</th><th className={table.th}></th></tr></thead>
+            <thead><tr><th className={table.th}>Run</th><th className={table.th}>Payee</th><th className={table.thRight}>Amount</th><th className={table.th}>Status</th><th className={table.th}><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>{batches.flatMap((b) => {
               const its = (items ?? []).filter((i) => i.batch_id === b.id && i.status !== "removed");
               const head = (

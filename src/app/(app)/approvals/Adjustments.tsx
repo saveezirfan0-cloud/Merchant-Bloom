@@ -14,7 +14,7 @@ export async function Adjustments({ isOwner }: { isOwner: boolean }) {
       description="A revision to a month that is already closed never changes what was paid. It becomes a linked adjustment in the next open month.">
       {!list.length ? <EmptyState title="None waiting" /> : (
         <table className={table.table + " w-full"}>
-          <thead><tr><th className={table.th}>Line</th><th className={table.th}>Months</th><th className={table.thRight}>Residual change</th><th className={table.thRight}>Partner change</th><th className={table.th}>Reason</th><th className={table.th}></th></tr></thead>
+          <thead><tr><th className={table.th}>Line</th><th className={table.th}>Months</th><th className={table.thRight}>Residual change</th><th className={table.thRight}>Partner change</th><th className={table.th}>Reason</th><th className={table.th}><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{list.map((a) => (
             <tr key={a.id} className="align-top">
               <td className={table.td}><TextLink href={`/residuals/${a.residual_line_id}`}>View line</TextLink><div className="text-xs text-slate-500">{dateTime(a.created_at)}</div></td>

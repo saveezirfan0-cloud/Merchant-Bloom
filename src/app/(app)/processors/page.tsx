@@ -61,7 +61,7 @@ export default async function ProcessorsPage() {
                   </ActionForm>
                 )}
                 <p className="mt-2 text-xs text-slate-500">{visText[p.visibility]}</p>
-                <div className="mt-4 overflow-x-auto">
+                <div className="relative mt-4 overflow-x-auto">
                   <table className={table.table + " w-full"}>
                     <thead><tr><th className={table.th}>Program</th><th className={table.th}>Category</th><th className={table.th}>Neutral ref</th><th className={table.th}>Access</th></tr></thead>
                     <tbody>

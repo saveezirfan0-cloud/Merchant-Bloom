@@ -17,7 +17,7 @@ export const input =
 export const label = "block text-xs font-medium uppercase tracking-wide text-slate-500 mb-1.5";
 
 export const table = {
-  wrap: "overflow-x-auto print:overflow-visible",
+  wrap: "relative overflow-x-auto print:overflow-visible",
   table: "min-w-full text-sm",
   th: "px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-slate-200 whitespace-nowrap",
   thRight: "px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-slate-200 whitespace-nowrap",
@@ -53,7 +53,7 @@ export function Card({ title, description, action, children, className, padded =
           {action}
         </header>
       )}
-      <div className={padded ? "p-5" : "overflow-x-auto print:overflow-visible"}>{children}</div>
+      <div className={padded ? "p-5" : "relative overflow-x-auto print:overflow-visible"}>{children}</div>
     </section>
   );
 }

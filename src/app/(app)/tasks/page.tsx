@@ -39,7 +39,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         <Card padded={false} className="lg:col-span-2">
           {!data?.length ? <EmptyState title="Nothing to do" /> : (
             <table className={table.table + " w-full"}>
-              <thead><tr><th className={table.th}>Task</th><th className={table.th}>Owner</th><th className={table.th}>Due</th><th className={table.th}></th></tr></thead>
+              <thead><tr><th className={table.th}>Task</th><th className={table.th}>Owner</th><th className={table.th}>Due</th><th className={table.th}><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>{(data as Task[]).map((t) => (
                 <tr key={t.id} className={table.row}>
                   <td className={table.td + " whitespace-normal"}>

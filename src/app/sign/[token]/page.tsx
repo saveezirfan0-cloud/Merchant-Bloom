@@ -33,6 +33,7 @@ export default async function SignPage({ params }: { params: Promise<{ token: st
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-4 py-10">
       <div className="mb-8"><Logo /></div>
+      <h1 className="sr-only">Sign an agreement</h1>
       {!x ? <Alert tone="amber" title="This link does not work">It may have been replaced or cancelled. Ask Merchant Bloom for a new one.</Alert>
         : x.status !== "viewed" ? <Alert tone={x.status === "completed" || x.status === "signed" ? "green" : "amber"} title={CLOSED[x.status]?.[0] ?? "Closed"}>{CLOSED[x.status]?.[1] ?? "This agreement is closed."}</Alert>
         : !doc ? <Card title={x.title} description={x.ref}><CodeStep send={sendCode.bind(null, token)} verify={verifyCode.bind(null, token)} hint={x.email_hint} demo={demo !== null} />

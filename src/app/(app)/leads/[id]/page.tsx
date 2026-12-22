@@ -42,7 +42,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       <ol className="mb-6 flex flex-wrap gap-1">
         {PIPELINE.map((st, i) => {
           const reached = PIPELINE.indexOf(lead.stage) >= i;
-          return <li key={st} className={"rounded px-2 py-1 text-xs " + (st === lead.stage ? "bg-emerald-700 text-white" : reached ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500")}>{stageLabel[st]}</li>;
+          return <li key={st} className={"rounded px-2 py-1 text-xs " + (st === lead.stage ? "bg-emerald-700 text-white" : reached ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600")}>{stageLabel[st]}</li>;
         })}
       </ol>
       <div className="grid gap-6 lg:grid-cols-3">
