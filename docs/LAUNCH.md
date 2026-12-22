@@ -87,7 +87,7 @@ This is the developer's own evidence from automated tests on synthetic data. It 
 | X03 to X10 | Tested | X03 in `99_day_and_scope.sql` |
 | X11 | Tested | Backup, restore and rerun in `tests/db/restore.sh` |
 | X12 | Tested | |
-| X13 | Partly | Files tested. Overlapping data from a statement API cannot be tested before a processor gives access |
+| X13 | Tested | The same month by file and by API, in either order, adds nothing twice. Synthetic data, in `99d_processor_feeds.sql` |
 | X14, X15 | Tested | |
 | X16 | Tested | Two test installations with their own database, keys and secrets. Repeat on the real pair |
 | X17 to X19 | Tested | |
