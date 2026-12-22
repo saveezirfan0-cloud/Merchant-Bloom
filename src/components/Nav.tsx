@@ -41,13 +41,15 @@ const icons = {
 
 export function Nav({ groups }: { groups: NavGroup[] }) {
   const path = usePathname();
+  // The longest matching address wins, so /partners/tree does not also light up /partners.
+  const best = groups.flatMap((g) => g.items).filter((it) => path === it.href || path.startsWith(`${it.href}/`)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <nav className="space-y-5">
       {groups.filter((g) => g.items.length).map((g, i) => (
         <div key={g.title ?? i} className="space-y-0.5">
           {g.title && <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{g.title}</div>}
           {g.items.map((it) => {
-            const active = path === it.href || path.startsWith(`${it.href}/`);
+            const active = it.href === best;
             return (
               <Link key={it.href} href={it.href} aria-current={active ? "page" : undefined}
                 className={cx("flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium transition",

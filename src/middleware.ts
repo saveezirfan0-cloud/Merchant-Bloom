@@ -6,6 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const PUBLIC_PATHS = ["/login", "/walkthrough", "/sign", "/welcome", "/api/cron", "/api/calendar", "/api/docusign"];
 
 export async function middleware(request: NextRequest) {
+  request.headers.set("x-path", request.nextUrl.pathname);
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;

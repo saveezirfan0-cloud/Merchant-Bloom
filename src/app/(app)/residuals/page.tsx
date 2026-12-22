@@ -57,6 +57,7 @@ export default async function ResidualsPage({ searchParams }: { searchParams: Pr
           : "Monthly residuals by merchant. Original amounts are never overwritten — click a line to see or add corrections."}
         actions={<>
           <Link href={`/statements?${exportQs}`} className={button("secondary")}>Statement</Link>
+          {s.isStaff && !s.isOwner && <a href="/exports" className={button("secondary")}>Ask for an export</a>}
           {(s.isOwner || s.isIso) && <a href={`/api/export/residuals?${exportQs}`} className={button("secondary")}>Export CSV</a>}
         </>} />
 

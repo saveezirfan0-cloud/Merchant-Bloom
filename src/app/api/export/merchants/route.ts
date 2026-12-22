@@ -7,7 +7,7 @@ import type { IsoPartner, Merchant } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const ctx = await exportContext();
+  const ctx = await exportContext(["owner", "iso"], "merchants");
   if ("error" in ctx) return ctx.error;
   const { supabase } = ctx;
   const [{ data: rows, error }, { data: p }] = await Promise.all([

@@ -792,8 +792,8 @@ create policy contact_links_update on public.contact_links for update to authent
 grant select, insert on public.communications to authenticated;
 create policy communications_select on public.communications for select to authenticated using (public.link_visible(link_kind, link_id));
 create policy communications_insert on public.communications for insert to authenticated with check (public.link_visible(link_kind, link_id) and actor = (select auth.uid()) and (contact_id is null or public.contact_visible(contact_id)));
-grant select, insert, update on public.partner_details to authenticated;
-revoke update (closed_on, closed_reason) on public.partner_details from authenticated;
+grant select, insert on public.partner_details to authenticated;
+grant update (phone, street, city, state, postal_code, tax_type, notes, updated_at) on public.partner_details to authenticated;
 create policy partner_details_select on public.partner_details for select to authenticated using ((select public.is_staff()));
 create policy partner_details_write on public.partner_details for insert to authenticated with check ((select public.is_staff()) and closed_on is null and public.link_visible(partner_kind, partner_id));
 create policy partner_details_update on public.partner_details for update to authenticated using ((select public.is_staff())) with check (public.link_visible(partner_kind, partner_id));

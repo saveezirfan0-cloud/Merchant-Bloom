@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { type FormState, opt, revalidate, rpc, str } from "@/lib/form";
 
 export type PartnerState = { error?: string; ok?: string };
 
@@ -67,4 +68,19 @@ export async function saveBrand(id: string, _prev: PartnerState, fd: FormData): 
   if (!data?.length) return { error: "Not permitted" };
   revalidatePath("/partners");
   return { ok: "Branding saved." };
+}
+
+/** Address, tax type and notes. The tax number itself stays in the vault. */
+export async function saveDetails(kind: "iso" | "referral", id: string, _p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner", "staff");
+  const row = { phone: opt(fd, "phone", 40), street: opt(fd, "street", 200), city: opt(fd, "city", 100), state: opt(fd, "state", 2)?.toUpperCase() ?? null, postal_code: opt(fd, "postal_code", 12), tax_type: opt(fd, "tax_type"), notes: opt(fd, "notes", 2000), updated_at: new Date().toISOString() };
+  const sb = await createClient(), { data, error } = await sb.from("partner_details").update(row).eq("partner_id", id).select("partner_id");
+  const e = error ?? (data?.length ? null : (await sb.from("partner_details").insert({ partner_id: id, partner_kind: kind, ...row })).error);
+  if (e) return { error: e.message };
+  revalidate(`/partners/${kind}/${id}`);
+  return { ok: "Saved." };
+}
+export async function closePartner(kind: "iso" | "referral", id: string, _p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner");
+  return rpc("close_partner", { p_kind: kind, p_id: id, p_on: opt(fd, "on"), p_reason: str(fd, "reason", 500) }, (n) => `Closed. ${n} login(s) stopped. What was earned stays on file; decide the open amounts on the Payouts page.`, [`/partners/${kind}/${id}`, "/partners", "/partners/tree", "/payouts"]);
 }
