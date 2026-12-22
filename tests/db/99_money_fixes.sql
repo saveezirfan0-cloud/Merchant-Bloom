@@ -190,6 +190,17 @@ select pg_temp.as_('{"sub":"00000000-0000-4000-a000-000000000098","role":"authen
 select tests.ok(public.payee_earnings('iso', :'a', '2041-09-01') = 400 and (select sum(amount) from public.payee_statement('iso', :'a', '2041-09-01')) = 400, 'The partner''s own statement adds up to the full total [M1]');
 select tests.ok(public.payee_earnings('iso', :'b', '2041-09-01') is null and not exists (select 1 from public.payee_statement('iso', :'b', '2041-09-01')), 'and shows nothing of another partner');
 
+select pg_temp.as_('');
+savepoint modules;
+update public.module_grants set revoked_at = now() where profile_id = '00000000-0000-4000-a000-000000000002' and module = 'money' and revoked_at is null;
+select pg_temp.as_(:'staff');
+select tests.ok(public.payee_earnings('iso', :'b', '2040-06-01') is null and (select sum(amount) from public.payee_statement('iso', :'b', '2040-06-01')) = 600, 'Staff with residuals but not money still see the lines of a statement');
+select pg_temp.as_('');
+update public.module_grants set revoked_at = now() where profile_id = '00000000-0000-4000-a000-000000000002' and module = 'residuals' and revoked_at is null;
+select pg_temp.as_(:'staff');
+select tests.ok(not exists (select 1 from public.payee_statement('iso', :'b', '2040-06-01')), 'and without residuals nothing');
+select pg_temp.as_('');
+rollback to modules;
 \echo --- Files: dropped rows, parts, line IDs, wrong month [M4, M5, L1, L2] ---
 select pg_temp.as_(:'staff');
 select pg_temp.st('f1', '2042-01-01', '[{"mid":"M3","source_line_id":"1","amount":100},{"mid":"M3","source_line_id":"2","amount":50},{"mid":"M5","amount":20}]', jsonb_build_object('program_id', :'prog')) \g /dev/null

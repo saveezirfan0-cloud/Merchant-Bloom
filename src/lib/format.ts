@@ -14,12 +14,16 @@ export function periodLabel(period: string | null | undefined) {
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-/** "2026-11" or "2026-11-01" -> "2026-11-01"; anything else -> null */
+/** To whole cents, halves away from zero, the way the database rounds: 1.005 -> 1.01. */
+export const cents = (n: number) => (Math.sign(n) * Math.round(Number((Math.abs(n) * 100).toPrecision(15)))) / 100 || 0;
+
+/** "2026-11", "202611" or "2026-11-01" -> "2026-11-01"; anything else -> null */
 export function toPeriod(value: string | null | undefined): string | null {
   if (!value) return null;
-  const m = /^(\d{4})-(\d{2})/.exec(value);
-  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return null;
-  return `${m[1]}-${m[2]}-01`;
+  const m = /^(\d{4})(?:-(\d{2})|(\d{2})$)/.exec(value.trim());
+  const month = m?.[2] ?? m?.[3];
+  if (!m || Number(month) < 1 || Number(month) > 12) return null;
+  return `${m[1]}-${month}-01`;
 }
 
 export function dateTime(v: string | null | undefined) {

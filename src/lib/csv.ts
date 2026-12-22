@@ -1,4 +1,5 @@
 import Papa from "papaparse";
+import { cents as wholeCents, toPeriod } from "@/lib/format";
 
 /** One residual row after header mapping and value parsing. */
 export type ResidualRow = {
@@ -14,6 +15,9 @@ export type ResidualRow = {
   source_line_id?: string;
   /** When the row was earned, if the file says so. The database reads it and refuses dates outside the month. */
   earned_at?: string;
+  /** What the row itself says. The database refuses rows for another processor or month. */
+  processor?: string;
+  period?: string;
 };
 
 export type ParseResult = {
@@ -27,7 +31,7 @@ export type ParseResult = {
   amountUnit: "dollars" | "cents";
 };
 
-type Field = "mid" | "dba_name" | "volume" | "transactions" | "amount" | "amount_cents" | "line_type" | "source_line_id" | "earned_at";
+type Field = "mid" | "dba_name" | "volume" | "transactions" | "amount" | "amount_cents" | "line_type" | "source_line_id" | "earned_at" | "processor" | "period";
 
 /** Header aliases so processor exports with different column names still map. */
 const ALIASES: Record<Field, string[]> = {
@@ -38,6 +42,8 @@ const ALIASES: Record<Field, string[]> = {
   amount: ["residual", "net residual", "residual amount", "residual_amount", "amount", "payout", "net revenue", "net income", "net usd", "net", "amount usd"],
   amount_cents: ["net cents", "amount cents", "residual cents", "cents"],
   source_line_id: ["line id", "line ref", "line reference", "reference", "ref", "transaction id", "record id", "item id", "source id"],
+  processor: ["processor", "processor name", "provider"],
+  period: ["month", "period", "statement month", "residual month", "statement period"],
   earned_at: ["earned at", "earned on", "earned date", "earning date", "activity date"],
   line_type: ["line type", "line_type", "type", "category", "fee type", "fee category", "residual type", "revenue type",
     "charge type", "line item", "item type", "description"],
@@ -51,7 +57,7 @@ export function normalizeCsvText(text: string): string {
   return text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
 }
 
-/** "$1,234.56" -> 1234.56, "(12.30)" -> -12.3, "" -> null, garbage -> NaN */
+/** "$1,234.56" -> 1234.56, "(12.30)" -> -12.3, "" -> null, garbage -> NaN. A comma only groups thousands, so "1.234,56" and "12,50" are refused, not guessed. */
 export function parseMoney(value: unknown): number | null {
   if (value === null || value === undefined) return null;
   let s = String(value).trim();
@@ -61,14 +67,14 @@ export function parseMoney(value: unknown): number | null {
     negative = true;
     s = s.slice(1, -1);
   }
-  s = s.replace(/[$£€,\s]/g, "");
+  s = s.replace(/[$£€\s]/g, "");
   if (s.startsWith("-")) {
     negative = !negative;
     s = s.slice(1);
   }
-  if (!/^\d*\.?\d+$/.test(s)) return Number.NaN;
-  const n = Number(s);
-  return Math.round((negative ? -n : n) * 100) / 100;
+  if (!/^(\d*|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(s) || s === "") return Number.NaN;
+  const n = Number(s.replace(/,/g, ""));
+  return wholeCents(negative ? -n : n);
 }
 
 export function parseResidualCsv(text: string): ParseResult {
@@ -115,6 +121,8 @@ export function parseResidualCsv(text: string): ParseResult {
       line_type: normalizeLineType(get("line_type")),
       ...(get("source_line_id") ? { source_line_id: get("source_line_id").slice(0, 120) } : {}),
       ...(get("earned_at") ? { earned_at: get("earned_at").slice(0, 40) } : {}),
+      ...(get("processor") ? { processor: get("processor").slice(0, 120) } : {}),
+      ...(toPeriod(get("period")) ? { period: toPeriod(get("period"))! } : {}),
     });
   });
   return { rows, columns, missingRequired, problems, headers, amountUnit };

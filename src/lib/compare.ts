@@ -1,3 +1,5 @@
+import { cents as r2 } from "@/lib/format";
+
 /**
  * Schedule comparison. Pure arithmetic on the numbers typed in: it runs in the
  * browser, works with the network off, and posts nothing.
@@ -5,6 +7,7 @@
 export type Band = { upto: number | null; rate: number };
 export type Schedule = {
   name: string;
+  // null = not entered. It is never read as zero: type 0 when there is no such fee.
   pct: number | null;            // % of volume
   per_item: number | null;       // $ per successful item
   monthly: number | null;        // $ per month
@@ -12,12 +15,10 @@ export type Schedule = {
   returns_apply: boolean;        // are returns billed under this schedule?
   tier_mode: "none" | "marginal" | "all_volume" | "unconfirmed";
   bands: Band[];                 // per-item bands, when tier_mode is not "none"
-  company_share: number;         // % of what is left that the company receives
+  company_share: number | null;  // % of what is left that the company receives
 };
 export type Volumes = { volume: number; items: number; returns: number; revenue: number };
 export type Outcome = { name: string; cost: number | null; margin: number | null; company: number | null; missing: string[]; lines: { label: string; amount: number }[] };
-
-const r2 = (n: number) => Math.round((n + Number.EPSILON * Math.sign(n)) * 100) / 100;
 
 export function bandCost(items: number, mode: "marginal" | "all_volume", bands: Band[]): number | null {
   const b = [...bands].sort((x, y) => (x.upto ?? Infinity) - (y.upto ?? Infinity));
@@ -31,17 +32,18 @@ export function bandCost(items: number, mode: "marginal" | "all_volume", bands: 
 export function evaluate(s: Schedule, v: Volumes): Outcome {
   const missing: string[] = [], lines: { label: string; amount: number }[] = [];
   const add = (label: string, amount: number) => { if (amount) lines.push({ label, amount: r2(amount) }); };
-  add(`${s.pct ?? 0}% of volume`, v.volume * (s.pct ?? 0) / 100);
+  if (s.pct === null) missing.push("% of volume is blank"); else add(`${s.pct}% of volume`, v.volume * s.pct / 100);
   if (s.tier_mode === "unconfirmed") missing.push("tier method not confirmed (marginal or all-volume)");
   else if (s.tier_mode !== "none") {
     const c = bandCost(v.items, s.tier_mode, s.bands);
     if (c === null) missing.push("tier bands are incomplete"); else add("Tiered items", c);
-  } else add("Per item", v.items * (s.per_item ?? 0));
-  add("Monthly", s.monthly ?? 0);
+  } else if (s.per_item === null) missing.push("$ per item is blank"); else add("Per item", v.items * s.per_item);
+  if (s.monthly === null) missing.push("$ per month is blank"); else add("Monthly", s.monthly);
   if (v.returns > 0 && s.returns_apply) {
     if (s.return_fee === null) missing.push("return fee is not in the schedule"); else add(`${v.returns} returns`, v.returns * s.return_fee);
   }
-  if (missing.length) return { name: s.name, cost: null, margin: null, company: null, missing, lines };
+  if (s.company_share === null) missing.push("company share is blank");
+  if (missing.length || s.company_share === null) return { name: s.name, cost: null, margin: null, company: null, missing, lines };
   const cost = r2(lines.reduce((a, l) => a + l.amount, 0)), margin = r2(v.revenue - cost);
   return { name: s.name, cost, margin, company: r2(margin * s.company_share / 100), missing, lines };
 }

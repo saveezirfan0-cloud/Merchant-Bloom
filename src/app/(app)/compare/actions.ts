@@ -25,6 +25,8 @@ export async function addBill(comparisonId: string, _p: FormState, fd: FormData)
   const terms = (data?.inputs as { schedules: Schedule[] } | undefined)?.schedules.find((s) => s.name === name);
   if (!terms) return { error: "Choose the accepted schedule." };
   if (!/^\d{4}-\d{2}$/.test(month) || billed === null) return { error: "Enter the month and the amount billed." };
+  const tiered = terms.tier_mode !== "none";
+  if ((terms.pct && num(fd, "volume") === null) || ((tiered || terms.per_item) && num(fd, "items") === null)) return { error: "Enter the volume and items on the bill." };
   const volumes: Volumes = { volume: num(fd, "volume") ?? 0, items: num(fd, "items") ?? 0, returns: num(fd, "returns") ?? 0, revenue: 0 };
   const r = checkBill(terms, volumes, billed);
   if (r.expected === null) return { error: `The schedule is not complete: ${r.missing.join("; ")}.` };

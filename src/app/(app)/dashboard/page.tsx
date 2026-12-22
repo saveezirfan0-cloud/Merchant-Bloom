@@ -63,7 +63,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]);
   type Sum = Record<"expected" | "collected" | "earned" | "held" | "approved" | "paid" | "awaiting_bank" | "reversed", number | null>;
   const { data: sumRaw } = latest ? await supabase.rpc("money_summary", { p_from: periods.at(-3) ?? latest, p_to: today() }) : { data: null };
-  const m = sumRaw as Sum | null;
+  const m = sumRaw as (Sum & { excludes_private: boolean }) | null;
   const flow: [string, number | null | undefined, string][] = s.isIso
     ? [["Earned", m?.earned, "Your share"], ["Approved", m?.approved, "Ready to pay"], ["Sent, not confirmed", m?.awaiting_bank, "Waiting for the bank"], ["Paid", m?.paid, "Confirmed by the bank"], ["Returned", m?.reversed, "The bank sent it back"]]
     : [["Expected", m?.expected, "From statements"], ["Collected", m?.collected, "In the bank"], ["Held", m?.held, "Waiting for a decision"], ["Earned by partners", m?.earned, "Their share"], ["Approved", m?.approved, "Ready to pay"], ["Sent, not confirmed", m?.awaiting_bank, "Waiting for the bank"], ["Paid", m?.paid, "Confirmed by the bank"], ["Returned", m?.reversed, "The bank sent it back"]];
@@ -100,6 +100,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {m && <Card title={`Where the money is · since ${periodLabel(periods.at(-3) ?? latest)}`} className="mt-6">
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">{flow.map(([l, v, h]) => <div key={l}><dt className="text-xs font-medium text-slate-500">{l}</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums text-slate-900">{money(v ?? 0)}</dd><dd className="text-xs text-slate-500">{h}</dd></div>)}</dl>
+        {m.excludes_private && <p className="mt-4 text-xs text-slate-500">Private items are not included.</p>}
       </Card>}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">

@@ -6,10 +6,13 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, button, input, table } from "@/components/ui";
 import { PrintButton } from "@/components/PrintButton";
-import { dateOnly, dateTime, money, pct, periodLabel, toPeriod } from "@/lib/format";
+import { cents, dateOnly, dateTime, money, pct, periodLabel, toPeriod } from "@/lib/format";
 import type { Correction, IsoPartner, ResidualRow } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Partner statement" };
+
+type Part = { source: "line" | "adjustment" | "items"; line_id: string | null; amount: number };
+type Closed = { earnings: number; true_up: number; true_ups: { period: string; amount: number }[]; recovered: number; carried_out: number; payable: number };
 
 export default async function StatementPage({ searchParams }: { searchParams: Promise<{ period?: string; iso?: string }> }) {
   const sp = await searchParams;
@@ -30,13 +33,21 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
   let rows: ResidualRow[] = [];
   let corrections: (Correction & { dba_name: string; mid: string })[] = [];
   let locked = false;
+  let parts: Part[] = [];
+  let closed: Closed | null = null;
   if (period && partner) {
-    const [{ data, error: loadError }, { data: lock }] = await Promise.all([
+    const [{ data, error: loadError }, { data: lock }, { data: own, error: partError }, { data: statement }] = await Promise.all([
       allRows<ResidualRow>((a, b) => supabase.from("residuals_view").select("*").eq("period", period).eq("iso_partner_id", partner.id).order("dba_name").order("id").range(a, b)),
       s.isStaff ? supabase.from("period_locks").select("period").eq("period", period).maybeSingle() : Promise.resolve({ data: null }),
+      allRows<Part>((a, b) => supabase.rpc("payee_statement", { p_kind: "iso", p_payee_id: partner.id, p_period: period }).order("source").order("line_id").range(a, b)),
+      supabase.from("payee_periods").select("earnings, true_up, true_ups, recovered, carried_out, payable").eq("payee_kind", "iso").eq("payee_id", partner.id).eq("period", period).maybeSingle<Closed>(),
     ]);
-    if (loadError) throw new Error(loadError); // never show a partial payable total
-    rows = data;
+    if (loadError || partError) throw new Error(loadError ?? partError ?? ""); // never show a partial payable total
+    parts = own;
+    closed = statement;
+    // Held and unpublished lines are not on the statement, and neither are they here.
+    const share = new Map(parts.filter((p) => p.source === "line").map((p) => [p.line_id, Number(p.amount)]));
+    rows = data.filter((r) => share.has(r.id)).map((r) => ({ ...r, iso_payout: share.get(r.id)! }));
     locked = Boolean(lock);
     const corrected = rows.filter((r) => r.correction_count > 0);
     if (corrected.length) {
@@ -47,6 +58,15 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
     }
   }
   const sum = (k: keyof ResidualRow) => rows.reduce((a, r) => a + Number(r[k] ?? 0), 0);
+  const total = (list: Part[]) => list.reduce((a, p) => a + Number(p.amount), 0);
+  const shown = new Set(rows.map((r) => r.id));
+  const extra: [string, number][] = ([
+    ["Shares of other accounts", total(parts.filter((p) => p.source === "line" && !shown.has(p.line_id!)))],
+    ["Approved changes to earlier months", total(parts.filter((p) => p.source === "adjustment"))],
+    ["Per-item payments", total(parts.filter((p) => p.source === "items"))],
+  ] as [string, number][]).filter(([, v]) => cents(v) !== 0);
+  const earned = cents(total(parts));
+  const byRule = (r: ResidualRow) => cents(Number(r.current_amount) * Number(r.split_pct ?? 0) / 100) !== cents(Number(r.iso_payout));
   const csvQs = new URLSearchParams({ ...(period ? { period: period.slice(0, 7) } : {}), ...(partner && s.isStaff ? { iso: partner.id } : {}) }).toString();
 
   return (
@@ -56,7 +76,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
           description={s.isIso ? "Your monthly statement. Print it or save it as a PDF from the print dialog." : "A monthly statement per ISO partner, ready to print or save as PDF and send."}
           actions={<>
             {(s.isOwner || s.isIso) && <a href={`/api/export/residuals?${csvQs}`} className={button("secondary")}>CSV</a>}
-            {rows.length > 0 && <PrintButton />}
+            {parts.length > 0 && <PrintButton />}
           </>} />
         <Card padded={false} className="mb-6">
           <form className="flex flex-wrap items-end gap-3 p-4">
@@ -89,10 +109,10 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
           </header>
 
           <dl className="grid grid-cols-2 gap-4 py-6 sm:grid-cols-4">
-            <div><dt className="text-xs uppercase tracking-wide text-slate-500">Merchants</dt><dd className="mt-1 text-xl font-semibold">{rows.length}</dd></div>
+            <div><dt className="text-xs uppercase tracking-wide text-slate-500">Lines</dt><dd className="mt-1 text-xl font-semibold">{rows.length}</dd></div>
             <div><dt className="text-xs uppercase tracking-wide text-slate-500">Processing volume</dt><dd className="mt-1 text-xl font-semibold">{money(sum("volume"))}</dd></div>
             <div><dt className="text-xs uppercase tracking-wide text-slate-500">Merchant residuals</dt><dd className="mt-1 text-xl font-semibold">{money(sum("current_amount"))}</dd></div>
-            <div><dt className="text-xs uppercase tracking-wide text-slate-500">Payout to partner</dt><dd className="mt-1 text-xl font-semibold text-emerald-700">{money(sum("iso_payout"))}</dd></div>
+            <div><dt className="text-xs uppercase tracking-wide text-slate-500">Earned this month</dt><dd className="mt-1 text-xl font-semibold text-emerald-700">{money(earned)}</dd></div>
           </dl>
 
           {rows.length ? (
@@ -109,7 +129,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
                     <td className={table.td}>{r.processor}</td>
                     <td className={table.tdRight}>{money(r.volume)}</td>
                     <td className={table.tdRight}>{money(r.current_amount)}</td>
-                    <td className={table.tdRight}>{pct(r.split_pct)}</td>
+                    <td className={table.tdRight}>{byRule(r) ? "by rule" : pct(r.split_pct)}</td>
                     <td className={table.tdRight + " font-medium text-slate-900"}>{money(r.iso_payout)}</td>
                   </tr>
                 ))}
@@ -125,6 +145,16 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
               </tfoot>
             </table></div>
           ) : <EmptyState title={`No residuals for ${partner.name} in ${periodLabel(period)}`} />}
+
+          {(extra.length > 0 || closed) && (
+            <dl className="mt-6 ml-auto max-w-sm space-y-1 text-sm break-inside-avoid">
+              {([["Lines above", sum("iso_payout")], ...extra, ["Earned this month", earned],
+                ...(closed ? [...closed.true_ups.map((t) => [`Change to ${periodLabel(t.period)}`, Number(t.amount)]), ...(Number(closed.recovered) ? [["Earlier loss recovered", -Number(closed.recovered)]] : [])] : [])] as [string, number][])
+                .map(([l, v]) => <div key={l} className="flex justify-between gap-6 text-slate-600"><dt>{l}</dt><dd className="tabular-nums">{money(v)}</dd></div>)}
+              {closed && <div className="flex justify-between gap-6 border-t border-slate-200 pt-1 font-semibold text-slate-900"><dt>Payable</dt><dd className="tabular-nums">{money(closed.payable)}</dd></div>}
+              {closed && Number(closed.carried_out) > 0 && <div className="flex justify-between gap-6 text-slate-600"><dt>Loss still to recover</dt><dd className="tabular-nums">{money(closed.carried_out)}</dd></div>}
+            </dl>
+          )}
 
           {corrections.length > 0 && (
             <section className="mt-8 break-inside-avoid">
@@ -148,7 +178,9 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
           )}
 
           <footer className="mt-8 border-t border-slate-200 pt-4 text-xs text-slate-500">
-            Payout = residual × split. Figures are after corrections; voided imports are excluded. Questions: contact Merchant Bloom.
+            Payout = residual × split, or the agreed split rule. Figures are after corrections; held lines and voided imports are not included.
+            {s.isStaff && !s.isPrivateOwner && " Private items are not included here; the partner's own statement has everything."}
+            {s.modules && !s.modules.includes("money") && " Per-item payments and the closed statement are not shown to you."} Questions: contact Merchant Bloom.
           </footer>
         </article>
       )}

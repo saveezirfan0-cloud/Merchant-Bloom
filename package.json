@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:db": "bash tests/db/run.sh",
+    "test:money": "tsx tests/money.mts",
     "test:connectors": "tsx --conditions=react-server tests/connectors.mts",
     "test:e2e": "node tests/e2e/walkthrough.mjs",
     "test:e2e:mfa": "node tests/e2e/mfa.mjs",

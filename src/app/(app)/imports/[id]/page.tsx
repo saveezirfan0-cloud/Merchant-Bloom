@@ -24,6 +24,7 @@ export default async function ImportDetail({ params }: { params: Promise<{ id: s
     imp.voided_by ? supabase.from("profiles").select("full_name, email").eq("id", imp.voided_by).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("period_locks").select("period").eq("period", imp.period).maybeSingle(),
   ]);
+  const { data: hidden } = s.isPrivateOwner ? await supabase.from("import_private_parts").select("total_rows, inserted_rows, held_rows, control_total, added_total").eq("import_id", id).maybeSingle() : { data: null };
   const voided = Boolean(imp.voided_at);
   const lines = (linesRaw ?? []) as ResidualRow[];
 
@@ -36,6 +37,7 @@ export default async function ImportDetail({ params }: { params: Promise<{ id: s
         {(imp as unknown as { layout_version: number | null }).layout_version && <Badge>layout v{(imp as unknown as { layout_version: number }).layout_version}</Badge>}
         <a href={`/api/import-file/${imp.id}`} className="font-medium text-emerald-700 hover:underline">Download original file</a>
       </div>
+      {hidden && <div className="mb-6"><Alert tone="blue" title="This file also has private accounts">Only you see this. Not counted below: {hidden.total_rows} row(s), {hidden.inserted_rows} added ({money(hidden.added_total)}), {hidden.held_rows} held. Private part of the control total: {money(hidden.control_total)}.</Alert></div>}
       {voided && (
         <div className="mb-6">
           <Alert tone="amber" title={`Voided ${dateTime(imp.voided_at)}${voider ? ` by ${voider.full_name ?? voider.email}` : ""}`}>

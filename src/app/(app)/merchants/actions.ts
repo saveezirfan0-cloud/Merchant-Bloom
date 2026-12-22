@@ -77,8 +77,9 @@ export async function createMerchant(_prev: FormState, formData: FormData): Prom
   const supabase = await createClient();
   // Split overrides are owner-only (the database refuses them from staff too); staff propose them afterwards.
   const row = { ...(s.isOwner ? parsed.data : { ...parsed.data, split_pct_override: null }), ...flags(formData, s) };
-  const { data, error } = await supabase.from("merchants").insert(row).select("id").single();
+  const { data, error } = await supabase.from("merchants").insert(row).select("id").maybeSingle();
   if (error) return { error: error.code === "23505" ? "A merchant with this MID already exists." : error.message };
+  if (!data) return { error: "This MID needs the owner's review before it can be added. They have been told." };
   const notes = readNotes(formData);
   if (notes) {
     const { error: nErr } = await saveNotes(supabase, data.id, notes);
@@ -102,7 +103,7 @@ export async function updateMerchant(id: string, _prev: FormState, formData: For
   }
   const { data, error } = await supabase.from("merchants").update(update).eq("id", id).select("id");
   if (error) return { error: error.code === "23505" ? "A merchant with this MID already exists." : error.message };
-  if (!data?.length) return { error: "You don't have permission to edit this merchant." };
+  if (!data?.length) return { error: "Nothing was saved. You don't have permission to edit this merchant, or the MID needs the owner's review." };
   const { error: nErr } = await saveNotes(supabase, id, readNotes(formData));
   if (nErr) return { error: nErr.message };
   revalidatePath(`/merchants/${id}`);

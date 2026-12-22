@@ -7,6 +7,7 @@ import type { ResidualImport } from "@/lib/types";
 import { programOptions } from "@/lib/people";
 import { ImportForm } from "./ImportForm";
 import { ActionForm } from "@/components/ActionForm";
+import { Field } from "@/components/fields";
 import { importAccounts, importDeposits } from "./actions";
 
 export const metadata: Metadata = { title: "Imports" };
@@ -54,9 +55,10 @@ export default async function ImportsPage() {
             </ActionForm>
           </Card>
         )}
-        <Card title="Bank deposit file" description="processor, month, reference, amount_usd — matched against statements on the Money page.">
+        <Card title="Bank deposit file" description="processor, month, reference, amount_usd, date — matched against statements on the Money page.">
           <ActionForm action={importDeposits} submit="Import deposits">
             <input name="file" type="file" accept=".csv,text/csv" required className="block w-full text-sm" />
+            <Field label="Date received, for rows without a date" type="date" name="received_on" />
           </ActionForm>
         </Card>
       </div>

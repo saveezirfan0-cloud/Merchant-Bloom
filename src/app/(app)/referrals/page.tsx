@@ -13,7 +13,7 @@ export default async function ReferralsPage() {
   const supabase = await createClient();
   const [{ data: intros }, { data: statements }] = await Promise.all([
     supabase.rpc("my_referrals"),
-    supabase.from("payee_periods").select("period, earnings, recovered, payable").order("period", { ascending: false }),
+    supabase.from("payee_periods").select("period, earnings, true_up, recovered, payable").order("period", { ascending: false }),
   ]);
   type Intro = { ref: string; dba_name: string; stage: string; stage_changed_at: string; introduced_on: string; claim_status: string };
   return (
@@ -36,7 +36,7 @@ export default async function ReferralsPage() {
         <Card title="Approved compensation" padded={false}>
           {!statements?.length ? <EmptyState title="No closed statements yet" /> : (
             <table className={table.table + " w-full"}><tbody>{statements.map((p) => (
-              <tr key={p.period}><td className={table.td}>{periodLabel(p.period)}</td><td className={table.tdRight}>{money(p.payable)}</td></tr>))}</tbody></table>
+              <tr key={p.period}><td className={table.td}>{periodLabel(p.period)}{Number(p.true_up) !== 0 && <div className="text-xs text-slate-500">Includes changes to earlier months {money(p.true_up)}</div>}</td><td className={table.tdRight}>{money(p.payable)}</td></tr>))}</tbody></table>
           )}
         </Card>
       </div>

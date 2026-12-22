@@ -118,11 +118,11 @@ language sql stable security definer set search_path = public as $$
   select public.payee_total(p_kind, p_payee_id, p_period, v) from public.payee_view(p_kind, p_payee_id) v where v is not null
 $$;
 
-/* The same amounts, one row per line, so a statement always adds up to its total. */
+/* The same amounts, one row per line, so a statement always adds up to its total. Staff who see residuals but not money get everything except per-item pay. */
 create or replace function public.payee_statement(p_kind text, p_payee_id uuid, p_period date) returns table (source text, line_id uuid, amount numeric)
 language sql stable security definer set search_path = public as $$
-  select i.source, i.line_id, sum(i.amount) from public.payee_view(p_kind, p_payee_id) v cross join lateral public.payee_items(p_kind, p_payee_id, p_period, v) i
-   where v is not null group by 1, 2
+  select i.source, i.line_id, sum(i.amount) from public.payee_view(p_kind, p_payee_id) v cross join lateral public.payee_items(p_kind, p_payee_id, p_period, coalesce(v, false)) i
+   where v is not null or (p_kind <> 'staff' and i.source <> 'items' and public.is_staff() and public.module_ok('residuals', 'view')) group by 1, 2
 $$;
 
 -- ---------------------------------------------------------------------------------------------

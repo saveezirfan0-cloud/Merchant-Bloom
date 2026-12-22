@@ -59,6 +59,7 @@ export async function convertLead(id: string, _p: FormState, fd: FormData): Prom
   const res = await rpc("convert_lead", { p_lead_id: id, p_processor: str(fd, "processor"), p_mid: str(fd, "mid", 40), p_location: opt(fd, "location", 120) },
     "Account created.", [`/leads/${id}`, "/merchants"]);
   if (res.error) return res;
+  if (!res.data) return { error: "This MID needs the owner's review before it can be added. They have been told." };
   redirect(`/merchants/${res.data as string}`);
 }
 
