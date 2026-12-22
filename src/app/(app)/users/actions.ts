@@ -122,9 +122,11 @@ export async function invite(_prev: FormState, fd: FormData): Promise<FormState>
   return issueLink("invite", email, data.user.id);
 }
 export async function resetLink(id: string, _p: FormState): Promise<FormState> {
-  await requireRole("owner");
-  const { data } = await (await createClient()).from("profiles").select("email, active").eq("id", id).maybeSingle();
+  const s = await requireRole("owner");
+  const { data } = await (await createClient()).from("profiles").select("email, active, is_designated_owner").eq("id", id).maybeSingle();
   if (!data?.active) return { error: "This login is not active." };
+  // The database refuses it too.
+  if (data.is_designated_owner && !s.profile.is_designated_owner) return { error: "Only the designated owner can reset this login." };
   const r = await issueLink("reset", data.email, id);
   revalidatePath(`/users/${id}`);
   return r;

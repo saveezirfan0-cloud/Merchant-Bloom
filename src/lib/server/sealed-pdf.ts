@@ -3,7 +3,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 
 export type SealInput = {
   ref: string; title: string; body: string; bodySha256: string; templateVersion: number;
-  signerName: string; signerLegalName: string; signerEmail: string;
+  signerName: string; signerLegalName: string; signerEmail: string; typedEmail: string;
   signatureKind: "typed" | "drawn"; signature: string; signedAt: string; signedIp: string; signedAgent: string;
   events: { event: string; detail: string | null; ip: string | null; created_at: string }[];
 };
@@ -53,7 +53,8 @@ export async function buildSealedPdf(x: SealInput): Promise<Uint8Array> {
   page = pdf.addPage([W, H]); y = H - M;
   line("Certificate of completion", bold, 16, 12);
   for (const [k, v] of [["Reference", x.ref], ["Agreement", `${x.title} (template version ${x.templateVersion})`], ["Text SHA-256", x.bodySha256],
-    ["Signer", `${x.signerName}, ${x.signerLegalName}`], ["E-mail, verified by one-time code", x.signerEmail], ["Signed at (UTC)", x.signedAt],
+    ["Signer", `${x.signerName}, ${x.signerLegalName}`], ["E-mail, verified by one-time code", x.signerEmail],
+    ...(x.typedEmail && x.typedEmail !== x.signerEmail ? [["E-mail typed by the signer, not verified", x.typedEmail]] as const : []), ["Signed at (UTC)", x.signedAt],
     ["IP address", x.signedIp || "not recorded"], ["Browser", x.signedAgent || "not recorded"],
     ["Consent", "The signer agreed to sign electronically and to receive this record electronically."]] as const) {
     line(k, bold, 9, 2); text(v, font, 9.5); y -= 5;

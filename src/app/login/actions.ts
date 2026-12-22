@@ -15,9 +15,9 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
-    await logFailedSignIn(email, error.code ?? "invalid_credentials");
-    // Supabase applies per-IP rate limits to sign-in; surface them without leaking details.
+    // Supabase limits sign-in attempts; say so without leaking details. Refused attempts are not logged one by one.
     if (error.status === 429) return { error: "Too many attempts. Wait a few minutes and try again." };
+    await logFailedSignIn(email, error.code ?? "invalid_credentials");
     return { error: "Incorrect email or password." };
   }
   await logEvent(supabase, "sign_in");

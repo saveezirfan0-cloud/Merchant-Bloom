@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { Alert, Card } from "@/components/ui";
 import { Logo } from "@/components/Logo";
 import { sha256 } from "@/lib/server/crypto";
+import { clientIp } from "@/lib/server/site";
 import { demoInbox } from "@/lib/server/mailer";
 import { complete, decline, sendCode, verifyCode } from "./actions";
 import { CodeStep, SignForm } from "./SignFlow";
@@ -19,7 +20,7 @@ const CLOSED: Record<string, [string, string]> = {
 export default async function SignPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params; const h = await headers();
   const admin = createAdminClient(), hash = sha256(token);
-  const { data: e } = /^[\w-]{40,50}$/.test(token) ? await admin.rpc("signer_open", { p_token_hash: hash, p_ip: (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown", p_agent: (h.get("user-agent") ?? "").slice(0, 200) }) : { data: null };
+  const { data: e } = /^[\w-]{40,50}$/.test(token) ? await admin.rpc("signer_open", { p_token_hash: hash, p_ip: clientIp(h), p_agent: (h.get("user-agent") ?? "").slice(0, 200) }) : { data: null };
   const x = e as { id: string; ref: string; status: string; title: string; email_hint: string } | null;
   const session = (await cookies()).get("mb_sign")?.value;
   const { data: doc } = x?.status === "viewed" && session ? await admin.rpc("signer_document", { p_token_hash: hash, p_session_hash: sha256(session) }) : { data: null };

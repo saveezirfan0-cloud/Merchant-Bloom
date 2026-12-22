@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import type { createClient } from "@/lib/supabase/server";
 
-type Client = Awaited<ReturnType<typeof createClient>>;
+type Client = Pick<Awaited<ReturnType<typeof createClient>>, "rpc">;
 export type AuditEvent = "sign_in" | "sign_out" | "export" | "password_changed" | "mfa_enrolled" | "mfa_removed" | "access_denied";
 
 /** Records an event for the signed-in user in the append-only audit log. Written with the service role,
@@ -19,12 +19,17 @@ export async function logEvent(supabase: Client, action: AuditEvent, details: Re
   }
 }
 
-/** Failed sign-ins have no session, so they are written with the service role (if configured). */
+/**
+ * Failed sign-ins have no session, so they are written with the service role (if configured).
+ * At most 10 per e-mail and 300 in all every 15 minutes: the log keeps everything for good, so nobody may fill it from outside.
+ */
 export async function logFailedSignIn(email: string, reason: string) {
   if (!env.hasServiceRoleKey()) return;
   try {
-    await createAdminClient().from("audit_log").insert({
-      action: "sign_in_failed", table_name: "app", record_id: null, actor_email: email.slice(0, 200),
+    const admin = createAdminClient(), who = email.slice(0, 200);
+    if (!(await allowRate(admin, `sign_in_failed:${who}`, 10, 900)) || !(await allowRate(admin, "sign_in_failed", 300, 900))) return;
+    await admin.from("audit_log").insert({
+      action: "sign_in_failed", table_name: "app", record_id: null, actor_email: who,
       new_data: { reason },
     });
   } catch {

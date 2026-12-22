@@ -27,7 +27,7 @@ Suggested minimum: 2 vCPU, 4 GB RAM, 40 GB disk, Ubuntu 24.04, with Docker insta
    docker compose up -d --build app scheduler
    ```
 4. **First owner login.** Set `.env.local` to point at your stack, then run `npm run demo:users` and change the passwords, or create one user in Supabase Studio with app_metadata `{"role":"owner"}`.
-5. **TLS.** Put Caddy or nginx in front of ports 3000 (app) and 8000 (Supabase API).
+5. **TLS.** Put Caddy or nginx on this server in front of ports 3000 (app) and 8000 (Supabase API). It is required: port 3000 answers only on the server itself, and the proxy adds the visitor's address (`X-Forwarded-For`) that the signing record keeps. With nginx, set `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
 6. **Backups.** Set `BACKUP_DATABASE_URL` in `.env`, then run `docker compose --profile backup up -d backup`. This writes a nightly dump to `./backups` and keeps 30 days (`BACKUP_KEEP_DAYS`). Set `BACKUP_PASSPHRASE` to encrypt it. Copy `./backups` off the server (rsync, S3, etc.).
 
 ## Option B: Supabase Cloud database + your server for the app

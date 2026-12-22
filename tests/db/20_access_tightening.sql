@@ -195,10 +195,8 @@ set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000002","r
 select tests.ok(tests.blocked($q$update public.profiles set must_change_password = false
                                  where id = '00000000-0000-4000-a000-000000000002'$q$),
   'Users cannot clear the flag by editing their profile directly');
-select public.password_changed();
-select tests.ok(not (select must_change_password from public.profiles where id = '00000000-0000-4000-a000-000000000002'),
-  'Changing the password clears the flag');
-select tests.ok((select count(*) from public.audit_log where action = 'password_changed') = 1, 'Password change is audited');
+select tests.ok(tests.blocked('select public.password_changed()') and (select must_change_password from public.profiles where id = '00000000-0000-4000-a000-000000000002'),
+  'Users cannot clear the flag without changing the password; the server clears it');
 rollback;
 
 \echo 'Access tightening suite passed'
