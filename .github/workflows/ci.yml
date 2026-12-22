@@ -15,6 +15,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:app
       - run: npm run test:scope
+      - run: npm run test:signing
       - run: npm run test:money
       - run: npm run build
 

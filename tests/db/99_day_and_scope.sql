@@ -285,6 +285,7 @@ create function pg_temp.env(p_title text, p_status text, p_sent timestamptz defa
 select pg_temp.env('exp', 'expired', now()) as e_exp, pg_temp.env('und', 'undelivered', now()) as e_und, pg_temp.env('sta', 'sent', now() - interval '30 days') as e_sta, pg_temp.env('ren', 'completed', now() - interval '300 days', current_date + 5) as e_ren, pg_temp.env('one', 'ready') as e_one, pg_temp.env('two', 'ready') as e_two \gset
 insert into public.ds_documents (envelope_id, position, template_id, title) select e, 1, :'tpl', 'D' from unnest(array[:'e_one', :'e_two']::uuid[]) e;
 insert into public.ds_recipients (envelope_id, position, name, email) select e, 1, 'Olga Owner', 'olga@example.com' from unnest(array[:'e_one', :'e_two']::uuid[]) e;
+insert into public.ds_parts (id, envelope_id, position, documents, status, external_id, sent_at, completed_at) select id, id, 1, '{1}', status, external_id, sent_at, completed_at from public.ds_envelopes where external_id like 'x-%';
 select public.run_work_monitors() \g /dev/null
 select public.run_work_monitors() \g /dev/null
 select tests.ok((select count(*) from public.follow_ups f join public.tasks t on t.id = f.task_id and t.protected where f.issue_key in ('sign:' || :'e_exp' || ':expired', 'sign:' || :'e_und' || ':undelivered', 'sign:' || :'e_sta' || ':stalled')) = 3, 'Expired, not delivered and stalled are one protected task each, also after a second run');

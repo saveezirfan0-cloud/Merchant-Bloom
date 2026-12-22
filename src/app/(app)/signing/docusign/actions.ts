@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { type FormState, badNumber, num, opt, revalidate, rows, rpc, str } from "@/lib/form";
 import { splitLink } from "@/lib/links";
-import { docusign, docusignReady, sendEnvelope } from "@/lib/server/docusign";
+import { applyChange, docusignReady, resendPackage, sendEnvelope, voidPackage } from "@/lib/server/docusign";
 
 const here = (id: string) => ["/signing/docusign", `/signing/docusign/${id}`];
 
@@ -14,7 +14,7 @@ export async function savePackage(id: string | null, templates: string[], _p: Fo
   await requireRole("owner", "staff");
   const { kind, id: linkId } = splitLink(str(fd, "link"));
   const documents = templates.map((template_id, i) => ({ template_id, title: str(fd, `title:${i}`, 200), prefill: Object.fromEntries([...fd.keys()].filter((k) => k.startsWith(`d:${i}:`)).map((k) => [k.slice(`d:${i}:`.length), str(fd, k, 500)]).filter(([, v]) => v)) }));
-  const recipients = rows(fd, "recipients").filter((r) => r.name || r.email).map((r) => ({ name: String(r.name), email: String(r.email), role: String(r.role), routing: String(r.routing || "1") }));
+  const recipients = rows(fd, "recipients").filter((r) => r.name || r.email).map((r) => ({ name: String(r.name), email: String(r.email), role: String(r.role), routing: String(r.routing || "1"), ...(templates.length > 1 ? { documents: templates.flatMap((_t, i) => (r[`sees${i + 1}`] ? [i + 1] : [])) } : {}) }));
   const r = await rpc("ds_save", { p: { id: id ?? "", title: str(fd, "title", 100), link_kind: kind, link_id: linkId, message: str(fd, "message", 1000), expires_on: str(fd, "expires_on"), remind_days: str(fd, "remind_days"), renews_on: str(fd, "renews_on"), replaces_id: str(fd, "replaces_id"), documents, recipients } }, "Saved.", ["/signing/docusign"]);
   if (r.error) return r;
   redirect(`/signing/docusign/${r.data}`);
@@ -44,16 +44,28 @@ export async function changeSent(id: string, _p: FormState, fd: FormData): Promi
   const action = str(fd, "action") === "void" ? "void" : "resend", reason = str(fd, "reason", 200);
   const r = await rpc("ds_authorize", { p_id: id, p_action: action, p_reason: reason }, "ok", here(id));
   if (r.error) return r;
-  const a = r.data as { external_id: string; environment: string }, admin = createAdminClient();
-  const { data: set } = await admin.from("ds_settings").select("account_ref").single();
-  try {
-    const ds = docusign(a.environment, set?.account_ref ?? "");
-    if (action === "void") await ds.void(a.external_id, reason); else await ds.resend(a.external_id);
-    const { error } = await admin.rpc("ds_event", { p_external: a.external_id, p_account: set?.account_ref, p_environment: a.environment, p_key: `${action}:${new Date().toISOString()}`, p_event: action === "void" ? "voided" : "sent", p_at: new Date().toISOString(), p_recipient: null, p_detail: reason || null });
-    if (error) throw new Error(error.message);
-  } catch (e) { return { error: `${e instanceof Error ? e.message : "DocuSign did not answer."} The hourly check will read the real state.` }; }
+  const done = await (action === "void" ? voidPackage(createAdminClient(), id) : resendPackage(createAdminClient(), id, reason));
   revalidate(...here(id));
-  return { ok: action === "void" ? "Voided. The signers are told why." : "Sent again to whoever has not signed." };
+  return done.ok ? { ok: done.message } : { error: done.message };
+}
+/** Corrects a person or the expiry date of a request that is out. The database decides whether it needs approval first. */
+export async function correctSent(id: string, position: number | null, _p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner", "staff");
+  if (!docusignReady() || !env.hasServiceRoleKey()) return { error: "DocuSign is not connected yet. Nothing was changed." };
+  const change = position === null ? { kind: "expiry", expires_on: str(fd, "expires_on") } : { kind: "person", position, name: str(fd, "name", 100), email: str(fd, "email", 200) };
+  return carryOut(id, await rpc("ds_change", { p_id: id, p: { ...change, reason: str(fd, "reason", 200) } }, "The designated owner has been asked to approve the correction.", here(id)));
+}
+export async function decideCorrection(id: string, change: number, ok: boolean, _p: FormState): Promise<FormState> {
+  await requireRole("owner", "staff");
+  if (ok && (!docusignReady() || !env.hasServiceRoleKey())) return { error: "DocuSign is not connected yet. Nothing was changed." };
+  return carryOut(id, await rpc("ds_decide_change", { p_change: change, p_ok: ok }, "The correction was dropped.", here(id)));
+}
+async function carryOut(id: string, r: FormState): Promise<FormState> {
+  const a = r.data as { go: boolean; id: number } | undefined;
+  if (r.error || !a?.go) return r;
+  const done = await applyChange(createAdminClient(), a.id);
+  revalidate(...here(id));
+  return done.ok ? { ok: done.message } : { error: done.message };
 }
 export async function saveDsTemplate(_p: FormState, fd: FormData): Promise<FormState> {
   await requirePrivateOwner();
