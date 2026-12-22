@@ -88,12 +88,12 @@ select tests.ok((public.allocate_period(:'alpha', '2026-12-01') ->> 'lines_alloc
 -- ===========================================================================
 \echo '--- File 05: deposits close the gap from $5 to zero ---'
 set local request.jwt.claims = :'staff';
-select public.import_deposits('Alpha', '[{"period":"2026-11-01","reference":"D1","amount":235}]', '05_bank.csv') \g /dev/null
+select public.import_deposits('Alpha', '[{"period":"2026-11-01","reference":"D1","amount":235,"received_on":"2026-12-05"}]', '05_bank.csv') \g /dev/null
 select tests.ok((public.reconciliation(:'alpha', '2026-11-01') ->> 'deposit_gap')::numeric = 5
             and (public.reconciliation(:'alpha', '2026-11-01') ->> 'expected')::numeric = 240, 'After D1 the gap is $5 (expected $240)');
-select public.import_deposits('Alpha', '[{"period":"2026-11-01","reference":"D2","amount":5}]', '05_bank.csv') \g /dev/null
+select public.import_deposits('Alpha', '[{"period":"2026-11-01","reference":"D2","amount":5,"received_on":"2026-12-06"}]', '05_bank.csv') \g /dev/null
 select tests.ok((public.reconciliation(:'alpha', '2026-11-01') ->> 'deposit_gap')::numeric = 0, 'After D2 the gap is zero');
-select tests.ok((public.import_deposits('Alpha', '[{"period":"2026-11-01","reference":"D1","amount":235}]') ->> 'duplicates')::int = 1
+select tests.ok((public.import_deposits('Alpha', '[{"period":"2026-11-01","reference":"D1","amount":235,"received_on":"2026-12-05"}]') ->> 'duplicates')::int = 1
             and (public.reconciliation(:'alpha', '2026-11-01') ->> 'deposited')::numeric = 240, 'Replaying a deposit adds nothing');
 
 -- ===========================================================================
