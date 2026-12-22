@@ -2,6 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { env } from "@/lib/env";
 import { loadSession } from "@/lib/auth";
 import { logEvent } from "@/lib/audit";
 import { passwordProblem } from "@/lib/password";
@@ -16,10 +18,16 @@ export async function changePassword(_prev: PwState, fd: FormData): Promise<PwSt
   const confirm = String(fd.get("confirm") ?? "");
   const bad = passwordProblem(password, confirm, s.email);
   if (bad) return { error: bad };
+  if (s.needsPasswordChange && !env.hasServiceRoleKey()) return { error: "SUPABASE_SERVICE_ROLE_KEY is not configured on the server." };
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { error: error.message };
-  await supabase.rpc("password_changed");
+  // Only the server clears the mark, and only after the password really changed.
+  if (s.needsPasswordChange) {
+    const { error: e } = await createAdminClient().from("profiles").update({ must_change_password: false }).eq("id", s.userId);
+    if (e) return { error: "The password was changed, but the page could not go on. Sign in again." };
+  }
+  await logEvent(supabase, "password_changed");
   revalidatePath("/account");
   if (s.needsPasswordChange) redirect(s.needsMfa ? "/account?required=mfa" : "/dashboard");
   return { ok: "Password updated." };

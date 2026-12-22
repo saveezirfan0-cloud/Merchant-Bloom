@@ -139,7 +139,7 @@ export function toCsv(headers: string[], rows: (string | number | null | undefin
     const s = String(v);
     // Neutralise spreadsheet formula injection in exported text.
     const safe = /^[=+\-@\t\r]/.test(s) && Number.isNaN(Number(s)) ? `'${s}` : s;
-    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+    return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
   return [headers, ...rows].map((r) => r.map(esc).join(",")).join("\n") + "\n";
 }
