@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test:db": "bash tests/db/run.sh",
     "test:connectors": "tsx --conditions=react-server tests/connectors.mts",
+    "test:scope": "tsx --conditions=react-server tests/scope.mts",
     "test:e2e": "node tests/e2e/walkthrough.mjs",
     "test:e2e:mfa": "node tests/e2e/mfa.mjs",
     "verify:isolation": "tsx scripts/verify-isolation.ts",

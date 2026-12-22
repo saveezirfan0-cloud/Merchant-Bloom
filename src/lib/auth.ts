@@ -99,7 +99,7 @@ export async function requirePrivateOwner(): Promise<Session> {
 }
 
 /** Writes a refused page to the audit log. The path is set by the middleware, without its query. */
-async function logDenied(reason: string) {
+export async function logDenied(reason: string) {
   try { await (await createClient()).rpc("log_event", { p_action: "access_denied", p_details: { path: (await headers()).get("x-path") ?? "unknown", reason } }); } catch { /* auditing must never break the page */ }
 }
 /** A record that is not there, or is not theirs. The answer is the same either way; the attempt is logged. */

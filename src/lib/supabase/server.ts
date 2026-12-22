@@ -1,7 +1,8 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { env } from "@/lib/env";
+import { watched } from "@/lib/refusals";
 
 /**
  * Supabase client bound to the signed-in user's session.
@@ -9,8 +10,10 @@ import { env } from "@/lib/env";
  * partner can never read another partner's data — whatever URL they open.
  */
 export async function createClient() {
-  const cookieStore = await cookies();
+  const cookieStore = await cookies(), route = (await headers()).get("x-path") ?? "unknown";
   return createServerClient(env.supabaseUrl(), env.supabaseAnonKey(), {
+    // The database notes this page in the history of a task.
+    global: { headers: { "x-route": route }, fetch: watched(route) },
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (toSet) => {

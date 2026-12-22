@@ -75,7 +75,11 @@ export async function importResiduals(_prev: ImportState, formData: FormData): P
       ...(text.length <= 2_000_000 ? { original: text } : {}),
     },
   });
-  if (error) return { error: error.message, fileName: file.name };
+  if (error) {
+    // The designated owner hears that a file came in from a processor nobody registered. Its rows are not kept.
+    if (error.message.startsWith("Unknown processor")) await supabase.rpc("report_refused_file", { p_file_name: file.name, p_headers: parsed.headers, p_processor: processor });
+    return { error: error.message, fileName: file.name };
+  }
 
   revalidatePath("/imports");
   revalidatePath("/residuals");
@@ -141,4 +145,9 @@ export async function approveLayout(processorId: string, headers: string[], _p: 
   await requireRole("owner");
   return rpc("approve_layout", { p_processor_id: processorId, p_headers: headers, p_mapping: {}, p_amount_unit: str(fd, "amount_unit") || "dollars", p_note: str(fd, "note", 500) },
     (v) => `Mapping version ${v} approved. Re-import the file.`, ["/imports", "/exceptions"]);
+}
+
+export async function closeRefusedFile(id: number, _p: FormState): Promise<FormState> {
+  await requireRole("owner");
+  return rpc("close_refused_file", { p_id: id }, "Closed.", ["/imports"]);
 }
