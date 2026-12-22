@@ -16,21 +16,25 @@ import type { ProposedTask } from "@/lib/voice";
 export const metadata: Metadata = { title: "My day" };
 const time = (v: string) => new Date(v).toLocaleTimeString("en-US", { timeStyle: "short", timeZone: "America/New_York" });
 
+type Line = { title: string; detail: string; href: string };
+const DIGEST = [["unassigned", "Applications without an owner"], ["overdue", "Overdue"], ["stale", "Processor files that are late"], ["jobs", "Background jobs"], ["changed", "Changed in the last 24 hours"]] as const;
+
 export default async function MyDay() {
   const s = await requireRole("owner", "staff");
   const sb = await createClient();
   const now = new Date();
-  const [{ data: alerts }, { data: tasks }, { data: meetings }, { data: cases }, { data: prefs }, { data: notes }, { data: cal }, people] = await Promise.all([
+  const [{ data: alerts }, { data: tasks }, { data: meetings }, { data: cases }, { data: prefs }, { data: notes }, { data: cal }, people, { data: dg }] = await Promise.all([
     sb.from("alerts").select("id, title, detail, severity, href, created_at").is("read_at", null).is("resolved_at", null).order("severity").order("id", { ascending: false }).limit(20),
-    sb.from("tasks").select("id, title, due_on, recurrence").eq("assigned_to", s.userId).eq("status", "open").order("due_on", { nullsFirst: false }).limit(100),
+    sb.from("tasks").select("id, title, due_on, recurrence, protected").eq("assigned_to", s.userId).eq("status", "open").order("due_on", { nullsFirst: false }).limit(100),
     sb.from("meetings").select("id, title, with_name, location, starts_at, status, outcome").eq("owner_id", s.userId).in("status", ["scheduled", "held"])
       .gte("starts_at", new Date(now.getTime() - 14 * 86_400_000).toISOString()).lte("starts_at", new Date(now.getTime() + 2 * 86_400_000).toISOString()).order("starts_at"),
     sb.from("cases").select("id, ref, subject, due_at, priority").eq("assigned_to", s.userId).in("status", ["open", "waiting"]).order("due_at").limit(20),
     sb.from("reminder_prefs").select("*").maybeSingle(),
     sb.from("voice_notes").select("id, transcript, proposed").eq("status", "proposed").order("id", { ascending: false }).limit(5),
     sb.from("calendar_links").select("import_url, last_sync_at, last_error, feed_hash").maybeSingle(),
-    team(),
+    team(), sb.rpc("morning_digest"),
   ]);
+  const digest = dg as Record<string, Line[]> | null;
   const t0 = today(), dayOf = (v: string) => new Date(v).toLocaleDateString("sv-SE", { timeZone: "America/New_York" });
   const due = (tasks ?? []).filter((t) => t.due_on && t.due_on <= t0), later = (tasks ?? []).filter((t) => !t.due_on || t.due_on > t0).slice(0, 8);
   const agenda = (meetings ?? []).filter((m) => dayOf(m.starts_at) === t0);
@@ -55,11 +59,12 @@ export default async function MyDay() {
                 <form action={async () => { "use server"; await readAlert(a.id); }}><button className={button("ghost", "px-2 py-1 text-xs")}>Mark read</button></form>
               </li>))}</ul></Card>
           )}
+          {digest && <Card title="Morning summary" description={`As of ${dateTime(digest.as_of as unknown as string)}. The same summary is sent by e-mail.`}>{DIGEST.every(([k]) => !digest[k]?.length) ? <p className="text-sm text-slate-500">Nothing is waiting.</p> : <div className="grid gap-5 sm:grid-cols-2">{DIGEST.filter(([k]) => digest[k]?.length).map(([k, l]) => <section key={k}><h3 className="text-xs font-semibold text-slate-600">{l} ({digest[k].length})</h3><ul className="mt-1 space-y-1 text-sm">{digest[k].slice(0, 6).map((x, i) => <li key={i}><TextLink href={x.href}>{x.title}</TextLink><Muted>{x.detail}</Muted></li>)}</ul></section>)}</div>}</Card>}
           <Card title="Today" padded={false}>
             {!agenda.length && !due.length ? <EmptyState title="Nothing due today" /> : (
               <ul className="divide-y divide-slate-100">
                 {agenda.map((m) => <li key={m.id} className="flex gap-4 px-5 py-3 text-sm"><span className="w-20 shrink-0 tabular-nums text-slate-500">{time(m.starts_at)}</span><div><TextLink href="/meetings">{m.title}</TextLink><Muted>{[m.with_name, m.location].filter(Boolean).join(" · ")}</Muted></div></li>)}
-                {due.map((t) => <li key={t.id} className="flex items-center justify-between gap-4 px-5 py-3 text-sm"><div><span className="text-slate-900">{t.title}</span> {t.recurrence !== "none" && <Badge>{t.recurrence}</Badge>}<div className={cx("text-xs", t.due_on! < t0 ? "text-rose-600" : "text-slate-500")}>Due {dateOnly(t.due_on)}</div></div><ActionForm action={setTaskStatus.bind(null, t.id, "done")} submit="Done" variant="secondary" /></li>)}
+                {due.map((t) => <li key={t.id} className="flex items-center justify-between gap-4 px-5 py-3 text-sm"><div><TextLink href={`/tasks/${t.id}`}>{t.title}</TextLink> {t.recurrence !== "none" && <Badge>{t.recurrence}</Badge>}<div className={cx("text-xs", t.due_on! < t0 ? "text-rose-600" : "text-slate-500")}>Due {dateOnly(t.due_on)}</div></div>{!t.protected ? <ActionForm action={setTaskStatus.bind(null, t.id, "done")} submit="Done" variant="secondary" /> : <TextLink href={`/tasks/${t.id}`}>Open</TextLink>}</li>)}
               </ul>)}
           </Card>
           {!!unrecorded.length && <Card title="Meetings without an outcome" padded={false}><ul className="divide-y divide-slate-100">{unrecorded.map((m) => <li key={m.id} className="px-5 py-3 text-sm"><TextLink href="/meetings">{m.title}</TextLink><Muted>{dateTime(m.starts_at)}</Muted></li>)}</ul></Card>}

@@ -25,7 +25,7 @@ set local request.jwt.claims = :'iso_old';
 select tests.ok((select count(*) from public.merchants) = 0 and (select count(*) from public.residual_lines) = 0 and (select count(*) from public.iso_partners) = 0, 'The old ISO token reads nothing');
 set local request.jwt.claims = :'staff_new';
 select tests.ok(public.is_staff() and (select count(*) from public.merchants) > 0, 'Signing in again works');
-\echo --- Only the owner's close action can close a partner [U60-07] ---
+\echo --- Only the owners own close action can close a partner [U60-07] ---
 select id as iso from public.iso_partners order by name limit 1 \gset
 insert into public.partner_details (partner_id, partner_kind, phone) values (:'iso', 'iso', '555-0100');
 update public.partner_details set phone = '555-0101' where partner_id = :'iso';

@@ -1,4 +1,5 @@
 import { PartyDocs } from "@/components/PartyDocs";
+import { People } from "@/components/People";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
@@ -18,13 +19,14 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const supabase = await createClient();
   const { data: lead } = await supabase.from("leads").select("*").eq("id", id).maybeSingle();
   if (!lead) notFound();
-  const [{ data: events }, { data: claims }, { data: refs }, { data: staff }, { data: procs }, { data: tasks }, { data: proc }] = await Promise.all([
+  const [{ data: events }, { data: claims }, { data: refs }, { data: staff }, { data: procs }, { data: tasks }, { data: apps }, { data: proc }] = await Promise.all([
     supabase.from("lead_stage_events").select("*").eq("lead_id", id).order("id", { ascending: false }),
     supabase.from("referral_claims").select("*").eq("lead_id", id).order("id"),
     supabase.from("referral_partners").select("id, name, code").order("name"),
     supabase.from("profiles").select("id, full_name, email").in("role", ["owner", "staff"]),
     supabase.from("processors").select("id, name").order("name"),
     supabase.from("tasks").select("id, title, due_on, status, assigned_to").eq("lead_id", id).order("due_on"),
+    supabase.from("applications").select("id, ref, status").eq("lead_id", id).order("created_at", { ascending: false }),
     lead.processor_id ? supabase.from("processors").select("name").eq("id", lead.processor_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const people = (staff ?? []) as { id: string; full_name: string | null; email: string }[];
@@ -80,6 +82,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           </Card>
         </div>
         <div className="space-y-6">
+          <Card title="Applications">{apps?.length ? <ul className="space-y-1 text-sm">{apps.map((a) => <li key={a.id}><TextLink href={`/applications/${a.id}`}>{a.ref}</TextLink> <Badge>{a.status.replaceAll("_", " ")}</Badge></li>)}</ul> : <p className="text-sm text-slate-500">None yet. <TextLink href={`/applications?lead=${id}`}>Start one</TextLink> when the lead is ready to apply.</p>}</Card>
+          <People kind="lead" id={id} />
           <Card title="Move stage">
             <ActionForm action={moveStage.bind(null, id)} submit="Move">
               <select name="stage" className={input} defaultValue="">
