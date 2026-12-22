@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
-import { type FormState, num, opt, revalidate, rpc, str } from "@/lib/form";
+import { type FormState, num, opt, revalidate, rows, rpc, str } from "@/lib/form";
 import { localToIso, thisMonth } from "@/lib/time";
 import { allowRate } from "@/lib/audit";
 import { aiConfig, draftReply, templateDraft, worstCase, type Fact } from "@/lib/server/ai";
@@ -14,14 +14,29 @@ const both = (id: string) => ["/cases", `/cases/${id}`, "/my-day"];
 
 export async function createCase(_p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner", "staff");
-  const { data, error } = await (await createClient()).from("cases").insert({
-    kind: str(fd, "kind") || "support", subject: str(fd, "subject", 300), description: opt(fd, "description", 5000), merchant_id: opt(fd, "merchant_id"), priority: str(fd, "priority") || "normal",
-    assigned_to: opt(fd, "assigned_to"), backup_to: opt(fd, "backup_to"), due_at: localToIso(str(fd, "due_at")),
-    dispute_ref: opt(fd, "dispute_ref", 100), dispute_reason: opt(fd, "dispute_reason", 300), dispute_amount: num(fd, "dispute_amount"),
-  }).select("id").single();
-  if (error) return { error: error.message };
-  revalidate("/cases", "/my-day");
-  redirect(`/cases/${data.id}`);
+  const p = { ...Object.fromEntries(["type_code", "subject", "description", "merchant_id", "application_id", "assigned_to", "backup_to", "priority", "template_id", "choice_reason", "open_key"].map((k) => [k, str(fd, k, 5000)])), due_at: localToIso(str(fd, "due_at")) ?? "" };
+  const r = await rpc("open_case", { p }, "Opened.", ["/cases", "/my-day"]);
+  if (r.error) return r;
+  redirect(`/cases/${r.data}`);
+}
+/** One step of a case: tick a check, attach a document, assign, finish, or (owner) allow an exception or reopen. */
+export async function caseStep(taskId: number, caseId: string, action: string, _p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner", "staff");
+  return rpc("case_step", { p_task: taskId, p_action: action, p_value: opt(fd, "value", 1000) }, { done: "Step finished.", attach: "Document attached.", assign: "Assigned.", exception: "Exception recorded.", reopen: "Reopened." }[action] ?? "Saved.", both(caseId));
+}
+export async function saveTemplate(_p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner");
+  const tasks = rows(fd, "tasks").filter((r) => String(r.title ?? "").trim()).map((r) => ({ title: String(r.title).trim(), department: String(r.department ?? ""), instructions: String(r.instructions ?? ""), days: String(r.days ?? "").trim(), required: Boolean(r.required), attachment: Boolean(r.attachment),
+    checks: String(r.checks ?? "").split(";").map((c) => c.trim()).filter(Boolean).map((c) => { const optional = c.endsWith("?"), [a, b] = c.replace(/\?$/, "").split(":"); return { section: b ? a.trim() : "", label: (b ?? a).trim(), required: !optional }; }) }));
+  return rpc("save_case_template", { p: { type_code: str(fd, "type_code"), program_id: str(fd, "program_id"), name: str(fd, "name", 160), description: str(fd, "description", 1000), is_default: fd.get("is_default") === "on", tasks } }, "Saved as a new version. Open cases keep the steps they started with.", ["/cases/templates"]);
+}
+export async function addCaseType(_p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner");
+  const label = str(fd, "label", 80);
+  const { error } = await (await createClient()).from("case_types").insert({ code: label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""), label, category: str(fd, "category", 60) || "Other", department: opt(fd, "department", 60), description: opt(fd, "description", 300), case_kind: str(fd, "case_kind") || "support" });
+  if (error) return { error: error.code === "23505" ? "That case type exists." : error.message };
+  revalidate("/cases/templates");
+  return { ok: "Added." };
 }
 
 export async function updateCase(id: string, _p: FormState, fd: FormData): Promise<FormState> {

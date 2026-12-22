@@ -70,6 +70,11 @@ async function main() {
       is_designated_owner: u.email === "owner.demo@example.com",
     });
     if (profErr) throw profErr;
+    if (u.role === "staff") {
+      const { data: grants } = await admin.rpc("standard_grants");
+      const { error } = await admin.rpc("set_module_grants", { p_profile: id, p_grants: grants, p_reason: "Demo login" });
+      if (error) throw error;
+    }
     console.log(`✓ ${u.role.padEnd(8)} ${u.email}`);
   }
   console.log(`\nDemo password for all accounts: ${password}`);

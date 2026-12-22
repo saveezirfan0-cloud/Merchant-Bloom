@@ -11,12 +11,13 @@ import { isoToLocal } from "@/lib/time";
 import { accountOptions, team } from "@/lib/people";
 import { lookupReady } from "@/lib/server/lookup";
 import type { Fact } from "@/lib/server/ai";
+import { CaseSteps } from "./CaseSteps";
 import { addNote, confirmIdentity, decideDraft, lookup, makeDraft, updateCase } from "../actions";
 
 export const metadata: Metadata = { title: "Case" };
 
 export default async function CasePage({ params }: { params: Promise<{ id: string }> }) {
-  await requireRole("owner", "staff");
+  const me = await requireRole("owner", "staff");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const sb = await createClient();
@@ -38,7 +39,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   return (
     <>
       <PageHeader eyebrow={<TextLink href="/cases">Cases</TextLink>} title={c.subject}
-        description={<>{c.ref} · {words(c.kind)} · opened {dateTime(c.created_at)}{m && <> · <TextLink href={`/merchants/${m.id}`}>{m.dba_name} ({m.mid})</TextLink></>}</>}
+        description={<>{c.ref} · {words(c.kind)} · opened {dateTime(c.created_at)}{m && <> · <TextLink href={`/merchants/${m.id}`}>{m.dba_name} ({m.mid})</TextLink></>}{c.application_id && <> · <TextLink href={`/applications/${c.application_id}`}>application</TextLink></>}</>}
         actions={<><Badge tone={c.status === "open" ? "blue" : c.status === "waiting" ? "amber" : "green"}>{c.status}</Badge>{c.private && <Badge tone="violet">Private</Badge>}</>} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -50,6 +51,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
             {c.description && <p className="whitespace-pre-wrap text-slate-700">{c.description}</p>}
             {(mail ?? []).map((x) => <div key={x.id} className="rounded-lg border border-slate-200 p-3"><div className="flex flex-wrap justify-between gap-2"><span className="font-medium text-slate-900">{x.from_name || x.from_email}</span><Badge tone={x.match_status === "matched" ? "green" : "amber"}>{x.match_status === "matched" ? "sender verified" : x.match_status}</Badge></div><Muted>{x.from_email} · {dateTime(x.received_at)}</Muted><p className="mt-2 whitespace-pre-wrap break-words text-slate-700">{x.body}</p></div>)}
           </div></Card>}
+          <CaseSteps caseId={id} merchantId={c.merchant_id} closed={["resolved", "closed"].includes(c.status)} choice={c.template_choice} isOwner={me.isOwner} />
           <Card title="Reply draft" description="Built from dated records. A person checks and sends it; the CRM never does." action={<ActionForm action={makeDraft.bind(null, id)} submit="Write a draft" variant="secondary" resetOnOk={false} />}>
             {f?.blocked && <Alert tone="amber">{f.blocked}</Alert>}
             {!!f?.facts?.length && <ul className="mb-4 space-y-1 text-sm">{f.facts.map((x, i) => <li key={i}><span className="text-slate-500">{x.label}:</span> <span className="font-medium text-slate-900">{x.value}</span> <span className="text-xs text-slate-400">{x.source}, {dateTime(x.as_of)}</span></li>)}</ul>}

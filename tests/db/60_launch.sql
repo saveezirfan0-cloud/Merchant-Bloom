@@ -22,6 +22,7 @@ insert into auth.users (id, email, raw_app_meta_data) values
   ('00000000-0000-4000-a000-000000000006', 'cpa@example.com', '{"role":"cpa","full_name":"Casey CPA"}'),
   ('00000000-0000-4000-a000-000000000007', 'staff2@example.com', '{"role":"staff","full_name":"Toni Two"}');
 update public.profiles set is_designated_owner = true where id = :'u_owner';
+select public.set_module_grants(:'u_staff2', public.standard_grants(), 'Test setup');
 insert into public.processors (name, visibility) values ('LaunchPay', 'open'), ('Hidden Rail', 'locked');
 select id as lp from public.processors where name = 'LaunchPay' \gset
 select id as hr from public.processors where name = 'Hidden Rail' \gset

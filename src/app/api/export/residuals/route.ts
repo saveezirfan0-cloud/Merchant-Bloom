@@ -9,7 +9,7 @@ import type { ResidualRow } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const ctx = await exportContext();
+  const ctx = await exportContext(["owner", "iso"], "residuals");
   if ("error" in ctx) return ctx.error;
   const { supabase, profile } = ctx;
   const staff = profile.role === "owner" || profile.role === "staff";

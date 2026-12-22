@@ -54,6 +54,12 @@ export type Merchant = {
   restricted?: boolean;
   referral_partner_id?: string | null;
   originated_by?: string | null;
+  merged_into: string | null;
+  closed_on: string | null;
+  suspended_on: string | null;
+  live_since: string | null;
+  legal_entity_id: string | null;
+  site_id: string | null;
   created_at: string;
   updated_at: string;
 };

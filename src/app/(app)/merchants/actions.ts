@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { type FormState as Result, opt, rpc, str } from "@/lib/form";
 
 export type FormState = { error?: string; fieldErrors?: Record<string, string> };
 
@@ -158,16 +159,13 @@ export async function cancelMerchantChange(requestId: number, merchantId: string
   refreshMerchant(merchantId);
 }
 
-/** Owner only. Merchants with any residual history can never be deleted (the database refuses too). */
-export async function deleteMerchant(id: string, _prev: ChangeState, fd: FormData): Promise<ChangeState> {
-  await requireRole("owner");
-  if (fd.get("confirm") !== "DELETE") return { error: "Type DELETE to confirm." };
-  const supabase = await createClient();
-  const { count } = await supabase.from("residual_lines").select("id", { count: "exact", head: true }).eq("merchant_id", id);
-  if ((count ?? 0) > 0) return { error: "This merchant has residual history, so it can't be deleted. Set its status to Closed instead." };
-  const { data, error } = await supabase.from("merchants").delete().eq("id", id).select("id");
-  if (error) return { error: error.code === "23503" ? "This merchant has history and can't be deleted. Set its status to Closed instead." : error.message };
-  if (!data?.length) return { error: "Not permitted" };
-  revalidatePath("/merchants");
-  redirect("/merchants");
+/** An account is closed, never deleted: its history stays. */
+export async function setAccountState(id: string, _p: Result, fd: FormData): Promise<Result> {
+  await requireRole("owner", "staff");
+  const event = str(fd, "event");
+  return rpc("set_account_state", { p_merchant: id, p_event: event, p_on: opt(fd, "on"), p_reason: str(fd, "reason", 500) }, `Recorded: ${event}.`, [`/merchants/${id}`, "/merchants", "/applications"]);
+}
+export async function recordMilestone(id: string, _p: Result, fd: FormData): Promise<Result> {
+  await requireRole("owner", "staff");
+  return rpc("record_milestone", { p_merchant: id, p_kind: str(fd, "kind"), p_on: opt(fd, "on"), p_source: str(fd, "source", 300) }, "Recorded with its source.", [`/merchants/${id}`, "/merchants", "/applications", "/opportunities"]);
 }

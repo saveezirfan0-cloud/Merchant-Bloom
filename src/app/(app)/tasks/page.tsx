@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, EmptyState, PageHeader, TextLink, cx, input, label, table } from "@/components/ui";
-import { dateOnly } from "@/lib/format";
+import { dateOnly, dateTime } from "@/lib/format";
 import { createTask, setTaskStatus } from "./actions";
 
 export const metadata: Metadata = { title: "Tasks" };
@@ -12,7 +12,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const s = await requireRole("owner", "staff");
   const sp = await searchParams;
   const supabase = await createClient();
-  let q = supabase.from("tasks").select("id, title, details, assigned_to, backup_to, due_on, status, recurrence, lead_id, merchant_id, sanitized, neutral_ref")
+  let q = supabase.from("tasks").select("id, title, details, assigned_to, backup_to, due_on, status, recurrence, lead_id, merchant_id, sanitized, neutral_ref, protected, work_state, due_at")
     .order("status").order("due_on", { ascending: true, nullsFirst: false }).limit(500);
   if (!sp.all) q = q.or(`assigned_to.eq.${s.userId},backup_to.eq.${s.userId}`);
   const [{ data }, { data: staff }, { data: programs }] = await Promise.all([
@@ -23,7 +23,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const people = (staff ?? []) as { id: string; full_name: string | null; email: string }[];
   const person = (id: string | null) => people.find((p) => p.id === id)?.full_name ?? "—";
   const today = new Date().toISOString().slice(0, 10);
-  type Task = { id: string; title: string; details: string | null; assigned_to: string | null; backup_to: string | null; due_on: string | null; recurrence: string; status: string; lead_id: string | null; merchant_id: string | null; sanitized: boolean; neutral_ref: string | null };
+  type Task = { id: string; title: string; details: string | null; assigned_to: string | null; backup_to: string | null; due_on: string | null; recurrence: string; status: string; lead_id: string | null; merchant_id: string | null; sanitized: boolean; neutral_ref: string | null; protected: boolean; work_state: string | null; due_at: string | null };
 
   return (
     <>
@@ -37,17 +37,18 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
               <tbody>{(data as Task[]).map((t) => (
                 <tr key={t.id} className={table.row}>
                   <td className={table.td + " whitespace-normal"}>
-                    <div className={cx(t.status !== "open" && "text-slate-400 line-through")}>{t.title}</div>
+                    <TextLink href={`/tasks/${t.id}`} className={cx(t.status !== "open" && "!text-slate-400 line-through")}>{t.title}</TextLink>
                     <div className="text-xs text-slate-400">
                       {t.sanitized ? <Badge tone="violet">{t.neutral_ref}</Badge> : null}
+                      {t.protected && <Badge tone="blue">assignment, {(t.work_state ?? "assigned").replace("_", " ")}</Badge>}
                       {t.recurrence !== "none" && <Badge>{t.recurrence}</Badge>}
                       {t.lead_id && <TextLink href={`/leads/${t.lead_id}`}>Lead</TextLink>}
                       {t.merchant_id && <TextLink href={`/merchants/${t.merchant_id}`}>Account</TextLink>}
                     </div>
                   </td>
                   <td className={table.td}>{person(t.assigned_to)}{t.backup_to && <div className="text-xs text-slate-400">backup {person(t.backup_to)}</div>}</td>
-                  <td className={cx(table.td, t.status === "open" && t.due_on && t.due_on < today && "text-rose-600")}>{dateOnly(t.due_on)}</td>
-                  <td className={table.td}>{t.status === "open"
+                  <td className={cx(table.td, t.status === "open" && t.due_on && t.due_on < today && "text-rose-600")}>{t.due_at ? dateTime(t.due_at) : dateOnly(t.due_on)}</td>
+                  <td className={table.td}>{t.status === "open" && t.protected ? <TextLink href={`/tasks/${t.id}`}>Open</TextLink> : t.status === "open"
                     ? <ActionForm action={setTaskStatus.bind(null, t.id, "done")} submit="Done" variant="secondary" />
                     : <Badge tone={t.status === "done" ? "green" : "gray"}>{t.status}</Badge>}</td>
                 </tr>))}
@@ -62,6 +63,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             <div><label className={label}>Assignee</label><select name="assigned_to" defaultValue={s.userId} className={input}>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></div>
             <div><label className={label}>Backup</label><select name="backup_to" className={input}><option value="">—</option>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></div>
             <div><label className={label}>Due</label><input type="date" name="due_on" className={input} /></div>
+            <div><label className={label}>Exact deadline (Eastern, optional)</label><input type="datetime-local" name="due_at" aria-label="Exact deadline" className={input} />{s.isOwner && <p className="mt-1 text-xs text-slate-500">Work you give to someone else becomes an assignment: they hand it in, you accept it, and only you can move the deadline.</p>}</div>
             <div><label className={label}>Repeats</label><select name="recurrence" className={input}><option value="none">Never</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select><p className="mt-1 text-xs text-slate-500">A repeating task needs a due date. Finishing it creates the next one.</p></div>
             {s.isPrivateOwner && (programs ?? []).length > 0 && (
               <fieldset className="rounded-lg border border-violet-200 p-3">

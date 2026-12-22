@@ -18,7 +18,7 @@ About 15 minutes.
 cp .env.example .env.local   # paste URL + keys
 npm install
 npm run demo:users           # 7 demo logins (password BloomDemo!2026)
-# then run supabase/seed-launch.sql in the SQL editor (demo only)
+# then run supabase/seed-launch.sql and supabase/seed-v66.sql in the SQL editor (demo only)
 npm run verify:isolation     # should print ALL ISOLATION CHECKS PASSED
 ```
 
@@ -63,4 +63,4 @@ SOURCE_DATABASE_URL=<supabase url> SCRATCH_SERVER_URL=postgresql://postgres:pw@l
 
 ## Resetting the demo between calls
 
-SQL editor: run `scripts/reset-demo.sql`, then `supabase/seed.sql`. Then `npm run demo:users`, then `supabase/seed-launch.sql`. **Never on production.**
+SQL editor: run `scripts/reset-demo.sql`, then `supabase/seed.sql`. Then `npm run demo:users`, then `supabase/seed-launch.sql` and `supabase/seed-v66.sql`. **Never on production.**

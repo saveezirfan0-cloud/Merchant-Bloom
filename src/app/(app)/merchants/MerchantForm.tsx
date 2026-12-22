@@ -57,8 +57,9 @@ export function MerchantForm({ action, merchant, partners, cancelHref, notes = "
         <div>
           <label htmlFor="status" className={label}>Status *</label>
           <select id="status" name="status" defaultValue={merchant?.status ?? "active"} className={input}>
-            {["pending", "active", "inactive", "closed"].map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
+            {(merchant ? [...new Set([merchant.status, ...(["pending", "active"].includes(merchant.status) ? ["pending", "active"] : [])])] : ["pending", "active"]).map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
           </select>
+          {merchant && <p className="mt-1 text-xs text-slate-500">Suspend, close or reopen the account on its page, with a date and a reason.</p>}
         </div>
         {field("opened_on", "Opened on", { type: "date" })}
       </fieldset>

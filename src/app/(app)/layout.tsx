@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui";
 import { roleLabel } from "@/lib/format";
 import { signOut } from "@/app/login/actions";
 import { SidebarShell } from "@/components/SidebarShell";
+import { AlertWatch } from "@/components/DesktopAlerts";
 import { OpenTutorialButton, TutorialModal } from "@/components/TutorialModal";
 
 export const dynamic = "force-dynamic";
@@ -41,12 +42,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     : s.role === "merchant" ? only("/portal", "My account", "merchants")
     : s.isIso ? [{ items: [...book, { href: "/submit-lead", label: "Submit a lead", icon: "leads" }] }]
     : [
-        { items: [{ href: "/my-day", label: "My day", icon: "day", badge: alerts || undefined }, ...book] },
+        { items: [{ href: "/my-day", label: "My day", icon: "day" }, { href: "/inbox", label: "Alerts", icon: "exceptions", badge: alerts || undefined }, ...book] },
+        { title: "Directory", items: [
+          { href: "/companies", label: "Companies", icon: "merchants" },
+          { href: "/contacts", label: "Contacts", icon: "users" },
+          { href: "/partners", label: "Partners", icon: "partners" },
+          { href: "/partners/tree", label: "Agent tree", icon: "link" },
+        ] },
         { title: "Work", items: [
           { href: "/cases", label: "Cases", icon: "cases" },
           { href: "/tasks", label: "Tasks", icon: "tasks" },
           { href: "/meetings", label: "Meetings", icon: "calendar" },
           { href: "/leads", label: "Leads", icon: "leads" },
+          { href: "/applications", label: "Applications", icon: "approvals" },
+          { href: "/opportunities", label: "Follow-ups", icon: "chart" },
           { href: "/approvals", label: "Approvals", icon: "approvals", badge: pendingApprovals || undefined },
           { href: "/questions", label: "Partner questions", icon: "comments" },
         ] },
@@ -57,20 +66,24 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           { href: "/items", label: "Per-item payments", icon: "tasks" },
           { href: "/money", label: "Deposits & statements", icon: "money" },
           { href: "/payouts", label: "Payouts", icon: "payouts" },
+          { href: "/bank-register", label: "Bank register", icon: "money" },
           ...(s.isStaff && !s.isOwner ? [{ href: "/my-commissions", label: "My commissions", icon: "payouts" } as NavItem] : []),
-          ...owner({ href: "/daily", label: "Daily figures", icon: "chart" }, { href: "/profit", label: "Owner profit", icon: "chart" }, { href: "/cpa", label: "Accounting export", icon: "statements" }),
+          ...owner({ href: "/performance", label: "Performance", icon: "chart" }, { href: "/daily", label: "Daily figures", icon: "chart" }, { href: "/profit", label: "Owner profit", icon: "chart" }, { href: "/cpa", label: "Accounting export", icon: "statements" }),
         ] },
         { title: "Agreements", items: [
           { href: "/signing", label: "Signing", icon: "sign" },
+          { href: "/signing/docusign", label: "DocuSign", icon: "sign" },
           { href: "/vault", label: "Document vault", icon: "vault" },
           { href: "/agreements", label: "Renewals", icon: "calendar" },
           { href: "/pricing", label: "Pricing", icon: "pricing" },
+          { href: "/rates", label: "Rates & calculators", icon: "scale" },
           ...owner({ href: "/compare", label: "Compare schedules", icon: "scale" }, { href: "/schedule-audit", label: "Schedule audit", icon: "audit" }, { href: "/replay", label: "Replay terms", icon: "restore" }, { href: "/portfolios", label: "Portfolio purchase", icon: "merchants" }),
         ] },
         { title: "Operations", items: [
-          { href: "/partners", label: "Partners", icon: "partners" },
           { href: "/processors", label: "Processors", icon: "processors" },
           { href: "/connections", label: "Connections", icon: "link" },
+          { href: "/workbook", label: "Processor workbook", icon: "statements" },
+          { href: "/equipment", label: "Equipment", icon: "processors" },
           { href: "/mailbox", label: "Support mailbox", icon: "mail" },
           { href: "/activity", label: "Account activity", icon: "chart" },
           ...owner({ href: "/locations", label: "Cost by location", icon: "chart" }),
@@ -80,6 +93,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         { title: s.isOwner ? "Owner" : undefined, items: [
           ...(s.isPrivateOwner ? [{ href: "/comments", label: "My comments", icon: "comments" }, { href: "/restore", label: "Restore check", icon: "restore" }] as NavItem[] : []),
           ...owner({ href: "/overview", label: "Access & backups", icon: "vault" }, { href: "/users", label: "Users & access", icon: "users" }),
+          { href: "/exports", label: "Exports", icon: "imports" },
           { href: "/audit", label: "Audit log", icon: "audit" },
           ...owner({ href: "/settings", label: "Settings", icon: "settings" }),
         ] },
@@ -116,6 +130,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </form>
         </div>
       </SidebarShell>
+      {s.isStaff && <AlertWatch />}
       <TutorialModal kind={s.isIso ? "partner" : "team"} userId={s.userId} />
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8 print:max-w-none print:p-0">{children}</main>
     </div>

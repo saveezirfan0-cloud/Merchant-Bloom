@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
-import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { AppRole, IsoPartner, Profile } from "@/lib/types";
 
@@ -84,13 +85,24 @@ export const homeFor = (role: AppRole) => ({ cpa: "/cpa", merchant: "/portal", r
 /** Owner features on private providers need the designated owner in a two-factor session. */
 export async function requirePrivateOwner(): Promise<Session> {
   const session = await requireRole("owner");
-  if (!session.isPrivateOwner) redirect("/dashboard?error=forbidden");
+  if (!session.isPrivateOwner) { await logDenied("needs the designated owner with two steps"); redirect("/dashboard?error=forbidden"); }
   return session;
+}
+
+/** Writes a refused page to the audit log. The path is set by the middleware, without its query. */
+async function logDenied(reason: string) {
+  try { await (await createClient()).rpc("log_event", { p_action: "access_denied", p_details: { path: (await headers()).get("x-path") ?? "unknown", reason } }); } catch { /* auditing must never break the page */ }
+}
+/** A record that is not there, or is not theirs. The answer is the same either way; the attempt is logged. */
+export async function refuse(): Promise<never> {
+  await logDenied("not found or not permitted");
+  notFound();
 }
 
 /** Page-level guard. The database enforces the same rules independently (RLS). */
 export async function requireRole(...roles: AppRole[]): Promise<Session> {
   const session = await getSession();
+  if (!roles.includes(session.role)) await logDenied(`needs ${roles.join(" or ")}`);
   if (!roles.includes(session.role)) redirect(homeFor(session.role) === "/dashboard" ? "/dashboard?error=forbidden" : homeFor(session.role));
   return session;
 }

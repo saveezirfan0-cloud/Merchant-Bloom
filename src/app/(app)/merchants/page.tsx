@@ -37,6 +37,7 @@ export default async function MerchantsPage({ searchParams }: { searchParams: Pr
       <PageHeader title="Merchants"
         description={s.isIso ? `Merchants assigned to ${s.partner?.name}.` : "All merchants across ISO partners. Unassigned merchants are visible to staff only."}
         actions={<>
+          {s.isStaff && !s.isOwner && <a href="/exports" className={button("secondary")}>Ask for an export</a>}
           {(s.isOwner || s.isIso) && <a href={`/api/export/merchants`} className={button("secondary")}>Export CSV</a>}
           {s.isStaff && <Link href="/merchants/new" className={button("primary")}>New merchant</Link>}
         </>} />
