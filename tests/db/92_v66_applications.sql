@@ -13,8 +13,6 @@
 \set u_newbie 00000000-0000-4000-a000-000000000032
 \pset tuples_only on
 begin;
-\pset tuples_only on
-begin;
 insert into auth.users (id, email, raw_app_meta_data) values (:'u_admin2', 'admin2@example.com', '{"role":"owner","full_name":"Ada Admin"}');
 update public.profiles set is_designated_owner = true where id = :'u_owner';
 update public.ops_settings set case_owner = :'u_staff', backup_person = :'u_admin2';
