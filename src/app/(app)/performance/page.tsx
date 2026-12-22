@@ -7,7 +7,7 @@ import { DataTable, Field, Muted } from "@/components/fields";
 import { Alert, Badge, Card, PageHeader, Stat, TextLink, button, cx, input } from "@/components/ui";
 import { dateOnly, money, periodLabel } from "@/lib/format";
 import { thisMonth, today } from "@/lib/time";
-import { confirmCosts } from "./actions";
+import { confirmCosts, saveValuation } from "./actions";
 
 export const metadata: Metadata = { title: "Performance" };
 type P = { processor_id: string; processor: string; pending: number; live: number; suspended: number; closed: number; submitted: number; submitted_live_pct: number | null; attrition_pct: number | null; scope: string; volume: number | null; transactions: number | null; gross: number | null; shares: number | null; retained: number | null; costs: number | null; deposited: number | null; statement_on: string | null; deposit_on: string | null };
@@ -41,7 +41,7 @@ export default async function Performance({ searchParams }: { searchParams: Prom
             <form className="flex flex-wrap items-end gap-3"><input type="hidden" name="month" value={month.slice(0, 7)} /><input type="hidden" name="scope" value={scope} /><Field label="As of" type="date" name="as_of" defaultValue={sp.as_of ?? today()} /><Field label="Months averaged" type="number" min={1} max={24} name="months" defaultValue={months} /><Field label="Multiple" name="multiple" inputMode="decimal" required defaultValue={sp.multiple ?? ""} placeholder="e.g. 30" /><Field label="Where the multiple comes from" name="source" defaultValue={sp.source ?? ""} /><button className={button()}>Estimate</button></form>
             {val?.error && <div className="mt-4"><Alert tone="red">{val.error.message}</Alert></div>}
             {v && (v.value == null ? <div className="mt-4"><Alert tone="amber">{v.reason}</Alert></div> : <div className="mt-6"><div className="grid grid-cols-2 gap-4 lg:grid-cols-4"><Stat accent label="Estimate" value={money(v.value)} hint={`${multiple} × ${money(v.monthly)}`} /><Stat label="Months used" value={months} hint={`${periodLabel(v.from)} to ${periodLabel(v.to)}`} /><Stat label="Statements found" value={v.coverage_pct == null ? "—" : `${v.coverage_pct}%`} hint={`${v.missing.length} missing`} /><Stat label="Largest merchant" value={v.concentration.largest_merchant ? `${v.concentration.largest_merchant.pct}%` : "—"} hint={v.concentration.largest_merchant?.name} /></div>
-              {!!v.warnings.length && <div className="mt-4"><Alert tone="amber" title="Read this first">{v.warnings.join(". ")}.</Alert></div>}<Muted>{v.note}</Muted></div>)}</>}
+              {!!v.warnings.length && <div className="mt-4"><Alert tone="amber" title="Read this first">{v.warnings.join(". ")}.</Alert></div>}<Muted>{v.note}</Muted><ActionForm className="mt-4" action={saveValuation.bind(null, { asOf: sp.as_of || today(), months, multiple, source: sp.source || "Not stated" })} submit="Save this estimate" variant="secondary" /></div>)}</>}
           {!!saved?.length && <ul className="mt-4 space-y-1 text-xs text-slate-600">{saved.map((x) => <li key={x.id}>{dateOnly(x.as_of)}: {money((x.result as V).value)} at {x.multiple}×, {x.basis_source}</li>)}</ul>}
         </Card>
       </div>

@@ -67,9 +67,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           { href: "/money", label: "Deposits & statements", icon: "money" },
           { href: "/payouts", label: "Payouts", icon: "payouts" },
           { href: "/bank-register", label: "Bank register", icon: "money" },
-          { href: "/performance", label: "Performance", icon: "chart" },
           ...(s.isStaff && !s.isOwner ? [{ href: "/my-commissions", label: "My commissions", icon: "payouts" } as NavItem] : []),
-          ...owner({ href: "/daily", label: "Daily figures", icon: "chart" }, { href: "/profit", label: "Owner profit", icon: "chart" }, { href: "/cpa", label: "Accounting export", icon: "statements" }),
+          ...owner({ href: "/performance", label: "Performance", icon: "chart" }, { href: "/daily", label: "Daily figures", icon: "chart" }, { href: "/profit", label: "Owner profit", icon: "chart" }, { href: "/cpa", label: "Accounting export", icon: "statements" }),
         ] },
         { title: "Agreements", items: [
           { href: "/signing", label: "Signing", icon: "sign" },

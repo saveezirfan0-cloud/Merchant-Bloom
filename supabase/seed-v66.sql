@@ -71,3 +71,8 @@ begin
   perform public.record_milestone(cafe, 'first_transaction', '2026-10-02', 'Processor portal, batch 1 (demo)');
   perform set_config('request.jwt.claims', '', true);
 end $$;
+
+-- Find the open follow-ups now, so the list is not empty before the first scheduled run
+select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+select public.run_work_monitors();
+select set_config('request.jwt.claims', '', false);

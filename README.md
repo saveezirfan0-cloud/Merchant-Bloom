@@ -51,6 +51,7 @@ npx supabase start          # local Postgres + Auth + API (applies migrations + 
 cp .env.example .env.local  # fill in the URL/keys printed by `supabase start`
 npm run demo:users          # creates the 7 demo logins
 psql "$DATABASE_URL" -f supabase/seed-launch.sql   # demo cases, agreements and tasks (after demo:users)
+psql "$DATABASE_URL" -f supabase/seed-v66.sql      # demo applications, devices, rates and packages (last)
 npm run dev                 # http://localhost:3000
 ```
 

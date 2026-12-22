@@ -680,7 +680,7 @@ language sql stable security definer set search_path = public as $$
                  select distinct on (z.href) z.* from (
                    select a.dba_name title, 'Application ' || replace(e.to_status, '_', ' ') detail, '/applications/' || a.id href, e.created_at at from public.application_events e join public.applications a on a.id = e.application_id cross join since where e.created_at > since.t and (p_private or (public.program_is_public(a.program_id) and public.entity_is_public(a.legal_entity_id)))
                    union all select m.dba_name, 'Account ' || e.event, '/merchants/' || m.id, e.created_at from public.account_events e join public.merchants m on m.id = e.merchant_id cross join since where e.created_at > since.t and (p_private or public.merchant_is_public(m.id))
-                   union all select l.dba_name, 'Lead ' || replace(e.to_stage, '_', ' '), '/leads/' || l.id, e.changed_at from public.lead_stage_events e join public.leads l on l.id = e.lead_id cross join since where e.changed_at > since.t and (p_private or public.lead_is_public(l.id))) z order by z.href, z.at desc) q),
+                   union all select l.dba_name, 'Lead stage: ' || replace(e.to_stage, '_', ' '), '/leads/' || l.id, e.changed_at from public.lead_stage_events e join public.leads l on l.id = e.lead_id cross join since where e.changed_at > since.t and (p_private or public.lead_is_public(l.id))) z order by z.href, z.at desc) q),
     'as_of', now()) from p
 $$;
 create or replace function public.morning_digest() returns jsonb language plpgsql stable security definer set search_path = public as $$

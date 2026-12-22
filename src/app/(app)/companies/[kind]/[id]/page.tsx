@@ -49,7 +49,7 @@ export default async function CompanyRecord({ params }: { params: Promise<{ kind
         </div>
         <div className="space-y-6">
           {kind !== "group" && <Card title={kind === "entity" ? "Group" : "Company that owns it"}>
-            <p className="text-sm">{up ? <TextLink href={`/companies/${kind === "entity" ? "group" : "entity"}/${up.parent_id}`}>{name(upKind, up.parent_id) ?? "A record you cannot open"}</TextLink> : "None"}{up && <Muted>Since {dateOnly(up.effective_from)}</Muted>}</p>
+            <div className="text-sm">{up ? <TextLink href={`/companies/${kind === "entity" ? "group" : "entity"}/${up.parent_id}`}>{name(upKind, up.parent_id) ?? "A record you cannot open"}</TextLink> : "None"}{up && <Muted>Since {dateOnly(up.effective_from)}</Muted>}</div>
             {canMove && <details className="mt-3"><summary className="cursor-pointer text-xs font-medium text-emerald-700">Change from a date</summary><ActionForm action={setRelationship.bind(null, kind === "entity" ? "entity_group" : "site_entity", id, path)} submit="Record the change" variant="secondary" className="mt-2"><Field label={kind === "entity" ? "Group" : "Company"}><Select name="parent" empty="None" options={parents} /></Field><Field label="Takes effect" type="date" name="effective" required defaultValue={today()} /><Field label="Reason" name="reason" required minLength={3} /></ActionForm></details>}
             {kind === "site" && !s.isOwner && <Muted>Only the owner can move a location to another company.</Muted>}
           </Card>}

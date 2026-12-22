@@ -1,7 +1,7 @@
 "use server";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type FormState, opt, revalidate, rpc, str } from "@/lib/form";
+import { type FormState, fullNumber, opt, revalidate, rpc, str } from "@/lib/form";
 import { toPeriod } from "@/lib/format";
 
 const P = ["/payouts"];
@@ -25,7 +25,7 @@ export async function enterBank(kind: string, payeeId: string, _p: FormState, fd
   const last4 = str(fd, "last4");
   if (!/^\d{4}$/.test(last4)) return { error: "Enter only the last 4 digits of the account." };
   const row = { bank_name: str(fd, "bank_name", 120), holder: opt(fd, "holder", 160), external_ref: opt(fd, "external_ref", 120) };
-  if (/\d{8,}/.test(Object.values(row).join(" ").replace(/[\s-]/g, ""))) return { error: "This looks like a full account number. Store only the last four digits and a reference." };
+  if (fullNumber(row.bank_name, row.holder, row.external_ref)) return { error: "This looks like a full account number. Store only the last four digits and a reference." };
   const supabase = await createClient();
   const { error } = await supabase.from("payee_bank_accounts").insert({ payee_kind: kind, payee_id: payeeId, account_last4: last4, ...row, account_type: opt(fd, "account_type"), effective_on: opt(fd, "effective_on") });
   if (error) return { error: error.message };

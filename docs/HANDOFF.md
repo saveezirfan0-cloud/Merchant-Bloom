@@ -76,7 +76,7 @@ Nothing is applied to the live project. See `docs/LAUNCH.md`, starting with "Not
 After both PRs are merged:
 1. Apply every migration from `20261220000001` to `20261222000006` in name order to mmwwvxpwqoyhuzyqbxnd only.
 2. Set `VAULT_ENCRYPTION_KEY`, `CRON_SECRET` and `NEXT_PUBLIC_SITE_URL` in Vercel, then redeploy.
-3. Run `scripts/reset-demo.sql`, `supabase/seed.sql`, `npm run demo:users`, `supabase/seed-launch.sql`.
+3. Run `scripts/reset-demo.sql`, `supabase/seed.sql`, `npm run demo:users`, `supabase/seed-launch.sql`, `supabase/seed-v66.sql`.
 4. Run `npm run verify:isolation` and `node tests/e2e/launch.mjs` against the result.
 5. Set up the 5-minute scheduler.
 6. The public `/walkthrough` page still lists these features as not built. Record it again when the client may see them.

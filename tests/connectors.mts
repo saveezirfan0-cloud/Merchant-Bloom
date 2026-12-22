@@ -53,7 +53,8 @@ async function pack(status = "sending") {
   return e.id as string;
 }
 const state = async (id: string) => (await must(admin.from("ds_envelopes").select("status, filing, external_id, status_note, filing_tries").eq("id", id)))[0];
-const quiet = new Date(); quiet.setUTCMinutes(30); const hourly = new Date(); hourly.setUTCMinutes(1);
+// Never earlier than the real time, or a send made "five minutes ago" lies in the future.
+const quiet = new Date(); if (quiet.getUTCMinutes() < 5) quiet.setUTCMinutes(5); const hourly = new Date(); hourly.setUTCMinutes(1);
 
 const a = await pack();
 const r = await sendEnvelope(admin, a, fake);
