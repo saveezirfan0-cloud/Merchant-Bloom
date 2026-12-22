@@ -15,14 +15,14 @@ select tests.ok(public.is_staff() and (select count(*) from public.merchants) > 
 select tests.error_of($$select public.end_sessions('00000000-0000-4000-a000-000000000003', 'no reason to')$$) as e \gset
 select tests.ok(:'e' like '%Only the owner%', 'Staff cannot sign anyone out');
 set local request.jwt.claims = :'iso_old';
-select tests.ok((select count(*) from public.merchants) > 0, 'The ISO sees its accounts before');
+select tests.ok((select count(*) from public.partner_merchants) > 0, 'The ISO sees its accounts before');
 set local request.jwt.claims = :'owner';
 select public.end_sessions(:'u_staff', 'Lost laptop');
 select public.end_sessions(:'u_isoa', 'Lost laptop');
 set local request.jwt.claims = :'staff_old';
 select tests.ok(not public.is_staff() and (select count(*) from public.merchants) = 0 and (select count(*) from public.contacts) = 0, 'The old staff token reads nothing');
 set local request.jwt.claims = :'iso_old';
-select tests.ok((select count(*) from public.merchants) = 0 and (select count(*) from public.residual_lines) = 0 and (select count(*) from public.iso_partners) = 0, 'The old ISO token reads nothing');
+select tests.ok((select count(*) from public.partner_merchants) = 0 and (select count(*) from public.residual_lines) = 0 and (select count(*) from public.iso_partners) = 0, 'The old ISO token reads nothing');
 set local request.jwt.claims = :'staff_new';
 select tests.ok(public.is_staff() and (select count(*) from public.merchants) > 0, 'Signing in again works');
 \echo --- Only the owners own close action can close a partner [U60-07] ---

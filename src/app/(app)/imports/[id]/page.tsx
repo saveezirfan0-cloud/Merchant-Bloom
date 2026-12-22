@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Alert, Badge, Card, EmptyState, PageHeader, Stat, TextLink, table } from "@/components/ui";
 import { VoidImportForm } from "./VoidImportForm";
 import { dateTime, money, periodLabel } from "@/lib/format";
-import type { ResidualImport, ResidualRow } from "@/lib/types";
+import { importColumns, type ImportIssue, type ResidualImport, type ResidualRow } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Import" };
 
@@ -16,16 +16,17 @@ export default async function ImportDetail({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const s = await requireRole("owner", "staff");
   const supabase = await createClient();
-  const { data: imp } = await supabase.from("residual_imports").select("*").eq("id", id).maybeSingle<ResidualImport>();
+  const { data: imp } = await supabase.from("residual_imports").select(importColumns).eq("id", id).maybeSingle<ResidualImport>();
   if (!imp) notFound();
-  const [{ data: linesRaw }, { data: by }, { data: voider }, { data: lock }] = await Promise.all([
+  const [{ data: linesRaw }, { data: by }, { data: voider }, { data: lock }, { data: issuesRaw }] = await Promise.all([
     supabase.from("residuals_view").select("*").eq("import_id", id).order("source_row"),
     imp.imported_by ? supabase.from("profiles").select("full_name, email").eq("id", imp.imported_by).maybeSingle() : Promise.resolve({ data: null }),
     imp.voided_by ? supabase.from("profiles").select("full_name, email").eq("id", imp.voided_by).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("period_locks").select("period").eq("period", imp.period).maybeSingle(),
+    supabase.rpc("import_issues", { p_import_id: id }),
   ]);
   const voided = Boolean(imp.voided_at);
-  const lines = (linesRaw ?? []) as ResidualRow[];
+  const lines = (linesRaw ?? []) as ResidualRow[], issues = (issuesRaw ?? []) as ImportIssue[];
 
   return (
     <>
@@ -51,12 +52,12 @@ export default async function ImportDetail({ params }: { params: Promise<{ id: s
         <Stat label="New merchants" value={imp.new_merchants} />
       </div>
 
-      {imp.issues.length > 0 && (
+      {issues.length > 0 && (
         <Card title="Row notes" className="mt-6" padded={false}>
           <table className={table.table + " w-full"}>
             <thead><tr><th className={table.th}>Row</th><th className={table.th}>MID</th><th className={table.th}>Type</th><th className={table.th}>Detail</th></tr></thead>
             <tbody>
-              {imp.issues.map((x, i) => (
+              {issues.map((x, i) => (
                 <tr key={i}>
                   <td className={table.td}>{x.row ?? "—"}</td>
                   <td className={table.td + " font-mono text-xs"}>{x.mid ?? "—"}</td>

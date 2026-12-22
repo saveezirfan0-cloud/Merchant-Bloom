@@ -7,6 +7,8 @@ export async function team() {
   const all = (data ?? []) as { id: string; full_name: string | null; email: string; role: string; active: boolean }[];
   return { options: all.filter((p) => p.active).map((p) => [p.id, p.full_name ?? p.email] as const), name: (id: string | null | undefined) => { const p = all.find((x) => x.id === id); return p ? p.full_name ?? p.email : "—"; } };
 }
+/** Partners read accounts through a list without the team's working fields; the database gives them nothing else. */
+export const accountsFor = (role: string) => (role === "iso" ? "partner_merchants" : "merchants");
 /** Accounts the signed-in person may see, for pickers. */
 export async function accountOptions() {
   const { data } = await (await createClient()).from("merchants").select("id, mid, dba_name").is("merged_into", null).order("dba_name").limit(2000);

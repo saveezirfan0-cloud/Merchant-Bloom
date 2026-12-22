@@ -7,8 +7,9 @@ import { createClient } from "@/lib/supabase/server";
 import { Alert, Badge, Card, EmptyState, PageHeader, Stat, TextLink, button, table } from "@/components/ui";
 import { BarChart } from "@/components/BarChart";
 import { count, dateTime, money, moneyShort, periodLabel } from "@/lib/format";
+import { accountsFor } from "@/lib/people";
 import { today } from "@/lib/time";
-import type { ResidualImport, ResidualRow } from "@/lib/types";
+import { importColumns, type ResidualImport, type ResidualRow } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -26,8 +27,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const [{ data: summaryRaw }, { count: merchantCount }, { count: activeCount }] = await Promise.all([
     supabase.from("period_summary").select("*").order("period"),
-    supabase.from("merchants").select("id", { count: "exact", head: true }),
-    supabase.from("merchants").select("id", { count: "exact", head: true }).eq("status", "active"),
+    supabase.from(accountsFor(s.role)).select("id", { count: "exact", head: true }),
+    supabase.from(accountsFor(s.role)).select("id", { count: "exact", head: true }).eq("status", "active"),
   ]);
   const summary = (summaryRaw ?? []) as Summary[];
 
@@ -58,7 +59,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       ? supabase.from("residuals_view").select("*").eq("period", latest).order("current_amount", { ascending: false }).limit(8)
       : Promise.resolve({ data: [] as ResidualRow[] }),
     s.isStaff
-      ? supabase.from("residual_imports").select("*").order("created_at", { ascending: false }).limit(5)
+      ? supabase.from("residual_imports").select(importColumns).order("created_at", { ascending: false }).limit(5)
       : Promise.resolve({ data: [] as ResidualImport[] }),
   ]);
   type Sum = Record<"expected" | "collected" | "earned" | "held" | "approved" | "paid" | "awaiting_bank" | "reversed", number | null>;

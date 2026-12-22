@@ -82,11 +82,11 @@ begin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000003","role":"authenticated"}';
 
-select tests.ok((select count(*) from public.merchants) = :alpha_merchants,
+select tests.ok((select count(*) from public.partner_merchants) = :alpha_merchants,
   format('Alpha sees exactly its own %s merchants', :alpha_merchants));
-select tests.ok(not exists (select 1 from public.merchants where iso_partner_id is distinct from :'alpha_id'),
+select tests.ok(not exists (select 1 from public.partner_merchants where iso_partner_id is distinct from :'alpha_id'),
   'Alpha sees no Beta, Gamma or unassigned merchants');
-select tests.ok((select count(*) from public.merchants where id = :'beta_merchant') = 0,
+select tests.ok((select count(*) from public.partner_merchants where id = :'beta_merchant') = 0,
   'Direct link / API call to a Beta merchant id returns nothing');
 select tests.ok((select count(*) from public.residual_lines where id = :'beta_line') = 0,
   'Direct API call to a Beta residual line returns nothing');
@@ -105,7 +105,7 @@ select tests.ok(tests.error_of(format(
   'Alpha cannot create merchants (read-only)');
 select tests.ok(tests.rows_affected(format(
   $q$update public.merchants set dba_name = 'hacked' where id = %L$q$, :'alpha_merchant')) = 0
-  and (select dba_name from public.merchants where id = :'alpha_merchant') <> 'hacked',
+  and (select dba_name from public.partner_merchants where id = :'alpha_merchant') <> 'hacked',
   'Alpha cannot edit even its own merchant (update affects 0 rows)');
 select tests.ok(tests.error_of(format(
   $q$insert into public.residual_corrections (residual_line_id, previous_amount, corrected_amount, reason)
@@ -124,9 +124,9 @@ rollback;
 begin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000004","role":"authenticated"}';
-select tests.ok((select count(*) from public.merchants) = :beta_merchants,
+select tests.ok((select count(*) from public.partner_merchants) = :beta_merchants,
   format('Beta sees exactly its own %s merchants', :beta_merchants));
-select tests.ok((select count(*) from public.merchants where id = :'alpha_merchant') = 0,
+select tests.ok((select count(*) from public.partner_merchants where id = :'alpha_merchant') = 0,
   'Direct link to an Alpha merchant id returns nothing for Beta');
 select tests.ok((select count(*) from public.residual_lines where id = :'beta_line') = 1,
   'Beta can open its own residual line');

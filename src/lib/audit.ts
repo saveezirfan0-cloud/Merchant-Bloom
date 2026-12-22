@@ -6,12 +6,16 @@ import type { createClient } from "@/lib/supabase/server";
 type Client = Awaited<ReturnType<typeof createClient>>;
 export type AuditEvent = "sign_in" | "sign_out" | "export" | "password_changed" | "mfa_enrolled" | "mfa_removed" | "access_denied";
 
-/** Records an event for the signed-in user in the append-only audit log. Never throws. */
+/** Records an event for the signed-in user in the append-only audit log. Written with the service role,
+ *  so a login cannot write its own entries. Never throws. */
 export async function logEvent(supabase: Client, action: AuditEvent, details: Record<string, unknown> = {}) {
   try {
-    await supabase.rpc("log_event", { p_action: action, p_details: details });
-  } catch {
-    /* auditing must never break the user's action */
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { error } = await createAdminClient().rpc("log_event", { p_action: action, p_details: details, p_actor: user.id });
+    if (error) console.error("Audit entry not written:", action, error.message);
+  } catch (e) {
+    console.error("Audit entry not written:", action, e); // auditing must never break the user's action
   }
 }
 

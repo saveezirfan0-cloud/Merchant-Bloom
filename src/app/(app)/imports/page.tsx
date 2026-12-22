@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, table } from "@/components/ui";
 import { dateTime, money, periodLabel } from "@/lib/format";
-import type { ResidualImport } from "@/lib/types";
+import { importColumns, type ResidualImport } from "@/lib/types";
 import { programOptions } from "@/lib/people";
 import { ImportForm } from "./ImportForm";
 import { ActionForm } from "@/components/ActionForm";
@@ -15,7 +15,7 @@ export default async function ImportsPage() {
   const s = await requireRole("owner", "staff");
   const supabase = await createClient();
   const [{ data }, { data: procs }, programs] = await Promise.all([
-    supabase.from("residual_imports").select("*").order("created_at", { ascending: false }).order("period", { ascending: false }).order("file_name").limit(200),
+    supabase.from("residual_imports").select(importColumns).order("created_at", { ascending: false }).order("period", { ascending: false }).order("file_name").limit(200),
     supabase.from("processors").select("name").order("name"),
     programOptions(),
   ]);

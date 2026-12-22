@@ -91,6 +91,9 @@ export type ResidualRow = {
   line_type: string;
 };
 
+export type ImportIssue = { row: number | null; mid: string | null; type: string; message: string };
+/** Everything except the row notes, which can name concealed accounts and come from import_issues(). */
+export const importColumns = "id, file_name, file_sha256, processor, period, total_rows, inserted_rows, duplicate_rows, error_rows, new_merchants, inserted_amount, imported_by, created_at, voided_at, voided_by, void_reason, processor_id, layout_id, layout_version, headers, control_total, held_rows, held_amount, revision_rows";
 export type ResidualImport = {
   id: string;
   file_name: string;
@@ -103,7 +106,6 @@ export type ResidualImport = {
   error_rows: number;
   new_merchants: number;
   inserted_amount: number;
-  issues: { row: number | null; mid: string | null; type: string; message: string }[];
   imported_by: string | null;
   created_at: string;
   voided_at: string | null;

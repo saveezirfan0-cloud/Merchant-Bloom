@@ -233,7 +233,7 @@ insert into public.applications (program_id, dba_name, source_key, legal_entity_
 insert into public.bank_references (merchant_id, purpose, holder, bank_name, last4, external_ref, source, effective_on) values (:'m3', 'settlement', 'S66 Hidden LLC', 'Third Test', '9876', 'VAULT-11', 'Bank letter', current_date);
 insert into public.terminals (serial, model, status, merchant_id, custody) values ('S66-HID', 'T-One', 'installed', :'m3', 'merchant') returning id as th \gset
 insert into public.terminal_costs (terminal_id, kind, amount, incurred_on, source_ref) values (:'th', 'device', 1, current_date, 'S66-HIDDEN-INV');
-delete from public.terminals where id = :'th';
+delete from public.terminal_costs where terminal_id = :'th'; delete from public.terminal_moves where terminal_id = :'th'; delete from public.terminals where id = :'th';
 select tests.ok((select count(*) from public.audit_log where concat(old_data, new_data) ~ 'S66 Secret|S66 Hidden|S66-HID' and not private) = 0 and (select count(*) from public.audit_log where concat(old_data, new_data) ~ 'S66 Secret|S66 Hidden|S66-HID') >= 5, 'Every change to a private record is private in the log too');
 select tests.ok(not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname not in (select table_name from public.data_manifest()) and c.relname not in ('job_heartbeats', 'rate_limit_hits', 'signing_secrets', 'profiles', 'invitations')), 'The restore check counts every table');
 set local role authenticated; set local request.jwt.claims = :'staff';
