@@ -3,6 +3,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { mayOpen } from "@/lib/page-modules";
 import type { AppRole, IsoPartner, Profile } from "@/lib/types";
 
 export type Session = {
@@ -23,6 +24,8 @@ export type Session = {
   staffMfaRequired: boolean;
   /** The owner requires two-factor for every account, ISO partners included. */
   allMfaRequired: boolean;
+  /** Modules an employee may view. Null for every other role, which has its own rules. */
+  modules: string[] | null;
   needsPasswordChange: boolean;
   needsMfa: boolean;
 };
@@ -47,6 +50,11 @@ export const loadSession = cache(async (): Promise<Session> => {
     partner = data;
   }
   const role = profile.role;
+  let modules: string[] | null = null;
+  if (role === "staff") {
+    const { data } = await supabase.from("module_grants").select("module, expires_at").eq("profile_id", user.id).eq("action", "view").is("revoked_at", null);
+    modules = (data ?? []).filter((g) => !g.expires_at || new Date(g.expires_at) > new Date()).map((g) => g.module as string);
+  }
   const isStaff = role === "owner" || role === "staff";
   const aal = aalData?.currentLevel === "aal2" ? "aal2" : "aal1";
   const allMfaRequired = Boolean(settings?.require_mfa_all);
@@ -65,6 +73,7 @@ export const loadSession = cache(async (): Promise<Session> => {
     aal,
     staffMfaRequired,
     allMfaRequired,
+    modules,
     needsPasswordChange: Boolean(profile.must_change_password),
     // Also step up when the user has a factor but has not verified it this session.
     needsMfa: aal !== "aal2" && ((isStaff && staffMfaRequired) || allMfaRequired || aalData?.nextLevel === "aal2"),
@@ -104,5 +113,6 @@ export async function requireRole(...roles: AppRole[]): Promise<Session> {
   const session = await getSession();
   if (!roles.includes(session.role)) await logDenied(`needs ${roles.join(" or ")}`);
   if (!roles.includes(session.role)) redirect(homeFor(session.role) === "/dashboard" ? "/dashboard?error=forbidden" : homeFor(session.role));
+  if (!mayOpen((await headers()).get("x-path") ?? "/", session.modules)) { await logDenied("needs a module permission"); redirect("/my-day?error=forbidden"); }
   return session;
 }
