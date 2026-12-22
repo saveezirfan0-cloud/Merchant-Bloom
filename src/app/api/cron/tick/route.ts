@@ -6,6 +6,7 @@ import { dispatchOutbox } from "@/lib/server/mailer";
 import { sealPending } from "@/lib/server/seal";
 import { runSteps } from "@/lib/server/steps";
 import { syncDocusign } from "@/lib/server/docusign";
+import { syncCalendars } from "@/lib/server/calendar-sync";
 import { syncSheets } from "@/lib/server/drive";
 import { syncFeeds } from "@/lib/server/feeds";
 import { sha256 } from "@/lib/server/crypto";
@@ -29,6 +30,7 @@ async function tick(req: NextRequest) {
     ["work", () => must(admin.rpc("run_work_monitors"))],
     ["digests", () => must(admin.rpc("queue_digests", { p_now: new Date().toISOString() }))],
     ["mail", () => dispatchOutbox(admin)],
+    ["calendars", () => syncCalendars(admin)],
     // These two read what outsiders sent, so they come last. A long mailbox backlog gets the time that is left.
     ["seal", async () => { const r = await sealPending(admin); if (r.errors.length) throw new Error(r.errors[0]); return r; }],
     ["mailbox", async () => { const r = await pollMailboxes(admin); const bad = r.filter((x) => x.error).length; if (bad) throw new Error(`${bad} mailbox(es) could not be read`); return { mailboxes: r.length, unread: r.reduce((a, x) => a + Number(x.unread ?? 0), 0) }; }],

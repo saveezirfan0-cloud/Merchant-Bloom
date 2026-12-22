@@ -15,12 +15,15 @@ export async function GET(_r: Request, { params }: { params: Promise<{ token: st
   const p = link?.profiles as unknown as { active: boolean; role: string } | undefined;
   if (!link || !p?.active || !["owner", "staff"].includes(p.role)) return none();
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const [{ data: meetings }, { data: tasks }] = await Promise.all([
+  const [{ data: meetings }, { data: tasks }, { data: synced }] = await Promise.all([
     admin.from("meetings").select("id, title, location, starts_at, ends_at").eq("owner_id", link.profile_id).neq("status", "cancelled").is("external_id", null).gte("starts_at", since).order("starts_at").limit(500),
     admin.from("tasks").select("id, title, due_on, due_at").eq("assigned_to", link.profile_id).eq("status", "open").gte("due_on", since.slice(0, 10)).order("due_on").limit(500),
+    // What the two-way sync already puts in this person's calendar is left out here, so nothing shows twice.
+    admin.from("calendar_sync_items").select("record_id, calendar_connections!inner(profile_id, status)").eq("calendar_connections.profile_id", link.profile_id).neq("calendar_connections.status", "disconnected").not("event_id", "is", null).order("id", { ascending: false }).limit(1000),
   ]);
+  const twice = new Set((synced ?? []).map((x) => x.record_id as string));
   const open = async (href: string) => (await admin.rpc("record_is_public", { p_href: href })).data === true;
   const items = await Promise.all([
-    ...(meetings ?? []).map(async (m) => meetingItem(m, await open(`/meetings?id=${m.id}`))), ...(tasks ?? []).map(async (t) => taskItem(t, await open(`/tasks/${t.id}`)))]);
+    ...(meetings ?? []).filter((m) => !twice.has(m.id)).map(async (m) => meetingItem(m, await open(`/meetings?id=${m.id}`))), ...(tasks ?? []).filter((t) => !twice.has(t.id)).map(async (t) => taskItem(t, await open(`/tasks/${t.id}`)))]);
   return new Response(buildIcs(items), { headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "private, no-store" } });
 }
