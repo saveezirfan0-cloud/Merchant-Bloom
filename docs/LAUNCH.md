@@ -11,7 +11,7 @@ Read this first. These parts are built, but nobody has run them against the real
 | Shared mailbox (Gmail or Microsoft 365) | Sorting messages into cases, using test messages | Read access to the real mailbox |
 | Outgoing e-mail | Messages reach the outbox. Nothing is sent until `MAIL_LIVE=true` | A sending account and a verified domain |
 | AI drafts | The rules around a draft: fresh data only, no invented cause, a person approves | An API key and a monthly cap |
-| Voice notes | A typed or browser transcript becomes a task after confirmation | A transcription service, if wanted |
+| Voice notes | A typed or browser transcript becomes a task after confirmation, with day, hour, time zone, person and account | A real microphone, and a transcription service, if wanted |
 | Processor lookups by API | File route only | Each processor's written confirmation of access |
 | Real statement layouts | Synthetic files | One real sample file per program |
 | Docker image | The image builds, starts and serves the app: 40 launch checks passed against it and 2 failed on the phone chart, since fixed, before a time limit stopped the run | The whole compose stack (database, scheduler, backups) on the company's server |
@@ -84,14 +84,17 @@ This is the developer's own evidence from automated tests on synthetic data. It 
 |---|---|---|
 | X01 | Tested | |
 | X02 | Tested |  |
-| X03 to X10 | Tested | |
+| X03 to X10 | Tested | X03 in `99_day_and_scope.sql` |
 | X11 | Tested | Backup, restore and rerun in `tests/db/restore.sh` |
-| X12 to X15 | Tested | X13 uses synthetic files, no live API replay |
+| X12 | Tested | |
+| X13 | Partly | Files tested. Overlapping data from a statement API cannot be tested before a processor gives access |
+| X14, X15 | Tested | |
 | X16 | Tested | Two test installations with their own database, keys and secrets. Repeat on the real pair |
 | X17 to X19 | Tested | |
 | X20 | Partly | Rules tested without a live AI service |
 | X21 | Tested |  |
-| X22 to X25 | Tested | |
+| X22 to X24 | Tested | |
+| X25 | Partly | The figures are tested. The owner and task for the gap are not checked by name |
 | X26 | Tested | Synthetic feed and staff member |
 
 ### F01 to F34
@@ -122,11 +125,13 @@ This is the developer's own evidence from automated tests on synthetic data. It 
 | N20 | Tested |  |
 | N21 | Tested | |
 | N22 | Tested |  |
-| N23 to N32 | Tested | |
+| N23 | Tested | The file is refused and its rows are not kept. The designated owner gets its name, columns and sender (`99_day_and_scope.sql`) |
+| N24 to N32 | Tested | N30 and N32 in `99_day_and_scope.sql` |
 | N33 | Partly | Status per program tested. Real claims need real evidence at go-live |
 | N34 to N36 | Tested | |
 | N37 | Tested | Every connection the server opened during the launch suite went to its own database |
-| N38 to N42 | Tested | |
+| N38 to N40 | Tested | N38 and N39 in `99_day_and_scope.sql` |
+| N41, N42 | Tested | Fixed in `20261224000003_money_fixes.sql`, tested in `99_money_fixes.sql` |
 | N43 | Tested |  |
 | N44, N45 | Tested | |
 

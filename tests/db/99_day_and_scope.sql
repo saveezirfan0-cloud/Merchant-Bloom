@@ -203,3 +203,105 @@ select tests.ok((select count(*) from public.alerts where kind = 'refused_file' 
 select tests.ok((select coalesce(sum(applications), 0) from public.processor_states()) = (select count(*) from public.application_list where bucket not in ('preparing', 'received_not_submitted', 'declined', 'withdrawn_before', 'withdrawn_after')), 'Counts per state equal the application list');
 rollback;
 \echo Day and scope tests passed
+
+-- Rules that already worked and had no test of their own.
+\set isoa '{"sub":"00000000-0000-4000-a000-000000000003","role":"authenticated","aal":"aal2"}'
+\set u_isoa 00000000-0000-4000-a000-000000000003
+begin;
+insert into auth.users (id, email, raw_app_meta_data) values (:'u_admin2', 'admin2@example.com', '{"role":"owner","full_name":"Ada Admin"}');
+update public.profiles set is_designated_owner = true where id = :'u_owner';
+
+\echo --- An ISO is switched off with its statement open [X03] ---
+set local role authenticated; set local request.jwt.claims = :'isoa';
+select merchant_id as im from public.residual_lines where merchant_id is not null limit 1 \gset
+select tests.ok((select count(*) from public.residual_lines) > 0 and (select count(*) from public.residuals_view) > 0, 'The statement is open');
+reset role; set local request.jwt.claims = '';
+insert into public.vault_documents (kind, merchant_id, file_name, mime, size_bytes, sha256, status) values ('agreement', :'im', 'x.pdf', 'application/pdf', 1, 'scope-x03', 'verified') returning id as vd \gset
+select count(*) as kept from public.residual_lines \gset
+update public.profiles set active = false where id = :'u_isoa';
+set local role authenticated; set local request.jwt.claims = :'isoa';
+select tests.ok((select count(*) from public.residual_lines) = 0 and (select count(*) from public.residuals_view) = 0 and (select count(*) from public.merchants) = 0, 'The next page, search or download reads nothing');
+select tests.ok(not public.open_vault_document(:'vd') and tests.error_of('select count(*) from public.vault_blobs') like '%permission denied%', 'nor does a document preview');
+reset role; set local request.jwt.claims = '';
+select tests.ok((select count(*) from public.residual_lines) = :kept, 'What was earned stays on record');
+update public.profiles set active = true where id = :'u_isoa';
+
+\echo --- Protected names, full lock and unlock [N30, N38, N39] ---
+set local role authenticated; set local request.jwt.claims = :'owner';
+insert into public.processors (name, visibility) values ('Scope Quiet', 'selective') returning id as q \gset
+insert into public.programs (processor_id, name, category) values (:'q', 'Quiet Two', 'standard'), (:'q', 'Quiet Three', 'standard'), (:'q', 'Quiet Four', 'standard');
+select id as qp from public.programs where processor_id = :'q' and is_default \gset
+select public.grant_program_access(:'qp', :'u_staff') \g /dev/null
+insert into public.tasks (title, assigned_to, sanitized, program_id) values ('Collect a signature', :'u_staff', true, :'qp');
+set local request.jwt.claims = :'staff';
+select tests.ok((select count(*) from public.tasks where sanitized) = 1 and (select count(*) from public.programs where processor_id = :'q') = 0 and (select count(*) from public.processors where id = :'q') = 0, 'With four programs under one protected name, the worker sees one neutral task and no program');
+set local request.jwt.claims = :'owner';
+update public.processors set name = 'Scope Quiet B' where id = :'q'; update public.processors set name = 'Scope Quiet C' where id = :'q';
+insert into public.processors (name) values ('Scope Quiet Next');
+select tests.ok((select count(*) from public.processor_name_history where processor_id = :'q') = 2 and (select count(*) from public.programs where processor_id = :'q') = 4, 'Renamed twice: same ID, all programs, both old names on record');
+set local request.jwt.claims = :'staff';
+select tests.ok((select count(*) from public.processors where name like 'Scope Quiet%') = 0 and (select count(*) from public.processor_name_history where processor_id = :'q') = 0, 'Neither the old, the new nor the next name reaches staff');
+set local request.jwt.claims = :'owner';
+update public.processors set visibility = 'locked' where id = :'q'; update public.processors set visibility = 'selective' where id = :'q';
+set local request.jwt.claims = :'staff';
+select tests.ok((select count(*) from public.tasks where sanitized) = 0, 'Unlocking after a full lock does not bring old grants back');
+
+\echo --- A personal note stays out of everything else [N32] ---
+reset role; set local request.jwt.claims = '';
+insert into public.cases (kind, subject, merchant_id, due_at, assigned_to) values ('support', 'Scope note case', :'im', now() - interval '1 hour', :'u_staff') returning id as c3 \gset
+set local role authenticated; set local request.jwt.claims = :'owner';
+insert into public.owner_comments (entity_type, entity_id, body) values ('merchant', :'im', 'zebra-lantern private thought');
+reset role; set local request.jwt.claims = '';
+select public.run_monitors(), public.run_work_monitors(), public.queue_digests() \g /dev/null
+create temp table leaks (t text);
+do $$ declare r record; n bigint; begin
+  for r in select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname not in ('owner_comments', 'owner_comment_versions', 'audit_log') loop
+    execute format('select count(*) from public.%I x where x::text like ''%%zebra-lantern%%''', r.relname) into n; if n > 0 then insert into leaks values (r.relname); end if;
+  end loop; end $$;
+select tests.ok((select count(*) from leaks) = 0, 'No alert, digest, task, draft or message contains it');
+set local role authenticated; set local request.jwt.claims = :'admin2';
+select tests.ok((select count(*) from public.owner_comments) + (select count(*) from public.owner_comment_versions) = 0 and (select count(*) from public.audit_log where new_data::text like '%zebra-lantern%') = 0, 'and another administrator finds it neither in the notes nor in the log');
+
+\echo --- The assigning administrator leaves while a request waits [V29] ---
+insert into public.tasks (title, assigned_to, due_at) values ('Scope orphan', :'u_staff', now() + interval '1 day') returning id as t9 \gset
+set local request.jwt.claims = :'staff';
+select public.request_task_change(:'t9', 'extension', 'Need time', now() + interval '5 days') as rq9 \gset
+reset role; update public.profiles set active = false where id = :'u_admin2'; set local role authenticated;
+set local request.jwt.claims = :'admin2';
+select tests.ok(tests.error_of(format('select public.decide_task_request(%s, true)', :rq9)) is not null, 'The former administrator can no longer decide');
+set local request.jwt.claims = :'staff';
+select tests.ok(tests.error_of(format('select public.decide_task_request(%s, true)', :rq9)) is not null, 'nor can the employee');
+set local request.jwt.claims = :'owner';
+select public.decide_task_request(:rq9, true) \g /dev/null
+select tests.ok((select due_on > original_due_on and protected from public.tasks where id = :'t9'), 'The designated owner can, and the task stays protected');
+
+\echo --- Signing: troubles, renewal, resend, allowance [DS08, DS09, DS11, DS12] ---
+reset role; set local request.jwt.claims = '';
+update public.merchants set restricted = false where id = :'im';
+insert into public.ds_templates (name, kind, external_id, sensitive) values ('Scope form', 'custom', 'scope-ext', false) returning id as tpl \gset
+create function pg_temp.env(p_title text, p_status text, p_sent timestamptz default null, p_renews date default null) returns uuid language sql as $$
+  insert into public.ds_envelopes (environment, title, link_kind, link_id, expires_on, status, assigned_to, sent_at, completed_at, renews_on, external_id, sensitive)
+  select (select environment from public.ds_settings), p_title, 'merchant', (select merchant_id from public.cases where subject = 'Scope note case'), current_date + 20, p_status, '00000000-0000-4000-a000-000000000002', p_sent, case when p_status = 'completed' then p_sent end, p_renews, case when p_sent is not null then 'x-' || p_title end, false returning id $$;
+select pg_temp.env('exp', 'expired', now()) as e_exp, pg_temp.env('und', 'undelivered', now()) as e_und, pg_temp.env('sta', 'sent', now() - interval '30 days') as e_sta, pg_temp.env('ren', 'completed', now() - interval '300 days', current_date + 5) as e_ren, pg_temp.env('one', 'ready') as e_one, pg_temp.env('two', 'ready') as e_two \gset
+insert into public.ds_documents (envelope_id, position, template_id, title) select e, 1, :'tpl', 'D' from unnest(array[:'e_one', :'e_two']::uuid[]) e;
+insert into public.ds_recipients (envelope_id, position, name, email) select e, 1, 'Olga Owner', 'olga@example.com' from unnest(array[:'e_one', :'e_two']::uuid[]) e;
+select public.run_work_monitors() \g /dev/null
+select public.run_work_monitors() \g /dev/null
+select tests.ok((select count(*) from public.follow_ups f join public.tasks t on t.id = f.task_id and t.protected where f.issue_key in ('sign:' || :'e_exp' || ':expired', 'sign:' || :'e_und' || ':undelivered', 'sign:' || :'e_sta' || ':stalled')) = 3, 'Expired, not delivered and stalled are one protected task each, also after a second run');
+select tests.ok((select count(*) from public.follow_ups f join public.tasks t on t.id = f.task_id where f.issue_key = 'renew:' || :'e_ren' and t.assigned_to = :'u_staff') = 1, 'A renewal is one task for the assigned person');
+set local role authenticated; set local request.jwt.claims = :'isoa';
+select tests.ok((select count(*) from public.ds_envelopes) = 0, 'A partner cannot open the package');
+set local request.jwt.claims = :'owner';
+select tests.ok(public.ds_authorize(:'e_sta', 'resend', null) ->> 'external_id' = 'x-sta' and tests.error_of(format($q$select public.ds_authorize(%L, 'resend', null)$q$, :'e_sta')) like '%just done%', 'A reminder goes out once');
+select tests.ok((select count(*) from public.ds_events where envelope_id = :'e_sta' and event = 'resend_requested' and actor = :'u_owner') = 1, 'and the history names who asked');
+select tests.ok(tests.error_of(format($q$select public.ds_authorize(%L, 'resend', null)$q$, :'e_ren')) like '%completed agreement stays%', 'A completed agreement is left alone');
+reset role; set local request.jwt.claims = '';
+update public.ds_settings set enabled = true, account_ref = 'acct-scope', allowance = 3, used = 1, warn_at = 1, period_start = '2031-01-01', overage_approved_until = null;
+set local role authenticated; set local request.jwt.claims = :'owner';
+select tests.ok(public.ds_begin_send(:'e_one', public.ds_hash(:'e_one')) = '{"go": true}' and public.ds_begin_send(:'e_one', public.ds_hash(:'e_one')) ->> 'go' = 'false', 'One package goes out once');
+select tests.ok((select count(*) from public.alerts where dedupe_key = 'ds-allowance:2031-01-01' and detail like '1 envelopes left%') = 1 and (select used from public.ds_settings) = 2, 'The owner is warned while one is left');
+reset role; set local request.jwt.claims = '';
+select public.ds_sent(:'e_one', null, 'Too many requests', true);
+select tests.ok((select status from public.ds_envelopes where id = :'e_one') = 'ready' and (select used from public.ds_settings) = 1, 'Refused for too many requests: nothing sent, nothing used, ready to try again');
+rollback;
+\echo Scope gaps passed

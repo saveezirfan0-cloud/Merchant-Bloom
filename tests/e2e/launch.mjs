@@ -37,7 +37,7 @@ async function login(email, viewport = { width: 1440, height: 900 }) {
   return { ctx, page };
 }
 
-const OWNER = ["/daily", "/profit", "/compare", "/schedule-audit", "/replay", "/portfolios", "/locations", "/overview", "/users", "/settings"];
+const OWNER = ["/daily", "/profit", "/tasks/team", "/compare", "/schedule-audit", "/replay", "/portfolios", "/locations", "/overview", "/users", "/settings"];
 const TEAM = ["/my-day", "/cases", "/tasks", "/meetings", "/leads", "/approvals", "/questions", "/imports", "/exceptions", "/rules", "/items", "/money", "/payouts", "/my-commissions", "/signing", "/signing/new", "/vault", "/agreements", "/pricing", "/partners", "/processors", "/connections", "/mailbox", "/activity", "/continuity", "/migration", "/audit"];
 const BOOK = ["/dashboard", "/merchants", "/residuals", "/statements", "/search"];
 const ALL = [...OWNER, ...TEAM, ...BOOK, "/cpa", "/submit-lead", "/portal", "/referrals"];
@@ -197,7 +197,7 @@ if (PART !== "1") {
   { const { ctx, page } = await login("owner.demo@example.com"); await page.goto(`${BASE}/profit`); await page.locator("h1").first().waitFor(); const res = await page.request.get(`${BASE}/profit`); check(/no-store/.test(res.headers()["cache-control"] ?? ""), "Shared computer: private pages are not kept by the browser", res.headers()["cache-control"]);
     await page.getByRole("button", { name: "Sign out" }).first().click(); await page.waitForURL(/login/); await page.goBack().catch(() => {}); await page.waitForTimeout(800); check(!/Owner net|Retained/i.test(await page.locator("body").innerText()), "Shared computer: the back button shows nothing after signing out");
     await page.goto(`${BASE}/login`); await page.fill("#email", "staff.demo@example.com"); await page.fill("#password", PASSWORD); await Promise.all([page.waitForURL((u) => !u.pathname.startsWith("/login")), page.click("button[type=submit]")]);
-    await page.goto(`${BASE}/profit`); check(new URL(page.url()).pathname !== "/profit", "Shared computer: the next person is refused the owner's page"); check((await page.request.get(`${BASE}/api/export/residuals`)).status() === 403, "Shared computer: and the owner's export"); await ctx.close(); }
+    await page.goto(`${BASE}/profit`); check(new URL(page.url()).pathname !== "/profit", "Shared computer: the next person is refused the owner's page"); check((await page.request.get(`${BASE}/api/export/residuals`)).status() === 403, "Shared computer: and the owner's export"); check(Number(await sql("select count(*) from public.audit_log where action = 'access_denied' and new_data->>'reason' like 'export:%'")) >= 1, "Shared computer: the refused export is in the log"); await ctx.close(); }
   // Calendar feed.
   await S.goto(`${BASE}/my-day`); await S.getByRole("button", { name: /feed/ }).click(); await S.getByText(/shown once/).waitFor(); const feed = /https?:\/\/\S+\/api\/calendar\/[\w-]+/.exec(await S.getByText(/shown once/).innerText())[0];
   const ics = await (await fetch(feed)).text(); check(ics.startsWith("BEGIN:VCALENDAR") && ics.includes("Terminal training"), "Calendar: the feed lists the meetings"); check((await fetch(`${feed}x`)).status === 404, "Calendar: a wrong address gives nothing");
