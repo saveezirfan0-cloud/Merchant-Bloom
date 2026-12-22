@@ -226,5 +226,21 @@ select tests.ok((select last_error like '%share the same%' from public.sheet_sou
 set local role authenticated; set local request.jwt.claims = :'owner';
 select public.decide_sheet_row(:r1, 'accept'); select public.decide_sheet_row(:r1, 'rollback', '{"version":2}');
 select tests.ok((select current ->> 'Status' = 'On hold' and version = 4 from public.sheet_rows where id = :r1), 'An earlier version can be restored, as a new version');
+\echo --- The log and the restore check cover all of it [U58-02, X11] ---
+reset role; set local request.jwt.claims = '';
+insert into public.legal_entities (legal_name) values ('S66 Shell LLC') returning id as le \gset
+insert into public.applications (program_id, dba_name, source_key, legal_entity_id, template_id) values (:'g2', 'S66 Secret application', 's66-secret', :'le', (select id from public.application_templates where program_id is null limit 1)) returning id as ap \gset
+insert into public.bank_references (merchant_id, purpose, holder, bank_name, last4, external_ref, source, effective_on) values (:'m3', 'settlement', 'S66 Hidden LLC', 'Third Test', '9876', 'VAULT-11', 'Bank letter', current_date);
+insert into public.terminals (serial, model, status, merchant_id, custody) values ('S66-HID', 'T-One', 'installed', :'m3', 'merchant') returning id as th \gset
+insert into public.terminal_costs (terminal_id, kind, amount, incurred_on, source_ref) values (:'th', 'device', 1, current_date, 'S66-HIDDEN-INV');
+delete from public.terminals where id = :'th';
+select tests.ok((select count(*) from public.audit_log where concat(old_data, new_data) ~ 'S66 Secret|S66 Hidden|S66-HID' and not private) = 0 and (select count(*) from public.audit_log where concat(old_data, new_data) ~ 'S66 Secret|S66 Hidden|S66-HID') >= 5, 'Every change to a private record is private in the log too');
+select tests.ok(not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname not in (select table_name from public.data_manifest()) and c.relname not in ('job_heartbeats', 'rate_limit_hits', 'signing_secrets', 'profiles', 'invitations')), 'The restore check counts every table');
+set local role authenticated; set local request.jwt.claims = :'staff';
+select tests.ok(exists (select 1 from public.audit_log where table_name = 'bank_references'), 'Staff with the money module see its history');
+set local request.jwt.claims = :'owner';
+select public.set_module_grants(:'u_staff', '{"merchants":["view"]}', 'Merchants only', null);
+set local request.jwt.claims = :'staff';
+select tests.ok(not exists (select 1 from public.audit_log where table_name in ('bank_references', 'rate_schedules', 'payout_batches')) and (select count(*) from public.bank_register) + (select count(*) from public.ds_envelopes) + (select count(*) from public.case_tasks) = 0, 'and without it neither the records nor the history');
 rollback;
 \echo Service tests passed
