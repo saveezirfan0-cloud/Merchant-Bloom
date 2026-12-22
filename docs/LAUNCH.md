@@ -38,7 +38,7 @@ Apply in name order after the `wave-1-2` ones.
 | History migration and switch-over | `/migration` |
 | Support cases, mailbox, drafts | `/cases`, `/mailbox` |
 | Partner questions | `/questions` |
-| My day, tasks, meetings, calendar feed | `/my-day`, `/tasks`, `/meetings` |
+| My day, tasks, meetings, calendar feed, two-way calendar sync (needs Google or Microsoft keys) | `/my-day`, `/tasks`, `/meetings` |
 | Owner profit and accounting export | `/profit`, `/cpa` |
 | Program routes and feed health | `/connections` |
 | Split rules, per-item payments, contract check | `/rules`, `/items`, `/money` |

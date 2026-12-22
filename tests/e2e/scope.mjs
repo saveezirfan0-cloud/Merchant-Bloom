@@ -132,5 +132,30 @@ const tag = Date.now().toString(36).toUpperCase(), staffId = sql("select id from
     sql(`update processors set visibility = 'open' where id = '${proc}'`); check(await has(staff, `/merchants/${m}`, name), "Unlock: staff see it again"); await iso.goto(`${BASE}/merchants`); check(!(await iso.locator("body").innerText()).includes("Filter "), "Unlock: the ended partner stays out");
   } finally { sql(`update processors set visibility = 'open' where id = '${proc}'`); sql("update profiles set active = true where email = 'iso.alpha.demo@example.com'"); }
 }
+// Documents only for the people who may see them, and the first step of connecting a calendar
+{
+  const page = await login("owner"), one = sql("select id from ds_templates where active order by created_at limit 1"), shop = sql("select id from merchants where dba_name = 'Meadow Coffee House'"), two = sql("insert into ds_templates (name, version, kind, external_id, fields, active) select 'Bank letter ' || gen_random_uuid(), 1, kind, 'pretend-' || gen_random_uuid(), '[]', true from ds_templates where id = '" + one + "' returning id").split("\n")[0];
+  await page.goto(`${BASE}/signing/docusign/new?link=merchant:${shop}&t=${one}&t=${two}`);
+  const text = async () => page.locator("main").innerText();
+  while (await page.getByRole("button", { name: "Remove", exact: true }).count()) await page.getByRole("button", { name: "Remove", exact: true }).first().click();
+  for (const [i, [who, mail]] of [["First Signer", "first.signer@example.com"], ["Second Signer", "second.signer@example.com"]].entries()) {
+    await page.getByRole("button", { name: "Add a person" }).click(); await page.getByLabel(/^Name/).nth(i).fill(who); await page.getByLabel(/^E-mail/).nth(i).fill(mail);
+  }
+  await page.getByLabel(/^Sees Bank letter/).nth(0).uncheck();
+  await page.getByRole("button", { name: "Save and review" }).click(); await page.waitForURL(/docusign\/[0-9a-f-]{36}$/);
+  const id = page.url().split("/").pop();
+  check(await sees(page, "2 envelopes") && sql(`select count(*) from ds_parts where envelope_id = '${id}'`) === "2", "Signing: two people who may see different documents make two envelopes, and the page says so");
+  check(sql(`select count(*) from ds_part_people x join ds_parts p on p.id = x.part_id join ds_documents d on d.envelope_id = p.envelope_id and d.position = any (p.documents) join ds_recipients r on r.envelope_id = p.envelope_id and r.position = x.position where p.envelope_id = '${id}' and d.template_id = '${two}' and r.name = 'First Signer'`) === "0", "Signing: the first person is in no envelope with the bank letter", await text());
+  let asked = ""; await page.route("https://accounts.google.com/**", (r) => { asked = r.request().url(); return r.fulfill({ body: "pretend Google" }); });
+  await page.goto(`${BASE}/my-day`);
+  if (await page.getByRole("button", { name: "Connect Google" }).count()) {
+    await page.getByRole("button", { name: "Connect Google" }).click(); await wait(() => asked);
+    const q = asked ? new URL(asked).searchParams : new URLSearchParams();
+    check(q.get("scope")?.includes("calendar.app.created") && q.get("code_challenge_method") === "S256" && q.get("redirect_uri")?.endsWith("/api/calendar-sync/callback") && !!q.get("state"), "Calendar: Google is asked only for the CRM's own calendar", asked);
+    await page.goto(`${BASE}/api/calendar-sync/callback?code=x&state=${"0".repeat(64)}`);
+    check(page.url().includes("/my-day") && sql("select count(*) from calendar_connections") === "0", "Calendar: an answer nobody asked for connects nothing", page.url());
+  } else console.log("SKIP  Calendar: start the app with GOOGLE_CALENDAR_CLIENT_ID and GOOGLE_CALENDAR_CLIENT_SECRET");
+  await page.context().close();
+}
 await browser.close(); ear.close();
 console.log(failures ? `${failures} failed` : "All remaining scope checks passed"); process.exit(failures ? 1 : 0);
