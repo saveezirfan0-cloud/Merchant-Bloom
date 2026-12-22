@@ -56,6 +56,7 @@ export async function registerAccount(_p: FormState, fd: FormData): Promise<Form
   const p = Object.fromEntries(["application_id", "mid", "issuance_ref", "opened_on", "dba_name", "program_id", "legal_entity_id", "site_id", "product", "iso_partner_id", "assigned_to"].map((k) => [k, str(fd, k, 200)]));
   const r = await rpc("register_account", { p }, "Registered.", ["/merchants", "/applications", "/opportunities"]);
   if (r.error) return r;
+  if (!r.data) return { error: "This MID needs the owner's review before it can be added. They have been told." };
   redirect(`/merchants/${r.data}`);
 }
 export async function addEstimate(id: string, _p: FormState, fd: FormData): Promise<FormState> {

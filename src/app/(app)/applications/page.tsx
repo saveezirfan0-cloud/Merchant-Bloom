@@ -14,7 +14,7 @@ import { startApplication } from "./actions";
 
 export const metadata: Metadata = { title: "Applications" };
 const SIZE = 50, SORT = { newest: ["status_on", false], oldest: ["status_on", true], due: ["next_action_due", true], name: ["dba_name", true] } as const;
-type SP = { q?: string; stage?: string; program?: string; iso?: string; person?: string; from?: string; to?: string; sort?: keyof typeof SORT; view?: string; page?: string; lead?: string; entity?: string };
+type SP = { q?: string; stage?: string; program?: string; iso?: string; person?: string; processor?: string; from?: string; to?: string; sort?: keyof typeof SORT; view?: string; page?: string; lead?: string; entity?: string };
 type Row = { id: string; ref: string; dba_name: string; legal_name: string; site_name: string | null; state: string | null; product: string; bucket: string; status: string; status_on: string; program_id: string; assigned_to: string | null; next_action: string | null; next_action_due: string | null; mid: string | null; version: number; approved_version: number | null };
 
 export default async function Applications({ searchParams }: { searchParams: Promise<SP> }) {
@@ -23,6 +23,7 @@ export default async function Applications({ searchParams }: { searchParams: Pro
   if (sp.q) { const l = like(sp.q); q = q.or(`dba_name.ilike.${l},legal_name.ilike.${l},ref.ilike.${l},mid.ilike.${l},site_name.ilike.${l}`); }
   if (sp.stage) q = q.eq("bucket", sp.stage);
   if (sp.program) q = q.eq("program_id", sp.program);
+  if (sp.processor) q = q.in("program_id", (await programOptions()).filter((p) => p.processor_id === sp.processor).map((p) => p.id));
   if (sp.iso) q = q.eq("iso_partner_id", sp.iso);
   if (sp.person) q = q.eq("assigned_to", sp.person);
   if (sp.from) q = q.gte("status_on", sp.from);

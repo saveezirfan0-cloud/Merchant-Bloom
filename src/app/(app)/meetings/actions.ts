@@ -1,5 +1,5 @@
 "use server";
-import { requireRole } from "@/lib/auth";
+import { logDenied, requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { type FormState, badNumber, num, opt, revalidate, str } from "@/lib/form";
 import { localToIso } from "@/lib/time";
@@ -26,9 +26,28 @@ export async function recordOutcome(id: string, _p: FormState, fd: FormData): Pr
   const sb = await createClient();
   const { data, error } = await sb.from("meetings").update({ status, outcome }).eq("id", id).select("id, title, merchant_id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "Meeting not found." };
+  if (!data?.length) { await logDenied("meeting not found or not permitted"); return { error: "Meeting not found." }; }
   const next = str(fd, "next", 300);
   if (next.length > 1) await sb.from("tasks").insert({ title: next, assigned_to: s.userId, due_on: opt(fd, "next_due"), merchant_id: data[0].merchant_id, details: `From the meeting "${data[0].title}"` });
   revalidate("/meetings", "/my-day", "/tasks");
   return { ok: "Outcome recorded." };
+}
+
+/** A new time for a meeting that has not been held. The first time and the reason are kept, and reminders for the old time stop. */
+export async function moveMeeting(id: string, minutes: number, _p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner", "staff");
+  const starts = localToIso(str(fd, "starts_at")), reason = str(fd, "reason", 500);
+  if (!starts || Date.parse(starts) < Date.now()) return { error: "Pick a time that is still to come." };
+  if (reason.length < 3) return { error: "Say why the meeting is moved." };
+  const { data, error } = await (await createClient()).from("meetings").update({ starts_at: starts, ends_at: new Date(Date.parse(starts) + minutes * 60_000).toISOString(), change_reason: reason }).eq("id", id).eq("status", "scheduled").select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) { await logDenied("meeting not found or not permitted"); return { error: "Meeting not found." }; }
+  revalidate("/meetings", "/my-day");
+  return { ok: "Moved." };
+}
+
+export async function cancelMeeting(id: string, _p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner", "staff");
+  fd.set("status", "cancelled");
+  return recordOutcome(id, {}, fd);
 }

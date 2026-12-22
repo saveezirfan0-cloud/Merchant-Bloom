@@ -15,9 +15,9 @@ export function zoned(y: number, mo: number, d: number, h: number, mi: number, t
 }
 
 /** <input type="datetime-local"> value -> ISO instant, or null. */
-export function localToIso(v: string | null | undefined): string | null {
+export function localToIso(v: string | null | undefined, tz = BUSINESS_TZ): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v ?? "");
-  return m ? zoned(+m[1], +m[2], +m[3], +m[4], +m[5], BUSINESS_TZ).toISOString() : null;
+  return m ? zoned(+m[1], +m[2], +m[3], +m[4], +m[5], tz).toISOString() : null;
 }
 /** ISO instant -> <input type="datetime-local"> value. */
 export function isoToLocal(v: string | null | undefined): string {

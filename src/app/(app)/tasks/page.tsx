@@ -4,17 +4,23 @@ import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, EmptyState, PageHeader, TextLink, cx, input, label, table } from "@/components/ui";
 import { dateOnly, dateTime } from "@/lib/format";
+import { PriorityBadge, TaskFields } from "./TaskFields";
 import { createTask, setTaskStatus } from "./actions";
 
 export const metadata: Metadata = { title: "Tasks" };
 
-export default async function TasksPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
+export default async function TasksPage({ searchParams }: { searchParams: Promise<{ all?: string; person?: string; show?: string }> }) {
   const s = await requireRole("owner", "staff");
   const sp = await searchParams;
   const supabase = await createClient();
-  let q = supabase.from("tasks").select("id, title, details, assigned_to, backup_to, due_on, status, recurrence, lead_id, merchant_id, sanitized, neutral_ref, protected, work_state, due_at")
+  let q = supabase.from("tasks").select("id, title, details, assigned_to, backup_to, due_on, status, recurrence, lead_id, merchant_id, sanitized, neutral_ref, protected, work_state, due_at, priority")
     .order("status").order("due_on", { ascending: true, nullsFirst: false }).limit(500);
-  if (!sp.all) q = q.or(`assigned_to.eq.${s.userId},backup_to.eq.${s.userId}`);
+  // The numbers on the team page open these lists; both use the same rule for "overdue".
+  if (s.isOwner && sp.person) q = sp.person === "none" ? q.is("assigned_to", null) : q.eq("assigned_to", sp.person);
+  else if (!sp.all) q = q.or(`assigned_to.eq.${s.userId},backup_to.eq.${s.userId}`);
+  if (sp.show === "overdue") q = q.eq("task_overdue", true);
+  else if (sp.show === "open") q = q.eq("status", "open");
+  else if (sp.show === "done") q = q.eq("status", "done").gt("completed_at", new Date(new Date().getTime() - 30 * 86_400_000).toISOString());
   const [{ data }, { data: staff }, { data: programs }] = await Promise.all([
     q,
     supabase.from("profiles").select("id, full_name, email").in("role", ["owner", "staff"]).eq("active", true),
@@ -23,12 +29,12 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const people = (staff ?? []) as { id: string; full_name: string | null; email: string }[];
   const person = (id: string | null) => people.find((p) => p.id === id)?.full_name ?? "—";
   const today = new Date().toISOString().slice(0, 10);
-  type Task = { id: string; title: string; details: string | null; assigned_to: string | null; backup_to: string | null; due_on: string | null; recurrence: string; status: string; lead_id: string | null; merchant_id: string | null; sanitized: boolean; neutral_ref: string | null; protected: boolean; work_state: string | null; due_at: string | null };
+  type Task = { id: string; priority: string; title: string; details: string | null; assigned_to: string | null; backup_to: string | null; due_on: string | null; recurrence: string; status: string; lead_id: string | null; merchant_id: string | null; sanitized: boolean; neutral_ref: string | null; protected: boolean; work_state: string | null; due_at: string | null };
 
   return (
     <>
       <PageHeader title="Tasks" description="Your follow-ups with deadlines. Work released from a selective provider shows only a neutral reference."
-        actions={<TextLink href={sp.all ? "/tasks" : "/tasks?all=1"}>{sp.all ? "Only mine" : "Everyone's tasks"}</TextLink>} />
+        actions={<>{s.isOwner && <TextLink href="/tasks/team">Team workload</TextLink>}<TextLink href={sp.all || sp.person ? "/tasks" : "/tasks?all=1"}>{sp.all || sp.person ? "Only mine" : "Everyone's tasks"}</TextLink></>} />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card padded={false} className="lg:col-span-2">
           {!data?.length ? <EmptyState title="Nothing to do" /> : (
@@ -41,6 +47,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                     <div className="text-xs text-slate-500">
                       {t.sanitized ? <Badge tone="violet">{t.neutral_ref}</Badge> : null}
                       {t.protected && <Badge tone="blue">assignment, {(t.work_state ?? "assigned").replace("_", " ")}</Badge>}
+                      <PriorityBadge value={t.priority} />
                       {t.recurrence !== "none" && <Badge>{t.recurrence}</Badge>}
                       {t.lead_id && <TextLink href={`/leads/${t.lead_id}`}>Lead</TextLink>}
                       {t.merchant_id && <TextLink href={`/merchants/${t.merchant_id}`}>Account</TextLink>}
@@ -64,7 +71,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             <div><label className="block"><span className={label}>Backup</span><select name="backup_to" className={input}><option value="">—</option>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></label></div>
             <div><label className="block"><span className={label}>Due</span><input type="date" name="due_on" className={input} /></label></div>
             <div><label className="block"><span className={label}>Exact deadline (Eastern, optional)</span><input type="datetime-local" name="due_at" aria-label="Exact deadline" className={input} /></label>{s.isOwner && <p className="mt-1 text-xs text-slate-500">Work you give to someone else becomes an assignment: they hand it in, you accept it, and only you can move the deadline.</p>}</div>
-            <div><label className="block"><span className={label}>Repeats</span><select name="recurrence" className={input}><option value="none">Never</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label><p className="mt-1 text-xs text-slate-500">A repeating task needs a due date. Finishing it creates the next one.</p></div>
+            <TaskFields />
             {s.isPrivateOwner && (programs ?? []).length > 0 && (
               <fieldset className="rounded-lg border border-violet-200 p-3">
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="sanitized" /> Sanitized release (selective provider)</label>

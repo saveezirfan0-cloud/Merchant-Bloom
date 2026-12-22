@@ -17,7 +17,7 @@ function changes(e: Entry): string {
     const d = e.new_data ?? {};
     if (e.action === "export") return `${d.kind ?? "data"} export · ${d.rows ?? "?"} rows${d.period ? ` · ${d.period}` : ""}`;
     if (e.action === "sign_in_failed") return `Reason: ${d.reason ?? "unknown"}`;
-    if (e.action === "access_denied") return `${d.path ?? "a page"}: ${d.reason ?? "not permitted"}`;
+    if (e.action === "access_denied") return `${d.path ?? "a page"}: ${/row-level security|permission denied for/i.test(String(d.reason)) ? "no permission for this step" : d.reason ?? "not permitted"}`;
     return "";
   }
   if (e.action === "insert") {
@@ -49,7 +49,7 @@ const labels: Record<string, string> = {
 };
 const appEvents: Record<string, string> = {
   sign_in: "Signed in", sign_out: "Signed out", sign_in_failed: "Failed sign-in", export: "Downloaded export",
-  password_changed: "Changed password", mfa_enrolled: "Turned on two-factor", mfa_removed: "Turned off two-factor", access_denied: "Refused a page",
+  password_changed: "Changed password", mfa_enrolled: "Turned on two-factor", mfa_removed: "Turned off two-factor", access_denied: "Refused",
 };
 function actionLabel(e: Entry) {
   if (e.table_name === "app") return appEvents[e.action] ?? e.action;

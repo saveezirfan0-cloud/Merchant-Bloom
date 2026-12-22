@@ -151,9 +151,9 @@ select tests.ok((select (res->>'inserted')::int from m2) = 0 and (select (res->>
   'A re-exported copy with different formatting and order adds nothing');
 create temp table m3 as select public.import_residuals('multi_2027-01_short.csv', repeat('0', 64), :'multi_proc', '2027-01-01',
   format('[{"row":2,"mid":%1$s,"line_type":"Monthly Fee","amount":-15}]', to_json(:'alpha_mid'::text))::jsonb) as res;
-select tests.ok((select (res->>'missing_rows')::int from m3) = 1
-            and exists (select 1 from public.statement_exceptions where kind = 'missing_row' and mid = :'alpha_mid' and status = 'open'),
-  'A file with one fee fewer flags the missing row instead of guessing');
+select tests.ok((select (res->>'missing_rows')::int from m3) = 3
+            and (select count(*) from public.statement_exceptions where kind = 'missing_row' and mid = :'alpha_mid' and period = '2027-01-01' and status = 'open') = 3,
+  'A full file without the residual, the adjustment and one of the fees flags all three missing rows');
 select tests.ok(tests.error_of(format($q$update public.residual_lines set line_type = 'other' where mid = %L and period = '2027-01-01'$q$,
   :'alpha_mid')) is not null, 'A line type cannot be changed after import');
 rollback;

@@ -22,7 +22,7 @@ export default async function PayoutsPage() {
     supabase.from("payee_bank_accounts").select("*").order("id", { ascending: false }),
     supabase.from("payout_batches").select("*").order("created_at", { ascending: false }).limit(24),
     supabase.from("payout_items").select("*"),
-    supabase.from("payout_transfers").select("*"),
+    supabase.from("payout_transfers").select("*").order("attempt", { ascending: false }),
     supabase.from("payee_requirements").select("*"),
     supabase.from("payee_exceptions").select("*").is("revoked_at", null).gte("expires_on", today()),
     supabase.from("termination_reviews").select("*").order("id", { ascending: false }),
@@ -39,7 +39,7 @@ export default async function PayoutsPage() {
   return (
     <>
       <PageHeader title="Payouts" description="Payouts are simulated: releasing creates a reference, no money moves. A payee stays on hold until ID, agreement, W-9 and bank proof are verified, and a bank change is verified by someone other than the person who entered it." />
-      <Alert tone="blue">Each payee and month can be paid once, whichever run (weekly or monthly) includes it, and a retry returns the same reference. If the bank outcome is unknown, the payout stays pending.</Alert>
+      <Alert tone="blue">Each payee and month can be paid once, whichever run (weekly or monthly) includes it, and a retry returns the same reference. If the bank outcome is unknown, the payout stays pending. Only a payout the bank confirmed as failed can be sent again, with a new reference.</Alert>
 
       <Card title="Payout runs" className="mt-6" padded={false}
         action={s.isOwner && (
@@ -64,13 +64,13 @@ export default async function PayoutsPage() {
                 return (
                   <tr key={`i${i.id}`}>
                     <td className={table.td}></td>
-                    <td className={table.td}>{name(i.payee_kind, i.payee_id)}{h.length > 0 && !t && <div className="text-xs text-amber-700">Hold: {h.join(", ")}</div>}</td>
+                    <td className={table.td}>{name(i.payee_kind, i.payee_id)}{h.length > 0 && (!t || t.outcome === "failed") && <div className="text-xs text-amber-700">Hold: {h.join(", ")}</div>}</td>
                     <td className={table.tdRight}>{money(i.amount)}</td>
-                    <td className={table.td}>{t ? <><Badge tone={t.outcome === "confirmed" ? "green" : t.outcome === "failed" ? "red" : "amber"}>{t.outcome}</Badge><div className="font-mono text-xs">{t.reference}</div></> : <Badge>not released</Badge>}</td>
-                    <td className={table.td}>{s.isOwner && (t
+                    <td className={table.td}>{t ? <><Badge tone={t.outcome === "confirmed" ? "green" : t.outcome === "failed" ? "red" : "amber"}>{t.outcome}</Badge><div className="font-mono text-xs">{t.reference}</div>{t.attempt > 1 && <div className="text-xs text-slate-500">Attempt {t.attempt}</div>}</> : <Badge>not released</Badge>}</td>
+                    <td className={table.td}>{s.isOwner && (t && t.outcome !== "failed"
                       ? (t.outcome === "pending" && <ActionForm action={recordOutcome.bind(null, t.reference)} inline submit="Record">
                           <select name="outcome" aria-label="Outcome" className={input + " w-44"}><option value="confirmed">Confirmed</option><option value="failed">Failed</option><option value="unknown">Unknown</option></select></ActionForm>)
-                      : b.status === "approved" && <ActionForm action={releaseItem.bind(null, i.id)} submit="Release (simulated)" variant="secondary" />)}</td>
+                      : b.status === "approved" && <ActionForm action={releaseItem.bind(null, i.id)} submit={t ? "Send again (simulated)" : "Release (simulated)"} variant="secondary" />)}</td>
                   </tr>);
               })];
             })}</tbody>

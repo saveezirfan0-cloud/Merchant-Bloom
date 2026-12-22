@@ -7,7 +7,7 @@ import { deflateSync, inflateSync } from "node:zlib";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextRequest } from "next/server";
 import { middleware } from "../src/middleware";
-import { badNumber } from "../src/lib/form";
+import { badNumber, num } from "../src/lib/form";
 import { plainError } from "../src/lib/plain-error";
 import { safeNextPath } from "../src/lib/safe-redirect";
 import { toCsv } from "../src/lib/csv";
@@ -29,8 +29,9 @@ check(bad.every((x) => x === "/dashboard"), "Sign-in never sends anyone to anoth
 check(safeNextPath("/merchants?q=a//b#x") === "/merchants?q=a//b#x", "A normal page still opens after signing in");
 
 // ---- forms
-const typed = new FormData(); for (const [k, v] of Object.entries({ costs: "5000 USD", fees: "$1,250.50", empty: "", pct: "5 pct" })) typed.append(k, v);
+const typed = new FormData(); for (const [k, v] of Object.entries({ costs: "5000 USD", fees: "$1,250.50", empty: "", pct: "5 pct", comma: "12,50", euro: "1.234,56", plain: "1250.5", less: "-.5" })) typed.append(k, v);
 check(badNumber(typed, "fees", "empty", "absent") === null && !!badNumber(typed, "fees", "costs")?.startsWith('"5000 USD" is not a number') && !!badNumber(typed, "pct")?.startsWith('"5 pct"'), "A mistyped number is named, not saved as nothing", badNumber(typed, "costs"));
+check(badNumber(typed, "comma") !== null && badNumber(typed, "euro") !== null && badNumber(typed, "plain", "less") === null && num(typed, "fees") === 1250.5 && num(typed, "less") === -0.5, "A decimal comma is refused, not read as thousands", [num(typed, "comma"), num(typed, "euro"), num(typed, "fees")]);
 check(!/policy|merchants/.test(plainError('new row violates row-level security policy "merchants_module_insert" for table "merchants"')!) && plainError("Only the owner approves payouts.") === "Only the owner approves payouts.", "A database refusal reads as plain words");
 
 // ---- the session ended
