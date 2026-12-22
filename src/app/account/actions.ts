@@ -4,24 +4,18 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { loadSession } from "@/lib/auth";
 import { logEvent } from "@/lib/audit";
+import { passwordProblem } from "@/lib/password";
 
 export type PwState = { error?: string; ok?: string };
 export type EnrollState = { error?: string; factorId?: string; qr?: string; secret?: string };
 export type CodeState = { error?: string; ok?: string };
 
-const COMMON = ["password", "123456", "qwerty", "letmein", "welcome", "merchant", "bloom"];
-
 export async function changePassword(_prev: PwState, fd: FormData): Promise<PwState> {
   const s = await loadSession();
   const password = String(fd.get("password") ?? "");
   const confirm = String(fd.get("confirm") ?? "");
-  if (password.length < 12) return { error: "Use at least 12 characters." };
-  if (password.length > 128) return { error: "Use at most 128 characters." };
-  if (password !== confirm) return { error: "The two passwords don't match." };
-  const lower = password.toLowerCase();
-  if (COMMON.some((w) => lower.includes(w)) || lower.includes(s.email.split("@")[0].toLowerCase())) {
-    return { error: "Avoid common words and your email name in the password." };
-  }
+  const bad = passwordProblem(password, confirm, s.email);
+  if (bad) return { error: bad };
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { error: error.message };

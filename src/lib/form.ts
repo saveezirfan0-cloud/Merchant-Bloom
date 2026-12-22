@@ -27,3 +27,10 @@ export async function rpc(name: string, args: Record<string, unknown>, ok: strin
 export function revalidate(...paths: string[]) {
   for (const p of paths) revalidatePath(p);
 }
+/** Rows sent by <RowsEditor>. Anything that is not a list of plain rows counts as empty. */
+export function rows(fd: FormData, key: string): Record<string, string | boolean>[] {
+  try { const v = JSON.parse(String(fd.get(key) ?? "[]")); return Array.isArray(v) ? v.filter((x) => x && typeof x === "object").slice(0, 300) : []; } catch { return []; }
+}
+
+/** True when one of the values reads like a full account, routing or card number. Each value is checked on its own. */
+export const fullNumber = (...values: (string | null)[]) => values.some((v) => /\d{8,}/.test((v ?? "").replace(/[\s-]/g, "")));

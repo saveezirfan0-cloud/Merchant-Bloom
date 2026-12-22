@@ -1,7 +1,7 @@
 "use server";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type FormState, opt, revalidate, rpc, str } from "@/lib/form";
+import { type FormState, fullNumber, opt, revalidate, rpc, str } from "@/lib/form";
 import { toPeriod } from "@/lib/format";
 
 const P = ["/payouts"];
@@ -24,8 +24,10 @@ export async function enterBank(kind: string, payeeId: string, _p: FormState, fd
   await requireRole("owner", "staff");
   const last4 = str(fd, "last4");
   if (!/^\d{4}$/.test(last4)) return { error: "Enter only the last 4 digits of the account." };
+  const row = { bank_name: str(fd, "bank_name", 120), holder: opt(fd, "holder", 160), external_ref: opt(fd, "external_ref", 120) };
+  if (fullNumber(row.bank_name, row.holder, row.external_ref)) return { error: "This looks like a full account number. Store only the last four digits and a reference." };
   const supabase = await createClient();
-  const { error } = await supabase.from("payee_bank_accounts").insert({ payee_kind: kind, payee_id: payeeId, bank_name: str(fd, "bank_name", 120), account_last4: last4 });
+  const { error } = await supabase.from("payee_bank_accounts").insert({ payee_kind: kind, payee_id: payeeId, account_last4: last4, ...row, account_type: opt(fd, "account_type"), effective_on: opt(fd, "effective_on") });
   if (error) return { error: error.message };
   revalidate(...P);
   return { ok: "Bank change recorded. Payouts stay on hold until someone else verifies it independently." };
@@ -45,7 +47,7 @@ export async function buildBatch(_p: FormState, fd: FormData): Promise<FormState
   await requireRole("owner");
   const period = toPeriod(str(fd, "period"));
   if (!period) return { error: "Choose the month." };
-  return rpc("build_payout_batch", { p_period: period, p_cadence: str(fd, "cadence") === "weekly" ? "weekly" : "monthly" }, (d) => {
+  return rpc("build_payout_batch", { p_period: period, p_cadence: ["weekly", "biweekly"].includes(str(fd, "cadence")) ? str(fd, "cadence") : "monthly" }, (d) => {
     const r = d as { items: number; already_in_another_run: number };
     return `Run created with ${r.items} payout(s)${r.already_in_another_run ? `; ${r.already_in_another_run} skipped because they are already in another run` : ""}.`;
   }, P);
@@ -67,4 +69,33 @@ export async function releaseItem(id: number, _p: FormState): Promise<FormState>
 export async function recordOutcome(reference: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
   return rpc("record_transfer_outcome", { p_reference: reference, p_outcome: str(fd, "outcome"), p_note: opt(fd, "note", 500) }, "Outcome recorded.", P);
+}
+
+/** Which documents a payee needs. Agreement and bank proof always stay required; the database enforces it. */
+export async function setRequirement(kind: string, payeeId: string, _p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner");
+  const sb = await createClient(), key = { payee_kind: kind, payee_id: payeeId, doc_type: str(fd, "doc_type") }, row = { setting: str(fd, "setting"), hidden: fd.get("hidden") === "on", reason: str(fd, "reason", 500) };
+  const old = await sb.from("payee_requirements").update(row).match(key).select("id");
+  const { error } = old.error || old.data.length ? old : await sb.from("payee_requirements").insert({ ...key, ...row });
+  if (error) return { error: error.message };
+  revalidate(...P);
+  return { ok: "Saved." };
+}
+export async function grantException(kind: string, payeeId: string, _p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner");
+  const { error } = await (await createClient()).from("payee_exceptions").insert({ payee_kind: kind, payee_id: payeeId, doc_type: str(fd, "doc_type"), reason: str(fd, "reason", 500), evidence: str(fd, "evidence", 500), expires_on: opt(fd, "expires_on") });
+  if (error) return { error: error.message };
+  revalidate(...P);
+  return { ok: "Exception recorded. The hold returns when it ends." };
+}
+export async function revokeException(id: number, _p: FormState): Promise<FormState> {
+  await requireRole("owner");
+  const { error } = await (await createClient()).from("payee_exceptions").update({ revoked_at: new Date().toISOString() }).eq("id", id).is("revoked_at", null);
+  if (error) return { error: error.message };
+  revalidate(...P);
+  return { ok: "Ended." };
+}
+export async function decideTermination(id: number, _p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner");
+  return rpc("decide_termination", { p_id: id, p_decision: str(fd, "decision"), p_reason: str(fd, "reason", 500), p_evidence: str(fd, "evidence", 500), p_effective: opt(fd, "effective_on") }, "Decision recorded.", P);
 }

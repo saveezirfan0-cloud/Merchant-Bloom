@@ -5,7 +5,7 @@ import { importResiduals, type ImportState } from "./actions";
 import { Alert, button, input, label } from "@/components/ui";
 import { money } from "@/lib/format";
 
-export function ImportForm({ processors, defaultPeriod }: { processors: string[]; defaultPeriod: string }) {
+export function ImportForm({ processors, programs, defaultPeriod }: { processors: string[]; programs: { id: string; label: string }[]; defaultPeriod: string }) {
   const [state, action, pending] = useActionState<ImportState, FormData>(importResiduals, {});
   const r = state.result;
   return (
@@ -24,6 +24,11 @@ export function ImportForm({ processors, defaultPeriod }: { processors: string[]
         <div>
           <label htmlFor="period" className={label}>Residual month</label>
           <input id="period" name="period" type="month" required defaultValue={defaultPeriod} className={input} />
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="program_id" className={label}>Program (when the file covers one program only)</label>
+          <select id="program_id" name="program_id" className={input}><option value="">Whole processor</option>{programs.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
+          <p className="mt-1 text-xs text-slate-500">Each program can have its own file layout.</p>
         </div>
         <label className="flex items-center gap-2 text-sm text-slate-600 sm:col-span-2">
           <input type="checkbox" name="partial" /> Partial file (don&apos;t flag active accounts missing from it)

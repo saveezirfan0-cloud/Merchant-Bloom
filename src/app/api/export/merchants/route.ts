@@ -1,21 +1,21 @@
 import { toCsv } from "@/lib/csv";
 import { csvResponse, exportContext } from "@/lib/export";
 import { logEvent } from "@/lib/audit";
+import { allRows } from "@/lib/pages";
 import type { IsoPartner, Merchant } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const ctx = await exportContext();
+  const ctx = await exportContext(["owner", "iso"], "merchants");
   if ("error" in ctx) return ctx.error;
   const { supabase } = ctx;
-  const [{ data: m, error }, { data: p }] = await Promise.all([
-    supabase.from("merchants").select("*").order("dba_name").limit(50000),
+  const [{ data: rows, error }, { data: p }] = await Promise.all([
+    allRows<Merchant>((a, b) => supabase.from("merchants").select("*").order("dba_name").order("id").range(a, b)),
     supabase.from("iso_partners").select("*"),
   ]);
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return Response.json({ error }, { status: 500 });
   const partners = new Map(((p ?? []) as IsoPartner[]).map((x) => [x.id, x]));
-  const rows = (m ?? []) as Merchant[];
   const csv = toCsv(
     ["MID", "DBA Name", "Legal Name", "ISO Partner", "Processor", "Status", "Split Override %", "Partner Default Split %",
       "Contact", "Email", "Phone", "City", "State", "Opened On"],

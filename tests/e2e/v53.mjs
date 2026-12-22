@@ -86,7 +86,7 @@ const owner = await login("owner.demo@example.com");
 const p = await opens(owner.page, "/pricing", "Pricing", null);
 check(p === true, "Owner opens /pricing");
 await owner.page.getByRole("button", { name: "Calculate" }).first().click();
-await owner.page.getByText("Savings").first().waitFor({ timeout: 10000 }).catch(() => {});
+await owner.page.getByText(/Savings \$/).first().waitFor({ timeout: 10000 }).catch(() => {});
 const calc = await owner.page.locator("main").innerText();
 check(/Cost: \$2,700\.00/.test(calc) && /Savings \$180\.00/.test(calc), "2,400 units cost $2,700; owner sees $180 savings against the reference");
 await owner.page.getByRole("button", { name: "Split" }).click();

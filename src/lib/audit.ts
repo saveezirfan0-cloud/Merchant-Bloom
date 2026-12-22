@@ -4,7 +4,7 @@ import { env } from "@/lib/env";
 import type { createClient } from "@/lib/supabase/server";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
-export type AuditEvent = "sign_in" | "sign_out" | "export" | "password_changed" | "mfa_enrolled" | "mfa_removed";
+export type AuditEvent = "sign_in" | "sign_out" | "export" | "password_changed" | "mfa_enrolled" | "mfa_removed" | "access_denied";
 
 /** Records an event for the signed-in user in the append-only audit log. Never throws. */
 export async function logEvent(supabase: Client, action: AuditEvent, details: Record<string, unknown> = {}) {

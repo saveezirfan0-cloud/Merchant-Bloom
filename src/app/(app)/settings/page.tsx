@@ -4,7 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, button, table } from "@/components/ui";
 import { dateTime, periodLabel } from "@/lib/format";
 import { LockPeriodForm, MfaPolicyForm } from "./SettingsForms";
-import { unlockPeriod } from "./actions";
+import { ActionForm } from "@/components/ActionForm";
+import { Check, Field, Select } from "@/components/fields";
+import { team } from "@/lib/people";
+import { saveOps, unlockPeriod } from "./actions";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -13,9 +16,10 @@ type Lock = { period: string; note: string | null; locked_by: string | null; loc
 export default async function SettingsPage() {
   const s = await requireRole("owner");
   const supabase = await createClient();
-  const [{ data: locksRaw }, { data: people }] = await Promise.all([
+  const [{ data: locksRaw }, { data: people }, { data: ops }, people2] = await Promise.all([
     supabase.from("period_locks").select("*").order("period", { ascending: false }),
     supabase.from("profiles").select("id, full_name, email"),
+    supabase.from("ops_settings").select("*").maybeSingle(), team(),
   ]);
   const locks = (locksRaw ?? []) as Lock[];
   const names = new Map((people ?? []).map((p) => [p.id as string, (p.full_name ?? p.email) as string]));
@@ -33,6 +37,17 @@ export default async function SettingsPage() {
           <LockPeriodForm defaultPeriod={lastMonth} />
         </Card>
       </div>
+
+      <Card title="Daily operations" className="mt-6">
+        <ActionForm action={saveOps} submit="Save" resetOnOk={false}>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="New cases go to"><Select name="case_owner" options={people2.options} empty="Nobody" defaultValue={ops?.case_owner ?? ""} /></Field><Field label="Backup person"><Select name="backup_person" options={people2.options} empty="Nobody" defaultValue={ops?.backup_person ?? ""} /></Field>
+            <Field label="Case deadline, hours" type="number" min={1} max={720} name="case_default_hours" defaultValue={ops?.case_default_hours} required /><Field label="Check mailboxes every, minutes" type="number" min={1} max={60} name="mailbox_poll_minutes" defaultValue={ops?.mailbox_poll_minutes} required />
+            <Field label="AI spending limit a month, $" name="ai_monthly_cap_usd" inputMode="decimal" defaultValue={ops?.ai_monthly_cap_usd} required /><Field label="AI uses data up to, days old" type="number" min={1} max={365} name="ai_max_data_age_days" defaultValue={ops?.ai_max_data_age_days} required />
+          </div>
+          <div className="flex flex-wrap gap-6"><Check name="ai_enabled" defaultChecked={ops?.ai_enabled}>AI may draft replies for a person to approve</Check><Check name="backup_expected" defaultChecked={ops?.backup_expected}>Alert me when the nightly backup is missed</Check></div>
+        </ActionForm>
+      </Card>
 
       <Card title="Closed months" className="mt-6" padded={false}>
         {locks.length ? (

@@ -1,7 +1,8 @@
+import { PartyDocs } from "@/components/PartyDocs";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, button, statusTone, table } from "@/components/ui";
 import { dateOnly, money, pct, periodLabel } from "@/lib/format";
@@ -10,15 +11,13 @@ import { lineTypeLabel } from "@/lib/csv";
 import { DecisionForm } from "@/components/DecisionForm";
 import { MerchantChangeForm } from "./MerchantChangeForm";
 import { cancelMerchantChange, decideMerchantChange, proposeMerchantChange } from "../actions";
-import { ActionForm } from "@/components/ActionForm";
-import { input } from "@/components/ui";
-import { addContact, addTerminal, removeContact, setTerminalStatus } from "./records-actions";
+import { Account360 } from "./Account360";
 
 export const metadata: Metadata = { title: "Merchant" };
 
 export default async function MerchantDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const s = await getSession();
+  const s = await requireRole("owner", "staff", "iso");
   if (s.isReferral) redirect("/referrals");
   const supabase = await createClient();
 
@@ -26,7 +25,7 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
   const { data: merchant } = await supabase.from("merchants").select("*").eq("id", id).maybeSingle<Merchant>();
   if (!merchant) notFound();
 
-  const [{ data: partner }, { data: linesRaw }, { data: note }, { data: allPartners }, { data: reqRaw }, { data: contacts }, { data: terminals }, { data: assignee }] = await Promise.all([
+  const [{ data: partner }, { data: linesRaw }, { data: note }, { data: allPartners }, { data: reqRaw }, { data: assignee }] = await Promise.all([
     merchant.iso_partner_id
       ? supabase.from("iso_partners").select("*").eq("id", merchant.iso_partner_id).maybeSingle<IsoPartner>()
       : Promise.resolve({ data: null }),
@@ -39,8 +38,6 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
     s.isStaff
       ? supabase.from("merchant_change_requests").select("*").eq("merchant_id", id).order("id", { ascending: false }).limit(10)
       : Promise.resolve({ data: [] }),
-    s.isStaff ? supabase.from("merchant_contacts").select("*").eq("merchant_id", id).order("created_at") : Promise.resolve({ data: [] }),
-    s.isStaff ? supabase.from("terminals").select("*").eq("merchant_id", id).order("created_at") : Promise.resolve({ data: [] }),
     s.isStaff && merchant.assigned_to
       ? supabase.from("profiles").select("full_name, email").eq("id", merchant.assigned_to).maybeSingle<{ full_name: string | null; email: string }>()
       : Promise.resolve({ data: null }),
@@ -113,55 +110,7 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
           )}
         </Card>
 
-        {s.isStaff && (
-          <Card title="Contacts">
-            <ul className="space-y-2 text-sm">
-              {(contacts ?? []).map((c) => (
-                <li key={c.id} className="flex items-start justify-between gap-2">
-                  <div><span className="font-medium text-slate-900">{c.full_name}</span> <Badge>{c.role}</Badge>
-                    <div className="text-xs text-slate-500">{[c.email, c.phone].filter(Boolean).join(" · ") || "—"}</div></div>
-                  <ActionForm action={removeContact.bind(null, id, c.id)} submit="Remove" variant="ghost" confirm="Remove this contact?" />
-                </li>
-              ))}
-              {!contacts?.length && <li className="text-slate-400">No extra contacts.</li>}
-            </ul>
-            <details className="mt-3"><summary className="cursor-pointer text-xs font-medium text-emerald-700">Add contact</summary>
-              <ActionForm action={addContact.bind(null, id)} submit="Add" variant="secondary" className="mt-2 space-y-2">
-                <input name="full_name" required placeholder="Name" className={input} />
-                <div className="grid grid-cols-2 gap-2">
-                  <select name="role" className={input}>{["primary", "owner", "billing", "manager", "other"].map((r) => <option key={r}>{r}</option>)}</select>
-                  <input name="phone" placeholder="Phone" className={input} />
-                </div>
-                <input name="email" type="email" placeholder="Email" className={input} />
-              </ActionForm>
-            </details>
-          </Card>
-        )}
-        {s.isStaff && (
-          <Card title="Terminals">
-            <ul className="space-y-2 text-sm">
-              {(terminals ?? []).map((t) => (
-                <li key={t.id} className="flex flex-wrap items-center justify-between gap-2">
-                  <div><span className="font-mono">{t.serial}</span> {t.model && <span className="text-slate-500">· {t.model}</span>}
-                    <div className="text-xs text-slate-500">{t.installed_on ? `installed ${dateOnly(t.installed_on)}` : ""}{t.removed_on ? ` · removed ${dateOnly(t.removed_on)}` : ""}</div></div>
-                  <ActionForm action={setTerminalStatus.bind(null, id, t.id)} inline submit="Set" variant="ghost">
-                    <select name="status" defaultValue={t.status} className={input + " h-8 w-28 py-0 text-xs"}>{["ordered", "installed", "replaced", "returned", "lost"].map((x) => <option key={x}>{x}</option>)}</select>
-                  </ActionForm>
-                </li>
-              ))}
-              {!terminals?.length && <li className="text-slate-400">No terminals recorded.</li>}
-            </ul>
-            <details className="mt-3"><summary className="cursor-pointer text-xs font-medium text-emerald-700">Add terminal</summary>
-              <ActionForm action={addTerminal.bind(null, id)} submit="Add" variant="secondary" className="mt-2 space-y-2">
-                <div className="grid grid-cols-2 gap-2"><input name="serial" required placeholder="Serial" className={input} /><input name="model" placeholder="Model" className={input} /></div>
-                <div className="grid grid-cols-2 gap-2">
-                  <select name="status" defaultValue="installed" className={input}>{["ordered", "installed"].map((x) => <option key={x}>{x}</option>)}</select>
-                  <input name="installed_on" type="date" className={input} />
-                </div>
-              </ActionForm>
-            </details>
-          </Card>
-        )}
+        {s.isStaff && <><Account360 merchant={merchant} isOwner={s.isOwner} part="side" /><PartyDocs kind="merchant" id={id} /></>}
 
         {pendingChange && (
           <Card title="ISO / split change waiting for approval">
@@ -197,7 +146,8 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
         )}
         </div>
 
-        <Card title="Residual history" className="lg:col-span-2" padded={false}
+        <div className="space-y-6 lg:col-span-2">
+        <Card title="Residual history" padded={false}
           description={`${new Set(lines.map((l) => l.period)).size} month(s)${lines.length > new Set(lines.map((l) => l.period)).size ? `, ${lines.length} lines` : ""} · ${money(total)} total residual · ${money(payout)} ISO payout`}>
           {lines.length ? (
             <div className={table.wrap}>
@@ -224,6 +174,8 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
             </div>
           ) : <EmptyState title="No residuals imported for this merchant yet" />}
         </Card>
+        {s.isStaff && <Account360 merchant={merchant} isOwner={s.isOwner} part="main" />}
+        </div>
       </div>
     </>
   );

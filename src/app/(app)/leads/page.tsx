@@ -6,19 +6,19 @@ import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, EmptyState, PageHeader, TextLink, button, cx, input, label, table } from "@/components/ui";
 import { PIPELINE, stageTone } from "@/lib/leads";
 import { dateOnly, stageLabel } from "@/lib/format";
-import { createLead } from "./actions";
+import { acceptPartnerLead, createLead } from "./actions";
 
 export const metadata: Metadata = { title: "Leads" };
 
 
 type Lead = { id: string; dba_name: string; owner_name: string | null; contact_name: string | null; stage: string; stage_changed_at: string;
-  next_action: string | null; next_action_due: string | null; assigned_to: string | null; source: string | null };
+  next_action: string | null; next_action_due: string | null; assigned_to: string | null; source: string | null; review_status: string };
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<{ stage?: string; q?: string; new?: string }> }) {
   await requireRole("owner", "staff");
   const sp = await searchParams;
   const supabase = await createClient();
-  let q = supabase.from("leads").select("id, dba_name, owner_name, contact_name, stage, stage_changed_at, next_action, next_action_due, assigned_to, source")
+  let q = supabase.from("leads").select("id, dba_name, owner_name, contact_name, stage, stage_changed_at, next_action, next_action_due, assigned_to, source, review_status")
     .order("stage_changed_at", { ascending: false }).limit(500);
   if (sp.stage) q = q.eq("stage", sp.stage);
   const term = (sp.q ?? "").trim().replace(/[%,()]/g, " ").slice(0, 80);
@@ -77,7 +77,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
             <tbody>{leads.map((l) => (
               <tr key={l.id} className={table.row}>
                 <td className={table.td}><TextLink href={`/leads/${l.id}`}>{l.dba_name}</TextLink><div className="text-xs text-slate-400">{[l.owner_name, l.source].filter(Boolean).join(" · ") || "—"}</div></td>
-                <td className={table.td}><Badge tone={stageTone(l.stage)}>{stageLabel[l.stage]}</Badge></td>
+                <td className={table.td}><Badge tone={stageTone(l.stage)}>{stageLabel[l.stage]}</Badge>{l.review_status === "waiting" && <div className="mt-1"><ActionForm action={acceptPartnerLead.bind(null, l.id)} submit="Accept partner lead" variant="secondary" /></div>}</td>
                 <td className={table.td}>{l.next_action ?? "—"}{l.next_action_due && <div className={cx("text-xs", l.next_action_due < new Date().toISOString().slice(0, 10) ? "text-rose-600" : "text-slate-400")}>due {dateOnly(l.next_action_due)}</div>}</td>
                 <td className={table.td}>{person(l.assigned_to)}</td>
                 <td className={table.td}>{dateOnly(l.stage_changed_at)}</td>

@@ -5,7 +5,7 @@ import { Card, PageHeader, TextLink, input, label, table } from "@/components/ui
 import { pct } from "@/lib/format";
 import type { IsoPartner } from "@/lib/types";
 import { NewPartnerForm, SplitForm } from "./PartnerForms";
-import { createPartner, createReferralPartner, updatePartnerSplit } from "./actions";
+import { saveBrand, createPartner, createReferralPartner, updatePartnerSplit } from "./actions";
 import { ActionForm } from "@/components/ActionForm";
 
 export const metadata: Metadata = { title: "Partners" };
@@ -26,7 +26,7 @@ export default async function PartnersPage() {
 
   return (
     <>
-      <PageHeader title="Partners" description="Each partner's users see only the merchants assigned to that partner. The default split is the share of each residual paid to the partner; merchants can override it." />
+      <PageHeader title="Partners" description="Each partner's users see only the merchants assigned to that partner. The default split is the share of each residual paid to the partner; merchants can override it." actions={<TextLink href="/partners/tree">Agent tree</TextLink>} />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className={s.isOwner ? "lg:col-span-2" : "lg:col-span-3"} padded={false}>
           <table className={table.table + " w-full"}>
@@ -39,7 +39,8 @@ export default async function PartnersPage() {
               {partners.map((p) => (
                 <tr key={p.id} className={table.row}>
                   <td className={table.td}>
-                    <TextLink href={`/merchants?iso=${p.id}`}>{p.name}</TextLink>
+                    <TextLink href={`/partners/iso/${p.id}`}>{p.name}</TextLink>
+                    {s.isOwner && <details className="mt-1 text-xs text-slate-500"><summary className="cursor-pointer">Portal branding{p.brand_name ? `: ${p.brand_name}` : ""}</summary><ActionForm action={saveBrand.bind(null, p.id)} inline submit="Save" variant="secondary" resetOnOk={false} className="mt-2"><input name="brand_name" aria-label="Portal name" placeholder="Portal name" defaultValue={p.brand_name ?? ""} maxLength={60} className={input + " w-44"} /><input name="brand_color" aria-label="Portal color" type="color" defaultValue={p.brand_color ?? "#059669"} className="h-9 w-12 rounded" /></ActionForm></details>}
                     <div className="text-xs text-slate-400">{[p.contact_name, p.contact_email].filter(Boolean).join(" · ") || "—"}</div>
                   </td>
                   <td className={table.td + " font-mono text-xs"}>{p.code}</td>
@@ -65,7 +66,7 @@ export default async function PartnersPage() {
             <tbody>
               {(refs ?? []).map((r) => (
                 <tr key={r.id} className={table.row}>
-                  <td className={table.td}>{r.name}<div className="text-xs text-slate-400">{[r.contact_name, r.contact_email].filter(Boolean).join(" · ") || "—"}</div></td>
+                  <td className={table.td}><TextLink href={`/partners/referral/${r.id}`}>{r.name}</TextLink><div className="text-xs text-slate-400">{[r.contact_name, r.contact_email].filter(Boolean).join(" · ") || "—"}</div></td>
                   <td className={table.td + " font-mono text-xs"}>{r.code}</td>
                   <td className={table.tdRight}>{(merchants ?? []).filter((m) => m.referral_partner_id === r.id).length}</td>
                   <td className={table.tdRight}>{(users ?? []).filter((u) => u.referral_partner_id === r.id && u.active).length}</td>

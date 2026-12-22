@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:db": "bash tests/db/run.sh",
+    "test:connectors": "tsx --conditions=react-server tests/connectors.mts",
     "test:e2e": "node tests/e2e/walkthrough.mjs",
     "test:e2e:mfa": "node tests/e2e/mfa.mjs",
     "verify:isolation": "tsx scripts/verify-isolation.ts",
@@ -16,16 +17,23 @@
     "demo:users": "tsx scripts/create-demo-users.ts",
     "backup": "bash scripts/backup/backup.sh",
     "backup:test-restore": "bash scripts/backup/test-restore.sh",
-    "test:e2e:v53": "node tests/e2e/v53.mjs"
+    "test:e2e:v53": "node tests/e2e/v53.mjs",
+    "predev": "node scripts/copy-ocr.mjs",
+    "prebuild": "node scripts/copy-ocr.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.24.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
+    "@tesseract.js-data/eng": "^1.0.0",
     "next": "15.5.31",
     "papaparse": "^5.7.2",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "server-only": "^0.0.1",
+    "tesseract.js": "^7.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -2,19 +2,21 @@ import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "@/components/ActionForm";
-import { Badge, Card, EmptyState, PageHeader, input, label, table } from "@/components/ui";
-import { dateOnly, money } from "@/lib/format";
-import { allocate, calculate, createSchedule } from "./actions";
+import { Badge, Card, EmptyState, PageHeader, TextLink, input, label, table } from "@/components/ui";
+import { DataTable } from "@/components/fields";
+import { dateOnly, money, periodLabel } from "@/lib/format";
+import { today } from "@/lib/time";
+import { allocate, calculate, createSchedule, poolShares, referenceSplit } from "./actions";
 
 export const metadata: Metadata = { title: "Pricing" };
 
 const MODE_LABEL: Record<string, string> = {
   marginal: "Tiered (each band at its own rate)", all_volume: "Tiered (all volume at the reached rate)",
-  flat: "Flat rate", pct_fixed: "% + fixed per transaction",
+  flat: "Flat rate", pct_fixed: "% + fixed per transaction", unconfirmed: "Tier method not confirmed (on hold)",
 };
 type Band = { upto: number | null; rate: number };
 
-export default async function PricingPage() {
+export default async function PricingPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
   const s = await requireRole("owner", "staff");
   const supabase = await createClient();
   const [{ data: schedules }, { data: procs }, { data: programs }] = await Promise.all([
@@ -22,6 +24,12 @@ export default async function PricingPage() {
     supabase.from("processors").select("id, name").order("name"),
     supabase.from("programs").select("id, name, processor_id").order("name"),
   ]);
+  // Pooled volume of one calendar year with its running total, owner only.
+  const asked = Number((await searchParams).year), thisYear = Number(today().slice(0, 4)), year = asked >= 2000 && asked <= thisYear ? asked : thisYear;
+  const { data: pooled } = s.isOwner ? await supabase.rpc("pooled_costs", { p_from: `${year}-01-01`, p_to: `${year}-12-31` }) : { data: null };
+  type Pool = { schedule_id: string; schedule: string; period: string; units: number; merchants: number; cost: number | null; savings: number | null; note: string | null };
+  const pools = (pooled ?? []) as Pool[];
+  const totals = [...new Set(pools.map((p) => p.schedule_id))].map((id) => { const l = pools.filter((p) => p.schedule_id === id); return { name: l[0].schedule, units: l.reduce((a, p) => a + Number(p.units), 0), cost: l.reduce((a, p) => a + Number(p.cost ?? 0), 0), held: l.some((p) => p.cost === null) }; });
   const procName = (id: string | null) => (procs ?? []).find((p) => p.id === id)?.name ?? "Any processor";
 
   return (
@@ -38,14 +46,31 @@ export default async function PricingPage() {
             {sc.mode === "flat" && <p className="mb-3 text-sm">Rate {money(sc.flat_rate)} per unit</p>}
             {sc.mode === "pct_fixed" && <p className="mb-3 text-sm">{sc.pct}% + {money(sc.fixed_fee)} per transaction, minimum {money(sc.min_fee)}</p>}
             {s.isOwner && sc.reference_rate !== null && <p className="mb-3 text-xs text-slate-500">Reference rate (owner only): {money(sc.reference_rate)}</p>}
-            <ActionForm action={calculate.bind(null, sc.id)} inline submit="Calculate" variant="secondary" resetOnOk={false}>
+            {sc.mode === "unconfirmed" && <p className="mb-3 text-sm text-amber-700">No cost is worked out until the agreement confirms how the tiers apply.</p>}
+            {sc.mode !== "unconfirmed" && <ActionForm action={calculate.bind(null, sc.id)} inline submit="Calculate" variant="secondary" resetOnOk={false}>
               {sc.mode === "pct_fixed"
                 ? <div><label className={label}>Transaction amounts</label><input name="txns" placeholder="1, 50, 100" className={input + " w-56"} /></div>
                 : <div><label className={label}>Units</label><input name="units" type="number" step="any" defaultValue={2400} className={input + " w-32"} /></div>}
-            </ActionForm>
+            </ActionForm>}
+            {s.isOwner && sc.reference_rate !== null && sc.mode !== "unconfirmed" && sc.mode !== "pct_fixed" && (
+              <details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-emerald-700">Partner share on the reference cost</summary>
+                <ActionForm action={referenceSplit.bind(null, sc.id)} inline submit="Work out" variant="secondary" resetOnOk={false} className="mt-3">
+                  <div><label className={label}>Items</label><input name="units" defaultValue="2400" inputMode="decimal" className={input + " w-24"} /></div>
+                  <div><label className={label}>Fees collected</label><input name="fees" defaultValue="5000" inputMode="decimal" className={input + " w-28"} /></div>
+                  <div><label className={label}>Partner %</label><input name="pct" defaultValue="20" inputMode="decimal" className={input + " w-20"} /></div>
+                </ActionForm>
+              </details>)}
           </Card>
         ))}
       </div>
+
+      {s.isOwner && (
+        <Card title={`Pooled volume ${year}`} className="mt-6" padded={false} action={<span className="flex gap-3 text-sm"><TextLink href={`/pricing?year=${year - 1}`}>{year - 1}</TextLink>{year < thisYear && <TextLink href={`/pricing?year=${year + 1}`}>{year + 1}</TextLink>}</span>} description="Every account in the same processor program counts together, and the bands start again each month. A schedule needs a processor to appear here.">
+          <DataTable head={["Month", "Schedule", ">Accounts", ">Items", ">Cost", ">Saving", "Share by account"]} empty={`No pooled volume in ${year}`}
+            rows={pools.map((p) => [periodLabel(p.period), p.schedule, p.merchants, p.units, p.cost === null ? "—" : money(p.cost), p.savings === null ? "—" : money(p.savings),
+              p.note ?? <ActionForm key="s" action={poolShares.bind(null, p.schedule_id, p.period)} inline submit="Show" variant="ghost" resetOnOk={false}><span /></ActionForm>])} />
+          {totals.map((t) => <p key={t.name} className="border-t border-slate-100 px-4 py-2 text-sm" data-ytd>{t.name}, year to date: <b>{t.units.toLocaleString("en-US")} items</b>, cost <b>{money(t.cost)}</b>{t.held && " (without the months on hold)"}</p>)}
+        </Card>)}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card title="Split a total by weights" description="Leftover cents go to the largest remainders, so the parts always add up.">

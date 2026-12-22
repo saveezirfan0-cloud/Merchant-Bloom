@@ -2,9 +2,11 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // /walkthrough is the public product video (synthetic demo data only).
-const PUBLIC_PATHS = ["/login", "/walkthrough"];
+// /sign/<token> is a signer's own link; /welcome/<token> is an invitation. /api/cron, /api/calendar and /api/docusign check their own secrets.
+const PUBLIC_PATHS = ["/login", "/walkthrough", "/sign", "/welcome", "/api/cron", "/api/calendar", "/api/docusign"];
 
 export async function middleware(request: NextRequest) {
+  request.headers.set("x-path", request.nextUrl.pathname);
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -32,7 +34,8 @@ export async function middleware(request: NextRequest) {
     login.search = path === "/" ? "" : `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
     return NextResponse.redirect(login);
   }
-  if (user && path === "/login") {
+  // Someone whose access was removed stays here and reads why; sending them on would loop.
+  if (user && path === "/login" && request.nextUrl.searchParams.get("error") !== "no_access") {
     const home = request.nextUrl.clone();
     home.pathname = "/dashboard";
     home.search = "";

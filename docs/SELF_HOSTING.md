@@ -22,13 +22,13 @@ Suggested minimum: 2 vCPU, 4 GB RAM, 40 GB disk, Ubuntu 24.04, with Docker insta
    ```bash
    for f in supabase/migrations/*.sql; do psql "postgresql://postgres:<POSTGRES_PASSWORD>@localhost:5432/postgres" -v ON_ERROR_STOP=1 -f "$f"; done
    ```
-3. **App.** From this repo, with `NEXT_PUBLIC_SUPABASE_URL` set to your Supabase API URL (e.g. `https://api.yourdomain.com`) in `.env`:
+3. **App.** From this repo, with `NEXT_PUBLIC_SUPABASE_URL` set to your Supabase API URL (e.g. `https://api.yourdomain.com`), `NEXT_PUBLIC_SITE_URL`, `VAULT_ENCRYPTION_KEY` and `CRON_SECRET` in `.env` (optional mail, mailbox and AI settings go in `.env.server`):
    ```bash
-   docker compose up -d --build app
+   docker compose up -d --build app scheduler
    ```
 4. **First owner login.** Set `.env.local` to point at your stack, then run `npm run demo:users` and change the passwords, or create one user in Supabase Studio with app_metadata `{"role":"owner"}`.
 5. **TLS.** Put Caddy or nginx in front of ports 3000 (app) and 8000 (Supabase API).
-6. **Backups.** Set `BACKUP_DATABASE_URL` in `.env`, then run `docker compose --profile backup up -d backup`. This writes a nightly dump to `./backups` and keeps 30 days. Copy `./backups` off the server (rsync, S3, etc.).
+6. **Backups.** Set `BACKUP_DATABASE_URL` in `.env`, then run `docker compose --profile backup up -d backup`. This writes a nightly dump to `./backups` and keeps 30 days (`BACKUP_KEEP_DAYS`). Set `BACKUP_PASSPHRASE` to encrypt it. Copy `./backups` off the server (rsync, S3, etc.).
 
 ## Option B: Supabase Cloud database + your server for the app
 

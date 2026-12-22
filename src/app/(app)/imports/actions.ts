@@ -70,6 +70,7 @@ export async function importResiduals(_prev: ImportState, formData: FormData): P
       mapping: parsed.columns,
       amount_unit: parsed.amountUnit,
       partial: formData.get("partial") === "on",
+      ...(formData.get("program_id") ? { program_id: String(formData.get("program_id")) } : {}),
       // The original file is kept with the import as evidence (up to 2 MB of text).
       ...(text.length <= 2_000_000 ? { original: text } : {}),
     },

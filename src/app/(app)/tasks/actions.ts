@@ -1,7 +1,8 @@
 "use server";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type FormState, opt, revalidate, str } from "@/lib/form";
+import { type FormState, opt, revalidate, rpc, str } from "@/lib/form";
+import { localToIso } from "@/lib/time";
 
 export async function createTask(_p: FormState, fd: FormData): Promise<FormState> {
   const s = await requireRole("owner", "staff");
@@ -11,7 +12,7 @@ export async function createTask(_p: FormState, fd: FormData): Promise<FormState
   const supabase = await createClient();
   const { error } = await supabase.from("tasks").insert({
     title, details: opt(fd, "details", 2000), assigned_to: opt(fd, "assigned_to") ?? s.userId, backup_to: opt(fd, "backup_to"),
-    due_on: opt(fd, "due_on"), lead_id: sanitized ? null : opt(fd, "lead_id"), merchant_id: sanitized ? null : opt(fd, "merchant_id"),
+    due_on: opt(fd, "due_on"), due_at: localToIso(opt(fd, "due_at")), recurrence: str(fd, "recurrence") || "none", lead_id: sanitized ? null : opt(fd, "lead_id"), merchant_id: sanitized ? null : opt(fd, "merchant_id"),
     sanitized, program_id: sanitized ? opt(fd, "program_id") : null,
   });
   if (error) return { error: error.message };
@@ -25,6 +26,26 @@ export async function setTaskStatus(id: string, status: "open" | "done" | "cance
   const { data, error } = await supabase.from("tasks").update({ status }).eq("id", id).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Task not found." };
-  revalidate("/tasks");
+  revalidate("/tasks", "/my-day");
   return { ok: status === "done" ? "Done." : "Updated." };
+}
+
+/** The person assigned: acknowledge, start, hand in. */
+export async function taskStep(id: string, _p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner", "staff");
+  const step = str(fd, "step");
+  return rpc("task_step", { p_id: id, p_step: step, p_note: opt(fd, "note") }, step === "submitted" ? "Sent for acceptance." : "Updated.", [`/tasks/${id}`, "/tasks", "/my-day"]);
+}
+/** The person who assigned it, or the designated owner: accept, send back, reopen. */
+export async function decideTask(id: string, _p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner");
+  return rpc("decide_task", { p_id: id, p_decision: str(fd, "decision"), p_note: opt(fd, "note") }, "Recorded.", [`/tasks/${id}`, "/tasks", "/my-day"]);
+}
+export async function requestChange(id: string, _p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner", "staff");
+  return rpc("request_task_change", { p_id: id, p_kind: str(fd, "kind"), p_reason: str(fd, "reason", 500), p_due: localToIso(opt(fd, "due")), p_to: opt(fd, "to") }, "Asked. The deadline stays as it is until someone decides.", [`/tasks/${id}`]);
+}
+export async function decideRequest(id: number, taskId: string, _p: FormState, fd: FormData): Promise<FormState> {
+  await requireRole("owner");
+  return rpc("decide_task_request", { p_id: id, p_approve: str(fd, "decision") === "approve", p_note: opt(fd, "note") }, (d) => (d === "stale" ? "The task changed after this was asked, so it was closed without a change." : `Request ${d}.`), [`/tasks/${taskId}`, "/tasks"]);
 }

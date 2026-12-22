@@ -26,6 +26,8 @@ const users = [
   { email: "iso.alpha.demo@example.com", role: "iso", iso_partner_code: "ALPHA", full_name: "Alex Alpha (demo ISO)" },
   { email: "iso.beta.demo@example.com", role: "iso", iso_partner_code: "BETA", full_name: "Bailey Beta (demo ISO)" },
   { email: "referral.demo@example.com", role: "referral", referral_partner_code: "RIVER", full_name: "Riley River (demo referral)" },
+  { email: "cpa.demo@example.com", role: "cpa", full_name: "Casey Ledger (demo accountant)" },
+  { email: "merchant.demo@example.com", role: "merchant", merchant: "Meadow Coffee House", full_name: "Morgan Meadow (demo merchant)" },
 ] as const;
 
 async function main() {
@@ -34,6 +36,8 @@ async function main() {
   const { data: partners, error: pErr } = await admin.from("iso_partners").select("id, code");
   if (pErr) throw pErr;
   if (!partners?.length) throw new Error("No ISO partners found — run the migrations and supabase/seed.sql first.");
+
+  const { data: shop } = await admin.from("merchants").select("id").eq("dba_name", "Meadow Coffee House").maybeSingle();
 
   const existing = new Map<string, string>();
   for (let page = 1; ; page++) {
@@ -47,6 +51,7 @@ async function main() {
     const app_metadata = {
       role: u.role, full_name: u.full_name,
       ...("iso_partner_code" in u ? { iso_partner_code: u.iso_partner_code } : {}),
+      ...("merchant" in u ? { merchant_id: shop?.id } : {}),
       ...("referral_partner_code" in u ? { referral_partner_code: u.referral_partner_code } : {}),
     };
     let id = existing.get(u.email);
@@ -61,10 +66,15 @@ async function main() {
     const iso_partner_id = "iso_partner_code" in u ? partners.find((p) => p.code === u.iso_partner_code)?.id ?? null : null;
     const referral_partner_id = "referral_partner_code" in u ? referrals?.find((p) => p.code === u.referral_partner_code)?.id ?? null : null;
     const { error: profErr } = await admin.from("profiles").upsert({
-      id, email: u.email, full_name: u.full_name, role: u.role, iso_partner_id, referral_partner_id, active: true,
+      id, email: u.email, full_name: u.full_name, role: u.role, iso_partner_id, referral_partner_id, merchant_id: "merchant" in u ? shop?.id ?? null : null, active: true,
       is_designated_owner: u.email === "owner.demo@example.com",
     });
     if (profErr) throw profErr;
+    if (u.role === "staff") {
+      const { data: grants } = await admin.rpc("standard_grants");
+      const { error } = await admin.rpc("set_module_grants", { p_profile: id, p_grants: grants, p_reason: "Demo login" });
+      if (error) throw error;
+    }
     console.log(`✓ ${u.role.padEnd(8)} ${u.email}`);
   }
   console.log(`\nDemo password for all accounts: ${password}`);

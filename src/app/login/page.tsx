@@ -12,6 +12,9 @@ const demoAccounts = [
   ["Staff editor", "staff.demo@example.com"],
   ["ISO partner — Alpha (read-only)", "iso.alpha.demo@example.com"],
   ["ISO partner — Beta (read-only)", "iso.beta.demo@example.com"],
+  ["Referral partner", "referral.demo@example.com"],
+  ["Accountant (export only)", "cpa.demo@example.com"],
+  ["Merchant (own account)", "merchant.demo@example.com"],
 ];
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
@@ -43,7 +46,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="mt-1 text-sm text-slate-500">Use the account your administrator created for you.</p>
           <div className="mt-6 space-y-4">
             {error === "no_access" && (
-              <Alert tone="amber" title="No access yet">Your account exists but has not been given a role. Ask an owner to grant access.</Alert>
+              <Alert tone="amber" title="No access">This account has no access: it was not given a role yet, or its access was ended. Ask an owner.</Alert>
             )}
             <LoginForm next={next} />
           </div>

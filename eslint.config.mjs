@@ -18,7 +18,7 @@ const eslintConfig = [
     },
   },
   {
-    ignores: [
+    ignores: ["public/ocr/**", 
       "node_modules/**",
       ".next/**",
       "out/**",

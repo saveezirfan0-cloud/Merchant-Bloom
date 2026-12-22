@@ -5,7 +5,7 @@ About 15 minutes.
 ## 1. Supabase project
 
 1. Create a project at supabase.com (choose a US East region for Eastern-time users).
-2. **SQL Editor → New query** → paste and run each file in `supabase/migrations/` in name order (`…0001_core_schema`, `…0002_harden_functions`, `…0003_access_tightening`).
+2. **SQL Editor → New query** → paste and run each file in `supabase/migrations/` in name order, one at a time, all of them.
    (Or with the CLI: `npx supabase link --project-ref <ref>` then `npx supabase db push`.)
 3. **For a demo instance only:** run `supabase/seed.sql` the same way. Skip it for production.
 4. **Authentication → Sign In / Providers → Email:** turn **off** "Allow new users to sign up".
@@ -17,7 +17,8 @@ About 15 minutes.
 ```bash
 cp .env.example .env.local   # paste URL + keys
 npm install
-npm run demo:users           # owner, staff, iso.alpha, iso.beta (password BloomDemo!2026)
+npm run demo:users           # 7 demo logins (password BloomDemo!2026)
+# then run supabase/seed-launch.sql and supabase/seed-v66.sql in the SQL editor (demo only)
 npm run verify:isolation     # should print ALL ISOLATION CHECKS PASSED
 ```
 
@@ -31,9 +32,18 @@ npm run verify:isolation     # should print ALL ISOLATION CHECKS PASSED
    | `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon public key |
    | `SUPABASE_SERVICE_ROLE_KEY` | service_role key (**Sensitive**) |
+   | `NEXT_PUBLIC_SITE_URL` | Public address, used in signing links and calendar feeds |
+   | `VAULT_ENCRYPTION_KEY` | `openssl rand -base64 32` (**Sensitive**). Keep a copy away from the backups: without it, vault files cannot be opened |
+   | `CRON_SECRET` | At least 24 random characters (**Sensitive**) |
    | `NEXT_PUBLIC_DEMO_MODE` | `true` for the demo (lists demo emails on the login page), `false` in production |
 
 3. Deploy. Then in Supabase, go to **Authentication → URL Configuration** and set the Site URL to the Vercel URL.
+
+Mail, mailbox, AI, transcription and lookup settings are optional. They are listed in `.env.example`. No mail is sent until `MAIL_LIVE=true`.
+
+### Scheduled job
+
+Something must call `POST https://<your site>/api/cron/tick` **every 5 minutes** with the header `Authorization: Bearer <CRON_SECRET>`. It reads the mailbox, raises alerts, seals signed agreements and sends queued mail. Use any scheduler (an uptime service, a server's crontab, or the `scheduler` service in `docker-compose.yml`). Without it, those things only happen when the job is called by hand.
 
 ## 4. Backups
 
@@ -45,7 +55,7 @@ Backups use **Supabase's automatic daily backups** (Pro plan: Supabase → Datab
 3. Point the isolation check at the new project and run it: `NEXT_PUBLIC_SUPABASE_URL=<new project url> NEXT_PUBLIC_SUPABASE_ANON_KEY=<its publishable key> npm run verify:isolation`. Every check must pass (each ISO still sees only its own merchants).
 4. Pause or delete the drill project afterwards.
 
-**Optional extra copy outside Supabase:** `npm run backup` (needs `DATABASE_URL` and `postgresql-client-17`) writes a `pg_dump` you can keep on storage Merchant Bloom controls. `npm run backup:test-restore` restores such a dump into any empty Postgres 17 server and runs the same checks:
+**Optional extra copy outside Supabase:** `npm run backup` (needs `DATABASE_URL` and `postgresql-client-17`) writes a `pg_dump` you can keep on your own storage. Set `BACKUP_PASSPHRASE` to encrypt it, `BACKUP_REMOTE` for an off-site copy with rclone, and `BACKUP_KEEP_DAYS` to remove old local files. The vault key is not in the dump, so store it separately. `npm run backup:test-restore` restores such a dump into any empty Postgres 17 server and runs the same checks:
 
 ```bash
 SOURCE_DATABASE_URL=<supabase url> SCRATCH_SERVER_URL=postgresql://postgres:pw@localhost:5432/postgres npm run backup:test-restore
@@ -53,4 +63,4 @@ SOURCE_DATABASE_URL=<supabase url> SCRATCH_SERVER_URL=postgresql://postgres:pw@l
 
 ## Resetting the demo between calls
 
-SQL editor: run `scripts/reset-demo.sql`, then `supabase/seed.sql`. **Never on production.**
+SQL editor: run `scripts/reset-demo.sql`, then `supabase/seed.sql`. Then `npm run demo:users`, then `supabase/seed-launch.sql` and `supabase/seed-v66.sql`. **Never on production.**

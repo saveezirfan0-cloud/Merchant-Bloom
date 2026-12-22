@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, button, input, table } from "@/components/ui";
@@ -64,9 +65,8 @@ function actionTone(e: Entry) {
   return e.action === "insert" ? ("green" as const) : ("blue" as const);
 }
 
-export default async function AuditPage({ searchParams }: { searchParams: Promise<{ table?: string; page?: string }> }) {
-  await requireRole("owner", "staff");
-  const sp = await searchParams;
+/** Streamed after the page frame: a hundred entries with their details make a large table. */
+async function Entries({ sp }: { sp: { table?: string; page?: string } }) {
   const page = Math.max(1, Number(sp.page) || 1);
   const supabase = await createClient();
   let q = supabase.from("audit_log").select("*").order("id", { ascending: false }).range((page - 1) * PAGE, page * PAGE);
@@ -75,6 +75,36 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const rows = (data ?? []) as Entry[];
   const more = rows.length > PAGE;
 
+  return (
+    <>
+      {rows.length ? (
+        <div className={table.wrap}>
+          <table className={table.table + " w-full"}>
+            <thead><tr><th className={table.th}>When</th><th className={table.th}>Who</th><th className={table.th}>Action</th><th className={table.th}>Detail</th></tr></thead>
+            <tbody>
+              {rows.slice(0, PAGE).map((e) => (
+                <tr key={e.id} className={table.row + " align-top"}>
+                  <td className={table.td}>{dateTime(e.created_at)}</td>
+                  <td className={table.td}>{e.actor_email ?? <span className="text-slate-400">system / import</span>}</td>
+                  <td className={table.td}><Badge tone={actionTone(e)}>{actionLabel(e)}</Badge></td>
+                  <td className={table.td + " max-w-xl whitespace-normal break-words text-xs text-slate-600"}>{changes(e) || <span className="text-slate-400">—</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <EmptyState title="No audit entries" />}
+      <div className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3">
+        {page > 1 && <Link className={button("secondary")} href={`?${new URLSearchParams({ ...(sp.table ? { table: sp.table } : {}), page: String(page - 1) })}`}>Newer</Link>}
+        {more && <Link className={button("secondary")} href={`?${new URLSearchParams({ ...(sp.table ? { table: sp.table } : {}), page: String(page + 1) })}`}>Older</Link>}
+      </div>
+    </>
+  );
+}
+
+export default async function AuditPage({ searchParams }: { searchParams: Promise<{ table?: string; page?: string }> }) {
+  await requireRole("owner", "staff");
+  const sp = await searchParams;
   return (
     <>
       <PageHeader title="Audit log" description="Every sign-in, download, proposal, approval and change: who, when, and what changed. Append-only: entries can't be edited or deleted." />
@@ -86,27 +116,9 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           </select>
           <button className={button("secondary")}>Filter</button>
         </form>
-        {rows.length ? (
-          <div className={table.wrap}>
-            <table className={table.table + " w-full"}>
-              <thead><tr><th className={table.th}>When</th><th className={table.th}>Who</th><th className={table.th}>Action</th><th className={table.th}>Detail</th></tr></thead>
-              <tbody>
-                {rows.slice(0, PAGE).map((e) => (
-                  <tr key={e.id} className={table.row + " align-top"}>
-                    <td className={table.td}>{dateTime(e.created_at)}</td>
-                    <td className={table.td}>{e.actor_email ?? <span className="text-slate-400">system / import</span>}</td>
-                    <td className={table.td}><Badge tone={actionTone(e)}>{actionLabel(e)}</Badge></td>
-                    <td className={table.td + " max-w-xl whitespace-normal break-words text-xs text-slate-600"}>{changes(e) || <span className="text-slate-400">—</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : <EmptyState title="No audit entries" />}
-        <div className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3">
-          {page > 1 && <Link className={button("secondary")} href={`?${new URLSearchParams({ ...(sp.table ? { table: sp.table } : {}), page: String(page - 1) })}`}>Newer</Link>}
-          {more && <Link className={button("secondary")} href={`?${new URLSearchParams({ ...(sp.table ? { table: sp.table } : {}), page: String(page + 1) })}`}>Older</Link>}
-        </div>
+        <Suspense key={`${sp.table ?? ""}|${sp.page ?? 1}`} fallback={<p className="p-6 text-sm text-slate-500">Loading entries…</p>}>
+          <Entries sp={sp} />
+        </Suspense>
       </Card>
     </>
   );

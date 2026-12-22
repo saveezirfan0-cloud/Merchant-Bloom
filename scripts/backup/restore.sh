@@ -16,6 +16,13 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 if [ -f "$DUMP.sha256" ]; then
   (cd "$(dirname "$DUMP")" && sha256sum -c "$(basename "$DUMP").sha256")
 fi
+MANIFEST="${DUMP%.gpg}.manifest"
+CLEAN="$(mktemp -d)"; trap 'rm -rf "$CLEAN"' EXIT
+if [[ "$DUMP" == *.gpg ]]; then
+  : "${BACKUP_PASSPHRASE:?This backup is encrypted. Set BACKUP_PASSPHRASE.}"
+  (umask 077; gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --output "$CLEAN/plain.dump" --decrypt "$DUMP" 3<<<"$BACKUP_PASSPHRASE")
+  DUMP="$CLEAN/plain.dump"
+fi
 
 if [ "$(psql "$TARGET_DATABASE_URL" -X -A -t -c "select to_regclass('public.residual_lines') is not null")" = "t" ] \
    && [ "$(psql "$TARGET_DATABASE_URL" -X -A -t -c "select exists(select 1 from public.residual_lines)")" = "t" ]; then
@@ -28,8 +35,12 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   PGOPTIONS="-c client_min_messages=warning" psql "$TARGET_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -f "$f"
 done
 
-# The migrations seed a default settings row; the backup brings the real one.
-PGOPTIONS="-c session_replication_role=replica" psql "$TARGET_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -c "delete from public.app_settings" >/dev/null 2>&1 || true
+# The migrations seed settings, catalog and layout rows; the backup brings the real ones.
+PGOPTIONS="-c session_replication_role=replica -c client_min_messages=warning" psql "$TARGET_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 <<'SQL'
+do $$ begin
+  execute (select 'truncate ' || string_agg(format('%I.%I', schemaname, tablename), ', ') || ' cascade' from pg_tables where schemaname = 'public');
+end $$;
+SQL
 
 echo "Loading data…"
 # session_replication_role=replica suspends triggers for this session only.
@@ -39,20 +50,22 @@ PGOPTIONS="-c session_replication_role=replica" pg_restore --data-only --no-owne
   -d "$TARGET_DATABASE_URL" "$DUMP"
 
 # Identity columns must continue after the restored ids.
-psql "$TARGET_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 <<'SQL' >/dev/null
-select setval(pg_get_serial_sequence('public.residual_corrections', 'id'), coalesce(max(id), 0) + 1, false) from public.residual_corrections;
-select setval(pg_get_serial_sequence('public.audit_log', 'id'), coalesce(max(id), 0) + 1, false) from public.audit_log;
-select setval(pg_get_serial_sequence('public.rate_limit_hits', 'id'), coalesce(max(id), 0) + 1, false) from public.rate_limit_hits;
-select setval(pg_get_serial_sequence('public.correction_requests', 'id'), coalesce(max(id), 0) + 1, false) from public.correction_requests;
-select setval(pg_get_serial_sequence('public.merchant_change_requests', 'id'), coalesce(max(id), 0) + 1, false) from public.merchant_change_requests;
+psql "$TARGET_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 <<'SQL'
+do $$ declare c record; begin
+  for c in select format('%I.%I', table_schema, table_name) as tbl, column_name as col from information_schema.columns
+            where table_schema = 'public' and (is_identity = 'YES' or column_default like 'nextval(%') loop
+    execute format('select setval(pg_get_serial_sequence(%L, %L), coalesce(max(%I), 0) + 1, false) from %s', c.tbl, c.col, c.col, c.tbl);
+  end loop;
+end $$;
 SQL
 
-if [ -f "$DUMP.manifest" ]; then
-  psql "$TARGET_DATABASE_URL" -X -A -t -v ON_ERROR_STOP=1 -f "$HERE/manifest.sql" > /tmp/mb_restore_manifest.$$
-  if diff -u "$DUMP.manifest" /tmp/mb_restore_manifest.$$; then
-    echo "RESTORE VERIFIED: restored data matches the backup manifest exactly."
+if [ -f "$MANIFEST" ]; then
+  psql "$TARGET_DATABASE_URL" -X -A -t -q -v ON_ERROR_STOP=1 -f "$HERE/manifest.sql" > "$CLEAN/manifest"
+  if diff -u "$MANIFEST" "$CLEAN/manifest"; then
+    echo "RESTORE VERIFIED: all $(wc -l < "$MANIFEST") tables match the backup exactly."
   else
-    echo "RESTORE MISMATCH — see diff above." >&2; exit 1
+    echo "RESTORE MISMATCH: see the differences above." >&2; exit 1
   fi
-  rm -f /tmp/mb_restore_manifest.$$
+else
+  echo "No manifest beside this backup, so its contents were not verified." >&2; exit 1
 fi

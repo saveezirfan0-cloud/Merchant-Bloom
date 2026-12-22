@@ -5,7 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "@/components/ActionForm";
 import { Badge, Card, EmptyState, PageHeader, button, cx, table } from "@/components/ui";
 import { money, periodLabel, toPeriod } from "@/lib/format";
-import { closeStatement } from "./actions";
+import { DataTable, Field, Muted } from "@/components/fields";
+import { closeStatement, saveExpectation, settleGap } from "./actions";
 
 export const metadata: Metadata = { title: "Deposits & statements" };
 
@@ -37,12 +38,17 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
     const { data } = await supabase.rpc("payee_earnings", { p_kind: p.kind, p_payee_id: p.id, p_period: period });
     return Number(data ?? 0);
   }));
+  type Check = { processor_id: string; processor: string; expectation_id: string | null; shared_base: number | null; override: number | null; expected: number | null; statement: number | null;
+    deposited: number | null; calculation_gap: number | null; cash_gap: number | null; total_gap: number | null; status: string; evidence: string | null; settled_note: string | null };
+  const { data: checks } = s.isOwner ? await supabase.rpc("contract_check", { p_period: period }) : { data: null };
+  const TONE: Record<string, "green" | "amber" | "gray"> = { matched: "green", settled: "green", gap: "amber" };
+  const dash = (v: number | null) => (v === null ? "—" : money(v));
   type Closed = { payee_kind: string; payee_id: string; period: string; earnings: number; carried_in: number; recovered: number; carried_out: number; payable: number };
   const closedRows = (closed ?? []) as Closed[];
 
   return (
     <>
-      <PageHeader title="Deposits & statements" description="E = what the ledger expects, S = the latest statement's control total, D = what the bank received. Partner statements carry a loss forward and recover it from later earnings (never more than was earned)." />
+      <PageHeader title="Deposits & statements" description="E = what the ledger holds, S = the statement's own total, D = what the bank received. Partner statements carry a loss forward and recover it from later earnings (never more than was earned)." />
       <div className="mb-4 flex flex-wrap gap-1.5">
         {months.slice(0, 18).map((m) => (
           <Link key={m} href={`/money?period=${m.slice(0, 7)}`} className={cx("rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset", m === period ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-600 ring-slate-200")}>{periodLabel(m)}</Link>
@@ -65,6 +71,29 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
           </table>
         )}
       </Card>
+
+      {s.isOwner && (
+        <Card title={`Contract check · ${periodLabel(period)}`} className="mt-6" padded={false}
+          description="What the contract says we are owed, from a source other than the payer's own statement. Without that source the month stays unverified. An open gap stops payout approval until it is settled.">
+          <DataTable head={["Processor", ">Contract", ">Statement", ">Deposit", ">Calculation gap", ">Cash gap", ">Total gap", "Status"]} empty="Nothing to check for this month"
+            rows={((checks ?? []) as Check[]).map((c) => [
+              <div key="p">{c.processor}{c.evidence && <Muted>{c.evidence}</Muted>}</div>,
+              <div key="e">{dash(c.expected)}{c.shared_base !== null && <Muted>of {money(c.shared_base)}</Muted>}{c.override !== null && <Muted>override {money(c.override)}</Muted>}</div>,
+              dash(c.statement), dash(c.deposited), dash(c.calculation_gap), dash(c.cash_gap), dash(c.total_gap),
+              <div key="s"><Badge tone={TONE[c.status] ?? "gray"}>{c.status}</Badge>{c.settled_note && <Muted>{c.settled_note}</Muted>}
+               <div className="mt-2 space-y-2">
+                {c.status === "gap" && c.expectation_id && (
+                  <ActionForm action={settleGap.bind(null, c.expectation_id)} inline submit="Settle" variant="secondary"><input name="note" required minLength={3} placeholder="How was it settled?" aria-label="How was it settled?" className="w-48 rounded-lg border border-slate-300 px-2 py-1 text-sm" /></ActionForm>)}
+                <details><summary className="cursor-pointer text-xs font-medium text-emerald-700">{c.expectation_id ? "Correct the figures" : "Enter contract figures"}</summary>
+                  <ActionForm action={saveExpectation.bind(null, c.processor_id, period)} submit="Save" variant="secondary" className="mt-2 w-56">
+                    <Field label="Fees collected" name="fees" inputMode="decimal" required />
+                    <Field label="Costs before the split" name="costs" inputMode="decimal" />
+                    <Field label="Our share %" name="company_pct" inputMode="decimal" required />
+                    <Field label="Parent share % (optional)" name="parent_pct" inputMode="decimal" />
+                    <Field label="Source of these figures" name="evidence" required minLength={3} />
+                  </ActionForm></details>
+               </div></div>])} />
+        </Card>)}
 
       <Card title={`Partner statements · ${periodLabel(period)}`} className="mt-6" padded={false}
         description="Earnings include published, unheld lines (split-rule allocations where posted) plus approved adjustments landing in this month.">

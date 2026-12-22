@@ -4,17 +4,25 @@ import { createClient } from "@/lib/supabase/server";
 import { type FormState, num, opt, revalidate, str } from "@/lib/form";
 import { money } from "@/lib/format";
 
-type Step = { seq: number; payee_kind: string; payee_id: string; pct: number; basis: string };
+type Step = { seq: number; payee_kind: string; payee_id: string; pct: number; basis: string; rate: number | null; as_referrer: boolean };
+const BASES = ["remainder", "original", "after_fixed"];
 
 function readSteps(fd: FormData): Step[] | string {
   const steps: Step[] = [];
   for (let i = 1; i <= 4; i++) {
     const payee = str(fd, `payee_${i}`);
     if (!payee) continue;
-    const [kind, id] = payee.split(":");
+    const [who, id] = payee.split(":");
+    const as_referrer = who === "referrer", kind = as_referrer ? "staff" : who;
     const pct = num(fd, `pct_${i}`);
+    const basis = str(fd, `basis_${i}`);
+    if (basis === "per_item") {
+      if (pct === null || pct <= 0) return `Step ${i}: enter the dollars per item.`;
+      steps.push({ seq: steps.length + 1, payee_kind: kind, payee_id: id, pct: 0, basis, rate: pct, as_referrer });
+      continue;
+    }
     if (pct === null || pct < 0 || pct > 100) return `Step ${i}: enter a percentage from 0 to 100.`;
-    steps.push({ seq: steps.length + 1, payee_kind: kind, payee_id: id, pct, basis: str(fd, `basis_${i}`) === "original" ? "original" : "remainder" });
+    steps.push({ seq: steps.length + 1, payee_kind: kind, payee_id: id, pct, basis: BASES.includes(basis) ? basis : "remainder", rate: null, as_referrer });
   }
   return steps.length ? steps : "Add at least one step.";
 }
@@ -31,7 +39,7 @@ export async function previewRule(_p: FormState, fd: FormData): Promise<FormStat
   const steps = ruleId ? null : readSteps(fd);
   if (typeof steps === "string") return { error: steps };
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("preview_split", { p_amount: amount, p_rule_id: ruleId, p_steps: steps });
+  const { data, error } = await supabase.rpc("preview_split", { p_amount: amount, p_rule_id: ruleId, p_steps: steps, p_items: num(fd, "items") ?? 0 });
   if (error) return { error: error.message };
   return { ok: `Preview on ${money(amount)} — nothing posted. ${describe(data)}` };
 }

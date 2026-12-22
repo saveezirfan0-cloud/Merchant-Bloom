@@ -3,25 +3,27 @@ import { toCsv } from "@/lib/csv";
 import { toPeriod } from "@/lib/format";
 import { csvResponse, exportContext } from "@/lib/export";
 import { logEvent } from "@/lib/audit";
+import { allRows } from "@/lib/pages";
 import type { ResidualRow } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const ctx = await exportContext();
+  const ctx = await exportContext(["owner", "iso"], "residuals");
   if ("error" in ctx) return ctx.error;
   const { supabase, profile } = ctx;
   const staff = profile.role === "owner" || profile.role === "staff";
 
   const period = toPeriod(req.nextUrl.searchParams.get("period"));
   const iso = req.nextUrl.searchParams.get("iso");
-  let q = supabase.from("residuals_view").select("*").order("period").order("dba_name").limit(50000);
-  if (period) q = q.eq("period", period);
-  if (staff && iso === "none") q = q.is("iso_partner_id", null);
-  else if (staff && iso) q = q.eq("iso_partner_id", iso);
-  const { data, error } = await q;
-  if (error) return Response.json({ error: error.message }, { status: 500 });
-  const rows = (data ?? []) as ResidualRow[];
+  const { data: rows, error } = await allRows<ResidualRow>((a, b) => {
+    let q = supabase.from("residuals_view").select("*").order("period").order("dba_name").order("id").range(a, b);
+    if (period) q = q.eq("period", period);
+    if (staff && iso === "none") q = q.is("iso_partner_id", null);
+    else if (staff && iso) q = q.eq("iso_partner_id", iso);
+    return q;
+  });
+  if (error) return Response.json({ error }, { status: 500 });
 
   const headers = ["Period", "MID", "DBA Name", "ISO Partner", "Processor", "Line Type", "Volume", "Transactions",
     "Original Residual", "Current Residual", "Corrections", "Split %", "ISO Payout", ...(staff ? ["House Net"] : []), "Line ID"];
