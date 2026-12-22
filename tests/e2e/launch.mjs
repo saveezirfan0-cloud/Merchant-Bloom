@@ -125,7 +125,7 @@ if (PART !== "1") {
   const lab = (l, n = 0) => O.locator("label", { hasText: l }).nth(n).locator("input").first();
   await lab("Volume ($)").fill("100000"); await lab("Items").fill("2000"); await lab("Collected from the merchant").fill("800");
   await lab("% of volume", 0).fill("0.20"); await lab("$ per item", 0).fill("0.05"); await lab("$ per month", 0).fill("20"); await lab("Company share %", 0).fill("80");
-  await lab("% of volume", 1).fill("0.15"); await lab("$ per item", 1).fill("0.075"); await lab("Company share %", 1).fill("75");
+  await lab("% of volume", 1).fill("0.15"); await lab("$ per item", 1).fill("0.075"); await lab("$ per month", 1).fill("0"); await lab("Company share %", 1).fill("75");
   const co = async () => (await O.locator("[data-company]").allTextContents()).join(" / ");
   check((await co()) === "$384.00 / $375.00", "Compare, offline: 384 against 375", await co()); check(/Schedule A leads by \$9\.00/.test(await O.locator("[data-winner]").innerText()), "Compare: first leads by 9");
   await lab("Returns").fill("10"); check(/No winner yet/.test(await O.locator("[data-winner]").innerText()), "Compare: a missing return fee means no winner");

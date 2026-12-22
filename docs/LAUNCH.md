@@ -153,7 +153,7 @@ npm run backup:test-restore
 
 **Every day.** Open *My day*: overdue cases, missed meetings, late feeds and failed jobs appear there.
 
-**Every month.** Import each program's file, clear `/exceptions`, publish, apply split rules, enter deposits, settle the contract check, close partner statements, then approve payouts.
+**Every month.** Import each program's file, clear `/exceptions`, publish, apply split rules, enter deposits, settle the contract check, close partner statements, then approve payouts. Statements close in order, month by month. A partner who was paid before the CRM needs an opening balance first (0 is fine). A change to an earlier closed statement is settled in the next one, on its own line.
 
 **A feed is late.** Check the feed before contacting merchants. Import the file by hand; the case closes with a note.
 

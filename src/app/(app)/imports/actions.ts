@@ -126,19 +126,23 @@ export async function importDeposits(_p: FormState, fd: FormData): Promise<FormS
   const rows = parseDepositsCsv(await file.text());
   const bad = rows.find((r) => !r.processor || !toPeriod(r.period) || !r.reference || r.amount === null || Number.isNaN(r.amount));
   if (!rows.length || bad) return { error: bad ? `Row ${bad.row} needs processor, month, reference and amount.` : "The file has no rows." };
+  const received = str(fd, "received_on", 10), undated = rows.find((r) => !r.received_on);
+  if (undated && !received) return { error: `Row ${undated.row} has no date. Add a date column, or enter the date the bank received these deposits.` };
   const byProc = new Map<string, typeof rows>();
   for (const r of rows) byProc.set(r.processor, [...(byProc.get(r.processor) ?? []), r]);
   let added = 0, dupes = 0;
+  const problems: string[] = [];
   for (const [proc, list] of byProc) {
     const res = await rpc("import_deposits", {
       p_processor: proc, p_file_name: file.name,
-      p_rows: list.map((r) => ({ period: toPeriod(r.period), reference: r.reference, amount: r.amount, received_on: r.received_on || null })),
+      p_rows: list.map((r) => ({ period: toPeriod(r.period), reference: r.reference, amount: r.amount, received_on: r.received_on || received })),
     }, "ok", ["/money"]);
     if (res.error) return res;
-    const d = res.data as { inserted: number; duplicates: number };
-    added += d.inserted; dupes += d.duplicates;
+    const d = res.data as { inserted: number; duplicates: number; problems: { reference: string; message: string }[] };
+    added += d.inserted; dupes += d.duplicates; problems.push(...d.problems.map((x) => `${x.reference}: ${x.message}`));
   }
-  return { ok: `${added} deposit(s) recorded${dupes ? `, ${dupes} already on file (skipped)` : ""}.` };
+  const done = `${added} deposit(s) recorded${dupes ? `, ${dupes} already on file (skipped)` : ""}.`;
+  return problems.length ? { error: `${done} Not recorded: ${problems.join("; ")}` } : { ok: done };
 }
 
 export async function approveLayout(processorId: string, headers: string[], _p: FormState, fd: FormData): Promise<FormState> {

@@ -6,7 +6,7 @@ import { allRows } from "@/lib/pages";
 import { monthRange } from "@/lib/range";
 
 export const dynamic = "force-dynamic";
-type Row = { entry_type: string; entry_date: string; reference: string; party: string; description: string; amount: number };
+type Row = { entry_type: string; entry_date: string | null; reference: string; party: string; description: string; amount: number };
 
 export async function GET(req: NextRequest) {
   const ctx = await exportContext(["owner", "cpa"]);

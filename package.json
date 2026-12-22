@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:db": "bash tests/db/run.sh",
+    "test:money": "tsx tests/money.mts",
     "test:connectors": "tsx --conditions=react-server tests/connectors.mts",
     "test:app": "tsx --conditions=react-server tests/app-fixes.mts",
     "test:scope": "tsx --conditions=react-server tests/scope.mts",

@@ -107,6 +107,7 @@ select tests.ok((select array_agg(amount order by amount) from public.item_payou
 select public.import_statement('ls.csv', repeat('c', 63) || '3', 'StdPay', '2032-03-01', '[{"mid":"880012","source_line_id":"M1","amount":-1000}]', '{"partial":true}') \g /dev/null
 select public.import_statement('l2.csv', repeat('c', 63) || '4', 'StdPay', '2032-04-01', '[{"mid":"880011","source_line_id":"A1","amount":350},{"mid":"880015","source_line_id":"A2","amount":900},{"mid":"880016","source_line_id":"A3","amount":450}]', '{"partial":true}') \g /dev/null
 select public.publish_period(:'std', '2032-03-01'), public.publish_period(:'std', '2032-04-01') \g /dev/null
+select public.set_opening_balance('iso', x, '2032-03-01', 0) from unnest(array[:'p', :'q']::uuid[]) x \g /dev/null
 select tests.ok(public.close_payee_period('iso', :'p', '2032-03-01') @> '{"earnings":-200,"payable":0,"carried_out":200}', '[F30] Loss share 200 is registered, nothing is debited');
 select tests.ok(public.close_payee_period('iso', :'p', '2032-04-01') @> '{"earnings":250,"recovered":200,"carried_out":0,"payable":50}', '[F30] 70 + 180 earned: 200 recovered, 50 payable');
 select tests.ok(public.close_payee_period('iso', :'q', '2032-04-01') @> '{"earnings":90,"recovered":0,"payable":90}', '[F30] The other partner is untouched: 90');
@@ -150,12 +151,12 @@ select tests.ok(public.reference_split(:'sch', 2400, 5000, 20) @> '{"actual_net"
 insert into public.merchants (mid, dba_name, processor, house_approved) values ('880031', 'Upstream', 'DarkPay', true);
 select public.import_statement('up.csv', repeat('e', 63) || '1', 'DarkPay', '2032-01-01', '[{"mid":"880031","source_line_id":"U1","amount":4760}]', '{"partial":true}'), public.import_statement('u2.csv', repeat('e', 63) || '2', 'DarkPay', '2032-02-01', '[{"mid":"880031","source_line_id":"U2","amount":5500}]', '{"partial":true}'),
        public.import_statement('u3.csv', repeat('e', 63) || '3', 'DarkPay', '2032-03-01', '[{"mid":"880031","source_line_id":"U3","amount":5600}]', '{"partial":true}') \g /dev/null
-select public.import_deposits('DarkPay', '[{"reference":"DK3","amount":5650,"period":"2032-03-01"}]') \g /dev/null
+select public.import_deposits('DarkPay', '[{"reference":"DK3","amount":5650,"period":"2032-03-01","received_on":"2032-04-05"}]') \g /dev/null
 select tests.ok((select status = 'unverified' and expected is null and total_gap is null from public.contract_check('2032-03-01') where processor = 'DarkPay'), '[F10] Statement and deposit alone stay unverified');
 select public.save_expectation(:'dark', '2032-01-01', 9000, 1000, 70, 85, 'Fee report Jan'), public.save_expectation(:'dark', '2032-02-01', 9000, 1000, 70, 85, 'Fee report Feb'), public.save_expectation(:'dark', '2032-03-01', 9000, 1000, 70, 85, 'Fee report Mar') \g /dev/null
 select tests.ok((select parent_share = 6800 and expected = 5600 and override = 1200 and calculation_gap = 840 from public.contract_check('2032-01-01') where processor = 'DarkPay'), '[F05] Base 8,000: parent 6,800, ours 5,600, override 1,200; a 4,760 statement is 840 short');
 select tests.ok((select calculation_gap = 100 and deposited is null and cash_gap is null and total_gap is null and status = 'gap' from public.contract_check('2032-02-01') where processor = 'DarkPay'), '[N27] No deposit yet: unknown, not zero');
-select public.import_deposits('DarkPay', '[{"reference":"DK1","amount":5000,"period":"2032-02-01"},{"reference":"DK2","amount":450,"period":"2032-02-01"}]') \g /dev/null
+select public.import_deposits('DarkPay', '[{"reference":"DK1","amount":5000,"period":"2032-02-01","received_on":"2032-03-05"},{"reference":"DK2","amount":450,"period":"2032-02-01","received_on":"2032-03-06"}]') \g /dev/null
 select tests.ok((select calculation_gap = 100 and cash_gap = 50 and total_gap = 150 from public.contract_check('2032-02-01') where processor = 'DarkPay'), '[F09] 100 calculation gap + 50 cash gap = 150');
 select tests.ok((select cash_gap = -50 and status = 'gap' from public.contract_check('2032-03-01') where processor = 'DarkPay'), '[F10] With independent evidence, 50 too much cash is flagged');
 select public.build_payout_batch('2032-02-01') \g /dev/null
