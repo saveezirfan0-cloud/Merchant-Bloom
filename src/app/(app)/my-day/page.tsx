@@ -13,6 +13,8 @@ import { VoiceNote } from "./VoiceNote";
 import { confirmVoice, linkCalendar, newFeed, proposeVoice, readAlert, savePrefs, syncCalendar } from "./actions";
 import { ZONES, type ProposedTask } from "@/lib/voice";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { CalendarCard } from "./CalendarCard";
+import { CalendarConflicts } from "./CalendarConflicts";
 import { PriorityBadge } from "../tasks/TaskFields";
 
 export const metadata: Metadata = { title: "My day" };
@@ -21,8 +23,8 @@ const time = (v: string) => new Date(v).toLocaleTimeString("en-US", { timeStyle:
 type Line = { title: string; detail: string; href: string };
 const DIGEST = [["unassigned", "Applications without an owner"], ["overdue", "Overdue"], ["stale", "Processor files that are late"], ["jobs", "Background jobs"], ["changed", "Changed in the last 24 hours"]] as const;
 
-export default async function MyDay({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+export default async function MyDay({ searchParams }: { searchParams: Promise<{ error?: string; calendar?: string }> }) {
+  const { error, calendar } = await searchParams;
   const s = await requireRole("owner", "staff");
   const sb = await createClient();
   const now = new Date();
@@ -65,6 +67,7 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
                 <form action={async () => { "use server"; await readAlert(a.id); }}><button className={button("ghost", "px-2 py-1 text-xs")}>Mark read</button></form>
               </li>))}</ul></Card>
           )}
+          <CalendarConflicts />
           {digest && <Card title="Morning summary" description={`As of ${dateTime(digest.as_of as unknown as string)}. The same summary is sent by e-mail.`}>{DIGEST.every(([k]) => !digest[k]?.length) ? <p className="text-sm text-slate-500">Nothing is waiting.</p> : <div className="grid gap-5 sm:grid-cols-2">{DIGEST.filter(([k]) => digest[k]?.length).map(([k, l]) => <section key={k}><h3 className="text-xs font-semibold text-slate-600">{l} ({digest[k].length})</h3><ul className="mt-1 space-y-1 text-sm">{digest[k].slice(0, 6).map((x, i) => <li key={i}><TextLink href={x.href}>{x.title}</TextLink><Muted>{x.detail}</Muted></li>)}</ul></section>)}</div>}</Card>}
           <Card title="Today" padded={false}>
             {!agenda.length && !due.length ? <EmptyState title="Nothing due today" /> : (
@@ -107,7 +110,8 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
               <Field label="Time zone" name="timezone" defaultValue={prefs?.timezone ?? "America/New_York"} />
             </ActionForm>
           </Card>
-          <Card title="Calendar" description="Google Calendar or Outlook, by private calendar address.">
+          <CalendarCard note={calendar} />
+          <Card title="Calendar by address" description="Read-only. Google Calendar or Outlook, by private calendar address.">
             <ActionForm action={linkCalendar} submit={cal?.import_url ? "Update" : "Connect"} variant="secondary">
               <Field label="Your calendar's secret iCal address"><input name="import_url" type="password" autoComplete="off" className={input} placeholder={cal?.import_url ? "Connected. Leave blank and save to disconnect" : "https://calendar.google.com/…/basic.ics"} /></Field>
             </ActionForm>

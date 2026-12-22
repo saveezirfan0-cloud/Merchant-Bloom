@@ -6,6 +6,7 @@ import { DataTable, Field, Muted, Select } from "@/components/fields";
 import { Badge, Card, PageHeader, TextLink } from "@/components/ui";
 import { dateTime } from "@/lib/format";
 import { accountOptions, team } from "@/lib/people";
+import { CalendarConflicts } from "../my-day/CalendarConflicts";
 import { addMeeting, cancelMeeting, moveMeeting, recordOutcome } from "./actions";
 
 export const metadata: Metadata = { title: "Meetings" };
@@ -20,6 +21,7 @@ export default async function Meetings({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="Meetings" description="Calls and visits, with their outcome and next step." actions={id ? <TextLink href="/meetings">All meetings</TextLink> : undefined} />
+      <CalendarConflicts only="meeting" />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card padded={false} className="lg:col-span-2"><DataTable head={["When", "Meeting", "Outcome"]} empty="No meetings yet" rowKeys={(data ?? []).map((m) => m.id)} rows={(data ?? []).map((m) => [
           <>{dateTime(m.starts_at)}<Muted>{people.name(m.owner_id)}{m.external_id ? " · from their calendar" : ""}</Muted>{m.first_starts_at && <Muted>First planned for {dateTime(m.first_starts_at)}{m.change_reason ? `. ${m.change_reason}` : ""}</Muted>}</>,

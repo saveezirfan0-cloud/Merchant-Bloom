@@ -41,9 +41,19 @@ npm run verify:isolation     # should print ALL ISOLATION CHECKS PASSED
 
 Mail, mailbox, AI, transcription and lookup settings are optional. They are listed in `.env.example`. No mail is sent until `MAIL_LIVE=true`.
 
+### Calendar sync (optional)
+
+Each person connects their own calendar on My day. Set up Google, Microsoft or both; without keys the screen says it is not set up.
+
+- Google: an OAuth client of type "web". Set `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET` (**Sensitive**). Scopes: `openid`, `email`, `calendar.app.created`.
+- Microsoft: an app registration of type "web". Set `MS_CALENDAR_TENANT_ID`, `MS_CALENDAR_CLIENT_ID` and `MS_CALENDAR_CLIENT_SECRET` (**Sensitive**). Delegated permissions: `openid`, `email`, `offline_access`, `Calendars.ReadWrite`.
+- Return address for both: `https://<your site>/api/calendar-sync/callback`. `NEXT_PUBLIC_SITE_URL` and `VAULT_ENCRYPTION_KEY` must be set.
+
+The CRM adds one calendar, "Merchant Bloom CRM", to the person's account and reads only that one. It was tested against pretend services; try it with one real account of each kind before the team uses it.
+
 ### Scheduled job
 
-Something must call `POST https://<your site>/api/cron/tick` **every 5 minutes** with the header `Authorization: Bearer <CRON_SECRET>`. It reads the mailbox, raises alerts, seals signed agreements and sends queued mail. Use any scheduler (an uptime service, a server's crontab, or the `scheduler` service in `docker-compose.yml`). Without it, those things only happen when the job is called by hand.
+Something must call `POST https://<your site>/api/cron/tick` **every 5 minutes** with the header `Authorization: Bearer <CRON_SECRET>`. It reads the mailbox, syncs the connected calendars, raises alerts, seals signed agreements and sends queued mail. Use any scheduler (an uptime service, a server's crontab, or the `scheduler` service in `docker-compose.yml`). Without it, those things only happen when the job is called by hand.
 
 ## 4. Backups
 
