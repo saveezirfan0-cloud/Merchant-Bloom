@@ -94,7 +94,7 @@ This is the developer's own evidence from automated tests on synthetic data. It 
 | X20 | Partly | Rules tested without a live AI service |
 | X21 | Tested |  |
 | X22 to X24 | Tested | |
-| X25 | Partly | The figures are tested. The owner and task for the gap are not checked by name |
+| X25 | Tested | Expected, accepted, received, and one task with an owner for the gap, in `99e_remaining_scope.sql` |
 | X26 | Tested | Synthetic feed and staff member |
 
 ### F01 to F34
