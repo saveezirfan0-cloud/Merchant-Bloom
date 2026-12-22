@@ -97,7 +97,7 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
                               <input name="note" required minLength={3} placeholder="Reason" className={input} />
                             </ActionForm>
                           ) : e.kind === "layout_change" ? (
-                            <ActionForm action={approveLayoutFromException.bind(null, e.processor_id, (e.details.headers as string[]) ?? [], (e.details.program_id as string | undefined) ?? null)} submit="Approve new layout">
+                            <ActionForm action={approveLayoutFromException.bind(null, e.processor_id, (e.details.headers as string[]) ?? [], (e.details.program_id as string | undefined) ?? null, e.details.source === "api" ? "api" : "file")} submit="Approve new layout">
                               <input name="note" required minLength={3} placeholder="Why the new columns are right" className={input} />
                             </ActionForm>
                           ) : (

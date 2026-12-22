@@ -7,6 +7,7 @@ import { sealPending } from "@/lib/server/seal";
 import { runSteps } from "@/lib/server/steps";
 import { syncDocusign } from "@/lib/server/docusign";
 import { syncSheets } from "@/lib/server/drive";
+import { syncFeeds } from "@/lib/server/feeds";
 import { sha256 } from "@/lib/server/crypto";
 import { env } from "@/lib/env";
 
@@ -24,6 +25,7 @@ async function tick(req: NextRequest) {
     ["monitors", () => must(admin.rpc("run_monitors"))],
     ["docusign", () => syncDocusign(admin)],
     ["workbook", () => syncSheets(admin)],
+    ["feeds", () => syncFeeds(admin)],
     ["work", () => must(admin.rpc("run_work_monitors"))],
     ["digests", () => must(admin.rpc("queue_digests", { p_now: new Date().toISOString() }))],
     ["mail", () => dispatchOutbox(admin)],

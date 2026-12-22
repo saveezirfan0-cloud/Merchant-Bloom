@@ -12,6 +12,7 @@
     "test:money": "tsx tests/money.mts",
     "test:connectors": "tsx --conditions=react-server tests/connectors.mts",
     "test:app": "tsx --conditions=react-server tests/app-fixes.mts",
+    "test:feeds": "tsx --conditions=react-server tests/feeds.mts",
     "test:scope": "tsx --conditions=react-server tests/scope.mts",
     "test:e2e": "node tests/e2e/walkthrough.mjs",
     "test:e2e:mfa": "node tests/e2e/mfa.mjs",

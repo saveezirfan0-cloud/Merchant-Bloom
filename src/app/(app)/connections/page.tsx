@@ -5,15 +5,19 @@ import { ActionForm } from "@/components/ActionForm";
 import { DataTable, Field, Muted, Select } from "@/components/fields";
 import { Alert, Badge, Card, PageHeader, Stat } from "@/components/ui";
 import { dateOnly, dateTime, periodLabel, words } from "@/lib/format";
+import { FeedCard, type FeedRow, type FeedSettings } from "./FeedCard";
 import { markTested, saveRoute } from "./actions";
 
 export const metadata: Metadata = { title: "Connections" };
+/** "Fetch now" reads all pages before it answers. */
+export const maxDuration = 60;
 type Row = { program_id: string; processor: string; program: string; route: string; live_status: string; api_status: string; layouts: number; last_good_at: string | null; last_period: string | null; due_by: string | null; stale: boolean; active_merchants: number; tested_at: string | null; test_evidence: string | null; fallback: string | null; expected_every_days: number };
 
 export default async function Connections() {
   const s = await requireRole("owner", "staff");
   const sb = await createClient();
-  const [{ data, error }, { data: blockers }] = await Promise.all([sb.rpc("connection_health"), sb.rpc("switch_blockers")]);
+  const [{ data, error }, { data: blockers }, { data: feeds }, { data: settings }] = await Promise.all([sb.rpc("connection_health"), sb.rpc("switch_blockers"), sb.rpc("feed_status"),
+    s.isPrivateOwner ? sb.from("processor_feeds").select("*") : Promise.resolve({ data: [] })]);
   const rows = (data ?? []) as Row[]; const live = rows.filter((r) => r.live_status === "live"); const ready = live.filter((r) => r.tested_at).length;
   const block = (blockers ?? []) as { mid: string; dba_name: string; processor: string; program: string; reason: string }[];
   return (
@@ -35,6 +39,7 @@ export default async function Connections() {
             <Field label="API access"><Select name="api" options={["not_requested", "requested", "confirmed", "refused"]} defaultValue={r.api_status} /></Field><Field label="Expect a file every (days)" type="number" name="every" min={1} max={400} defaultValue={r.expected_every_days} /><Field label="Fallback" name="fallback" defaultValue={r.fallback ?? ""} />
           </ActionForm>
           <ActionForm action={markTested.bind(null, r.program_id)} submit="Record test" variant="secondary"><Field label="What was tested" name="evidence" required placeholder="Oct file, control total matched" /></ActionForm></div></details>] : [])])} /></Card>
+      <FeedCard programs={rows} feeds={(feeds ?? []) as FeedRow[]} settings={(settings ?? []) as FeedSettings[]} isOwner={s.isOwner} isPrivateOwner={s.isPrivateOwner} />
       <Card className="mt-6" title="Accounts that block the switch-over" description="Every active account needs a program with a tested route." padded={false}><DataTable head={["Account", "Program", "Reason"]} empty="Every active account has a tested route" rows={block.map((b) => [<>{b.dba_name}<Muted>{b.mid}</Muted></>, <>{b.processor}<Muted>{b.program}</Muted></>, b.reason])} /></Card>
     </>
   );

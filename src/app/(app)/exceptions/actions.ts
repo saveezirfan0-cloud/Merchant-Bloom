@@ -17,10 +17,10 @@ export async function decideAmbiguous(id: number, _p: FormState, fd: FormData): 
     "Decision recorded.", paths);
 }
 
-export async function approveLayoutFromException(processorId: string, headers: string[], programId: string | null, _p: FormState, fd: FormData): Promise<FormState> {
+export async function approveLayoutFromException(processorId: string, headers: string[], programId: string | null, source: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
-  return rpc("approve_layout", { p_processor_id: processorId, p_headers: headers, p_mapping: {}, p_amount_unit: str(fd, "amount_unit") || "dollars", p_note: str(fd, "note", 500), p_program_id: programId },
-    (v) => `Mapping version ${v} approved. Import the file again.`, paths);
+  return rpc("approve_layout", { p_processor_id: processorId, p_headers: headers, p_mapping: {}, p_amount_unit: str(fd, "amount_unit") || "dollars", p_note: str(fd, "note", 500), p_program_id: programId, p_source: source },
+    (v) => `Mapping version ${v} approved. ${source === "api" ? "The next pull uses it." : "Import the file again."}`, paths);
 }
 
 export async function publishPeriod(processorId: string, period: string, _p: FormState): Promise<FormState> {
