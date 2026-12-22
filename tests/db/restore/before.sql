@@ -33,5 +33,11 @@ select public.import_items(:'dp', '[{"item":"Z1","mid":"970001","status":"succes
 -- Access granted on a sealed provider, then locked again.
 select public.grant_program_access((select id from public.programs where processor_id = :'sp'), '00000000-0000-4000-a000-000000000002') \g /dev/null
 update public.processors set visibility = 'locked' where id = :'sp';
+-- A statement pull that is running while the backup is made.
+reset role; set local request.jwt.claims = '{}';
+update public.connection_routes set route = 'both', api_status = 'confirmed' where program_id = (select program_id from public.merchants where mid = '970001');
+insert into public.processor_feeds (program_id, enabled, url, auth, body, paging, period_param, period_format, fields, amount_unit)
+select program_id, true, 'https://api.drillpay.example/r', 'bearer', 'json', 'none', 'month', 'YYYY-MM', '{"mid":"mid","amount":"net"}', 'dollars' from public.merchants where mid = '970001';
+select public.feed_claim() \g /dev/null
 select tests.ok((select string_agg(status, ',' order by id) from public.line_adjustments) = 'approved,pending', 'Before: one approved and one pending adjustment');
 commit;
