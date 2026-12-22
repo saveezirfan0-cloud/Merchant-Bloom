@@ -413,6 +413,8 @@ begin
   if not public.is_staff() then raise exception 'Not allowed.' using errcode = '42501'; end if;
   perform public.require_module('documents', 'edit');
   if not public.link_visible(p ->> 'link_kind', v_link) then raise exception 'Record not found.'; end if;
+  if p ->> 'link_kind' = 'application' and exists (select 1 from public.applications where id = v_link and merchant_id is null and lead_id is null) then
+    raise exception 'Connect the application to a lead or an account first, so the signed copy has a place in the vault.' using errcode = 'P0001'; end if;
   v_priv := case p ->> 'link_kind' when 'merchant' then not public.merchant_is_public(v_link) when 'lead' then not public.lead_is_public(v_link) when 'application' then not (select public.program_is_public(a.program_id) and public.entity_is_public(a.legal_entity_id) from public.applications a where a.id = v_link) else false end;
   if v_id is null then
     insert into public.ds_envelopes (environment, title, link_kind, link_id, private, message, expires_on, remind_days, assigned_to, renews_on, replaces_id) values ((select environment from public.ds_settings), btrim(p ->> 'title'), p ->> 'link_kind', v_link, v_priv, nullif(btrim(p ->> 'message'), ''), (p ->> 'expires_on')::date, coalesce(nullif(p ->> 'remind_days', '')::int, 3),
@@ -507,7 +509,7 @@ begin
   select * into e from public.ds_envelopes where external_id = p_external for update; if not found then return 'unknown_envelope'; end if;
   if exists (select 1 from public.ds_events where envelope_id = e.id and event_key = p_key) then return 'duplicate'; end if;
   v_status := case p_event when 'delivered' then 'viewed' when 'signed' then 'partly_signed' when 'completed' then 'completed' when 'declined' then 'declined' when 'expired' then 'expired' when 'voided' then 'voided' when 'undelivered' then 'undelivered' when 'sent' then 'sent' end;
-  v_rank := case e.status when 'sent' then 1 when 'undelivered' then 1 when 'viewed' then 2 when 'partly_signed' then 3 else 9 end; v_new := case v_status when 'sent' then 1 when 'undelivered' then 2 when 'viewed' then 2 when 'partly_signed' then 3 when 'declined' then 8 when 'expired' then 8 when 'voided' then 8 when 'completed' then 8 else 0 end;
+  v_rank := case e.status when 'sent' then 1 when 'undelivered' then 0 when 'viewed' then 2 when 'partly_signed' then 3 else 9 end; v_new := case v_status when 'sent' then 1 when 'undelivered' then 2 when 'viewed' then 2 when 'partly_signed' then 3 when 'declined' then 8 when 'expired' then 8 when 'voided' then 8 when 'completed' then 8 else 0 end;
   if p_event = 'completed' and exists (select 1 from public.ds_recipients where envelope_id = e.id and role <> 'copy' and status <> 'signed' and lower(email) <> coalesce(lower(p_recipient), '')) then v_status := null; v_new := 0; end if;
   v_applied := v_new > v_rank;
   insert into public.ds_events (envelope_id, event_key, event, recipient, happened_at, detail, applied) values (e.id, p_key, p_event, p_recipient, p_at, left(p_detail, 300), v_applied or p_recipient is not null);

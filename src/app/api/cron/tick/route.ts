@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { pollMailboxes } from "@/lib/server/mailbox";
 import { dispatchOutbox } from "@/lib/server/mailer";
 import { sealPending } from "@/lib/server/seal";
+import { syncDocusign } from "@/lib/server/docusign";
+import { syncSheets } from "@/lib/server/drive";
 import { sha256 } from "@/lib/server/crypto";
 import { env } from "@/lib/env";
 
@@ -21,6 +23,9 @@ async function tick(req: NextRequest) {
     ["mailbox", async () => { const r = await pollMailboxes(admin); const bad = r.filter((x) => x.error).length; if (bad) throw new Error(`${bad} mailbox(es) could not be read`); return { mailboxes: r.length }; }],
     ["seal", async () => { const r = await sealPending(admin); if (r.errors.length) throw new Error(r.errors[0]); return r; }],
     ["monitors", () => must(admin.rpc("run_monitors"))],
+    ["docusign", () => syncDocusign(admin)],
+    ["workbook", () => syncSheets(admin)],
+    ["work", () => must(admin.rpc("run_work_monitors"))],
     ["digests", () => must(admin.rpc("queue_digests", { p_now: new Date().toISOString() }))],
     ["mail", () => dispatchOutbox(admin)],
   ];

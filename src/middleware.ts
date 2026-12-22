@@ -2,8 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // /walkthrough is the public product video (synthetic demo data only).
-// /sign/<token> is a signer's own link; /api/cron and /api/calendar check their own secrets.
-const PUBLIC_PATHS = ["/login", "/walkthrough", "/sign", "/api/cron", "/api/calendar"];
+// /sign/<token> is a signer's own link; /welcome/<token> is an invitation. /api/cron, /api/calendar and /api/docusign check their own secrets.
+const PUBLIC_PATHS = ["/login", "/walkthrough", "/sign", "/welcome", "/api/cron", "/api/calendar", "/api/docusign"];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
