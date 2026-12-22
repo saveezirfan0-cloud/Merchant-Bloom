@@ -50,6 +50,9 @@ async function pack(status = "sending") {
   const e = (await must(admin.from("ds_envelopes").insert({ environment: "sandbox", title: "Test agreement", link_kind: "merchant", link_id: merchant.id, expires_on: new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10), status, send_started_at: new Date().toISOString() }).select("id")))[0];
   await must(admin.from("ds_documents").insert({ envelope_id: e.id, position: 1, template_id: template.id, title: "Agreement", prefill: { legal_name: "Bloom Test LLC" } }).select());
   await must(admin.from("ds_recipients").insert([{ envelope_id: e.id, position: 1, name: "Olga Owner", email: "olga@example.com", role: "signer", routing: 1 }, { envelope_id: e.id, position: 2, name: "Vera Company", email: "vera@example.com", role: "company_signer", routing: 2 }]).select());
+  // The one envelope of the package, with the id of the package, as ds_split makes it.
+  await must(admin.from("ds_parts").insert({ id: e.id, envelope_id: e.id, position: 1, documents: [1], status, tries: 1, send_started_at: new Date().toISOString() }).select());
+  await must(admin.from("ds_part_people").insert([1, 2].map((position) => ({ part_id: e.id, envelope_id: e.id, position }))).select());
   return e.id as string;
 }
 const state = async (id: string) => (await must(admin.from("ds_envelopes").select("status, filing, external_id, status_note, filing_tries").eq("id", id)))[0];
@@ -71,7 +74,7 @@ svc.mode = "refuse"; forgetToken(); const b = await pack(); await sendEnvelope(a
 check((await state(b)).status === "ready", "[DS07] A refusal puts the package back, unsent", await state(b));
 svc.mode = "timeout"; const c = await pack(); const before = svc.created.length; const rc = await sendEnvelope(admin, c, fake);
 check(!rc.ok && (await state(c)).status === "sending", "[DS07] A lost answer stays open and is not sent again", await state(c));
-svc.mode = "ok"; await must(admin.from("ds_envelopes").update({ send_started_at: new Date(Date.now() - 300_000).toISOString() }).eq("id", c).select());
+svc.mode = "ok"; await must(admin.from("ds_parts").update({ send_started_at: new Date(Date.now() - 300_000).toISOString() }).eq("id", c).select());
 await syncDocusign(admin, fake, quiet);
 check((await state(c)).status === "sent" && svc.created.length === before + 1, "[DS07] The check finds it by our own ID: one envelope, not two", await state(c));
 
