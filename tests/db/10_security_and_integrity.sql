@@ -59,6 +59,8 @@ insert into auth.users (id, email, raw_app_meta_data) values
   -- Someone who self-signed-up and tried to grant themselves owner via user_metadata:
   ('00000000-0000-4000-a000-000000000005', 'intruder@example.com',       '{}')
 on conflict do nothing;
+-- New employees start with no access (V6.6.1); this one gets the standard set.
+select public.set_module_grants('00000000-0000-4000-a000-000000000002', public.standard_grants(), 'Test setup');
 update auth.users set raw_user_meta_data = '{"role":"owner"}' where email = 'intruder@example.com';
 
 select id as alpha_id from public.iso_partners where code = 'ALPHA' \gset
