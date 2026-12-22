@@ -166,6 +166,11 @@ export async function setAccountState(id: string, _p: Result, fd: FormData): Pro
   const event = str(fd, "event");
   return rpc("set_account_state", { p_merchant: id, p_event: event, p_on: opt(fd, "on"), p_reason: str(fd, "reason", 500) }, `Recorded: ${event}.`, [`/merchants/${id}`, "/merchants", "/applications"]);
 }
+export async function replaceMid(id: string, _p: Result, fd: FormData): Promise<Result> {
+  await requireRole("owner");
+  const r = await rpc("replace_mid", { p_merchant: id, p_mid: str(fd, "mid", 40), p_on: opt(fd, "on"), p_reason: str(fd, "reason", 500) }, "Replaced. The new number is linked on this page.", [`/merchants/${id}`, "/merchants"]);
+  return r.ok && !r.data ? { error: "Nothing was saved. The designated owner has to add this number." } : r;
+}
 export async function recordMilestone(id: string, _p: Result, fd: FormData): Promise<Result> {
   await requireRole("owner", "staff");
   return rpc("record_milestone", { p_merchant: id, p_kind: str(fd, "kind"), p_on: opt(fd, "on"), p_source: str(fd, "source", 300) }, "Recorded with its source.", [`/merchants/${id}`, "/merchants", "/applications", "/opportunities"]);

@@ -12,6 +12,8 @@ export async function gapTask(processorId: string, processor: string, period: st
   if (!p || p.name !== processor) return { error: "Processor not found." };
   const month = new Date(`${period}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
   const title = `Deposit gap: ${processor} ${month}`;
+  const { data: rows } = await sb.rpc("daily_figures", { p_period: period });
+  if ((rows as { processor_id: string; task_open: boolean }[] | null)?.find((r) => r.processor_id === processorId)?.task_open) return { error: "A task for this gap is already open." };
   const { data: open } = await sb.from("tasks").select("id").eq("title", title).eq("status", "open").limit(1);
   if (open?.length) return { error: "A task for this gap is already open." };
   const { error } = await sb.from("tasks").insert({ title, details: `Accepted figures and deposits differ by ${money(gap)}. Cause not verified.`, assigned_to: opt(fd, "assigned_to") ?? s.userId, due_on: str(fd, "due_on") || null });
