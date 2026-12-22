@@ -25,6 +25,9 @@ export function ImportForm({ processors, defaultPeriod }: { processors: string[]
           <label htmlFor="period" className={label}>Residual month</label>
           <input id="period" name="period" type="month" required defaultValue={defaultPeriod} className={input} />
         </div>
+        <label className="flex items-center gap-2 text-sm text-slate-600 sm:col-span-2">
+          <input type="checkbox" name="partial" /> Partial file (don&apos;t flag active accounts missing from it)
+        </label>
         <div className="sm:col-span-2">
           <button type="submit" disabled={pending} className={button("primary")}>{pending ? "Importing…" : "Import file"}</button>
         </div>
@@ -38,14 +41,26 @@ export function ImportForm({ processors, defaultPeriod }: { processors: string[]
           <Link href={`/imports/${r.import_id}`} className="mt-2 inline-block font-medium underline">View the original import →</Link>
         </Alert>
       )}
+      {r?.status === "layout_changed" && (
+        <Alert tone="amber" title="File layout changed — nothing was imported">
+          <p>The columns differ from mapping version {r.layout_version}. The owner reviews the new layout in the exception queue before this file can post.</p>
+          <p className="mt-1 text-xs">Expected: {r.expected_headers?.join(", ")}<br />Found: {r.found_headers?.join(", ")}</p>
+          <Link href="/exceptions" className="mt-2 inline-block font-medium underline">Open the exception queue →</Link>
+        </Alert>
+      )}
       {r?.status === "ok" && (
-        <Alert tone={r.duplicates || r.errors ? "amber" : "green"} title={`Imported ${state.fileName}`}>
+        <Alert tone={r.duplicates || r.errors || r.held || r.revisions || r.ambiguous || r.missing_rows ? "amber" : "green"} title={`Imported ${state.fileName}`}>
           <ul className="mt-1 grid gap-x-6 gap-y-1 sm:grid-cols-2">
-            <li><b>{r.inserted}</b> of {r.total_rows} row(s) added ({money(r.inserted_amount ?? 0)})</li>
-            <li><b>{r.duplicates}</b> duplicate row(s) skipped</li>
+            <li>File control total <b>{money(r.control_total ?? 0)}</b> · {r.total_rows} row(s)</li>
+            <li><b>{r.inserted}</b> new line(s) recorded ({money(r.inserted_amount ?? 0)})</li>
+            <li><b>{r.duplicates}</b> already imported — skipped</li>
             <li><b>{r.errors}</b> row(s) rejected</li>
-            <li><b>{r.new_merchants}</b> new merchant(s) created as unassigned</li>
+            <li><b>{r.held}</b> held for review ({money(r.held_amount ?? 0)} unresolved)</li>
+            <li><b>{r.revisions}</b> revised amount(s) staged for owner approval</li>
+            <li><b>{r.ambiguous}</b> changed row(s) without a line ID held for a decision</li>
+            <li><b>{(r.missing_rows ?? 0) + (r.missing_expected ?? 0)}</b> missing row(s) / expected account(s) flagged</li>
           </ul>
+          {(r.held || r.ambiguous || r.missing_rows || r.missing_expected) ? <Link href="/exceptions" className="mt-2 mr-4 inline-block font-medium underline">Review exceptions →</Link> : null}
           <Link href={`/imports/${r.import_id}`} className="mt-2 inline-block font-medium underline">Review import details →</Link>
         </Alert>
       )}

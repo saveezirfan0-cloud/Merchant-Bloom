@@ -30,7 +30,22 @@ const schema = z.object({
   city: optional,
   state: optional,
   opened_on: optional,
+  location_name: optional,
+  assigned_to: optional,
+  source: optional,
+  documents_due: optional,
+  last_contact_at: optional,
+  next_action: optional,
+  next_action_due: optional,
 });
+
+/** Flags with their own rules: house approval is owner-only; restricted is the private owner's. */
+function flags(fd: FormData, s: { isOwner: boolean; isPrivateOwner: boolean }) {
+  const out: { house_approved?: boolean; restricted?: boolean } = {};
+  if (s.isOwner && fd.has("flags_present")) out.house_approved = fd.get("house_approved") === "on";
+  if (s.isPrivateOwner && fd.has("flags_present")) out.restricted = fd.get("restricted") === "on";
+  return out;
+}
 
 function readNotes(formData: FormData) {
   return String(formData.get("notes") ?? "").trim().slice(0, 4000);
@@ -59,7 +74,7 @@ export async function createMerchant(_prev: FormState, formData: FormData): Prom
 
   const supabase = await createClient();
   // Split overrides are owner-only (the database refuses them from staff too); staff propose them afterwards.
-  const row = s.isOwner ? parsed.data : { ...parsed.data, split_pct_override: null };
+  const row = { ...(s.isOwner ? parsed.data : { ...parsed.data, split_pct_override: null }), ...flags(formData, s) };
   const { data, error } = await supabase.from("merchants").insert(row).select("id").single();
   if (error) return { error: error.code === "23505" ? "A merchant with this MID already exists." : error.message };
   const notes = readNotes(formData);
@@ -77,7 +92,7 @@ export async function updateMerchant(id: string, _prev: FormState, formData: For
   if (!parsed.success) return { error: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
 
   const supabase = await createClient();
-  const update: Partial<typeof parsed.data> = { ...parsed.data };
+  const update: Partial<typeof parsed.data> & ReturnType<typeof flags> = { ...parsed.data, ...flags(formData, s) };
   if (!s.isOwner) {
     // Moving revenue between ISOs is owner-only (the database refuses it too).
     delete update.iso_partner_id;

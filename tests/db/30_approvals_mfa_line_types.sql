@@ -131,22 +131,30 @@ rollback;
 begin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000002","role":"authenticated"}';
-create temp table m1 as select public.import_residuals('multi_2026-12.csv', repeat('e', 64), 'Multi Processor', '2026-12-01',
+select processor as multi_proc from public.merchants where id = :'alpha_merchant' \gset
+create temp table m1 as select public.import_residuals('multi_2027-01.csv', repeat('e', 64), :'multi_proc', '2027-01-01',
   format('[{"row":2,"mid":%1$s,"line_type":"Residual","amount":100.00},
            {"row":3,"mid":%1$s,"line_type":"Monthly Fee","amount":-15.00},
            {"row":4,"mid":%1$s,"line_type":"  monthly   fee ","amount":-15.00},
            {"row":5,"mid":%1$s,"line_type":"Adjustment","amount":7.50}]', to_json(:'alpha_mid'::text))::jsonb) as res;
-select tests.ok((select (res->>'inserted')::int from m1) = 3, 'Three different line types for one MID/month are all kept');
-select tests.ok((select (res->>'duplicates')::int from m1) = 1, 'The same line type twice in one file is a duplicate');
-select tests.ok((select count(*) from public.residuals_view where mid = :'alpha_mid' and processor = 'Multi Processor') = 3
-            and (select sum(current_amount) from public.residuals_view where mid = :'alpha_mid' and processor = 'Multi Processor') = 92.50,
-  'All three lines count toward the month total');
-create temp table m2 as select public.import_residuals('multi_2026-12_reexport.csv', repeat('f', 64), 'Multi Processor', '2026-12-01',
+select tests.ok((select (res->>'inserted')::int from m1) = 4 and (select (res->>'duplicates')::int from m1) = 0,
+  'Two identical legitimate rows in one file are both kept (grouped counts, no silent dedupe)');
+select tests.ok((select count(*) from public.residuals_view where mid = :'alpha_mid' and period = '2027-01-01') = 4
+            and (select sum(current_amount) from public.residuals_view where mid = :'alpha_mid' and period = '2027-01-01') = 77.50,
+  'All four lines count toward the month total');
+create temp table m2 as select public.import_residuals('multi_2027-01_reexport.csv', repeat('f', 64), :'multi_proc', '2027-01-01',
   format('[{"row":2,"mid":%1$s,"line_type":"MONTHLY FEE","amount":-15},
-           {"row":3,"mid":%1$s,"line_type":"residual","amount":100}]', to_json(:'alpha_mid'::text))::jsonb) as res;
-select tests.ok((select (res->>'inserted')::int from m2) = 0 and (select (res->>'duplicates')::int from m2) = 2,
-  'A re-exported copy with different formatting adds nothing');
-select tests.ok(tests.error_of(format($q$update public.residual_lines set line_type = 'other' where mid = %L and processor = 'Multi Processor'$q$,
+           {"row":3,"mid":%1$s,"line_type":"residual","amount":100},
+           {"row":4,"mid":%1$s,"line_type":"adjustment","amount":7.5},
+           {"row":5,"mid":%1$s,"line_type":"Monthly fee","amount":-15}]', to_json(:'alpha_mid'::text))::jsonb) as res;
+select tests.ok((select (res->>'inserted')::int from m2) = 0 and (select (res->>'duplicates')::int from m2) = 4,
+  'A re-exported copy with different formatting and order adds nothing');
+create temp table m3 as select public.import_residuals('multi_2027-01_short.csv', repeat('0', 64), :'multi_proc', '2027-01-01',
+  format('[{"row":2,"mid":%1$s,"line_type":"Monthly Fee","amount":-15}]', to_json(:'alpha_mid'::text))::jsonb) as res;
+select tests.ok((select (res->>'missing_rows')::int from m3) = 1
+            and exists (select 1 from public.statement_exceptions where kind = 'missing_row' and mid = :'alpha_mid' and status = 'open'),
+  'A file with one fee fewer flags the missing row instead of guessing');
+select tests.ok(tests.error_of(format($q$update public.residual_lines set line_type = 'other' where mid = %L and period = '2027-01-01'$q$,
   :'alpha_mid')) is not null, 'A line type cannot be changed after import');
 rollback;
 

@@ -67,4 +67,74 @@ insert into public.residual_corrections (residual_line_id, previous_amount, corr
 select id, 0, round(original_amount + 18.75, 2), 'Missed interchange rebate per processor credit memo (demo)'
   from public.residual_lines where mid = '841000118823' and period = '2026-11-01';
 
+
+-- V5.3 registry: the processors the imports created stay open to staff; one private
+-- processor is visible only to the designated owner (with two-factor).
+update public.processors set visibility = 'open' where name in ('Northline Processing', 'Harbor Pay');
+insert into public.processors (id, name, visibility) values ('4390c811-6325-4b4c-ad1c-fd395d19bee6', 'Private Rail (demo, owner only)', 'locked')
+on conflict (id) do nothing;
+
+-- Referral partner credited on two merchants (a share on top of the ISO split).
+insert into public.referral_partners (id, code, name, contact_name, contact_email)
+values ('d159a3c0-ec08-4c89-a20d-d044d220a96e', 'RIVER', 'Riverside Referrals (demo)', 'Riley Sample', 'river.contact@example.com')
+on conflict (id) do nothing;
+update public.merchants set referral_partner_id = 'd159a3c0-ec08-4c89-a20d-d044d220a96e' where id in ('6e9dc0d0-8f27-414e-a155-544f3d87dd75', '5c510e32-0e04-4271-adc5-cc600cda6aec');
+insert into public.split_rules (id, name, merchant_id, effective_from, partial_month)
+values ('c129ad60-43fd-4dde-a85c-7060e6744585', 'Cedar Vet Clinic: ISO + referral (demo)', '6e9dc0d0-8f27-414e-a155-544f3d87dd75', '2026-06-01', 'whole_month'),
+       ('68adbf74-355b-4551-a240-1f7ed64bed11', 'Juniper Vet Clinic: ISO + referral (demo)', '5c510e32-0e04-4271-adc5-cc600cda6aec', '2026-06-01', 'whole_month')
+on conflict (id) do nothing;
+insert into public.split_rule_steps (rule_id, seq, payee_kind, payee_id, pct, basis)
+select r.id, s.seq, s.kind, s.payee, s.pct, 'remainder'
+  from public.split_rules r
+  join public.merchants m on m.id = r.merchant_id
+  cross join lateral (values (1, 'iso', m.iso_partner_id, 40.0), (2, 'referral', 'd159a3c0-ec08-4c89-a20d-d044d220a96e'::uuid, 10.0)) s(seq, kind, payee, pct)
+ where r.id in ('c129ad60-43fd-4dde-a85c-7060e6744585', '68adbf74-355b-4551-a240-1f7ed64bed11')
+   and not exists (select 1 from public.split_rule_steps x where x.rule_id = r.id);
+
+-- Pipeline: a few leads at different stages.
+insert into public.leads (id, dba_name, source, contact_name, contact_email)
+values ('f231f85a-9c46-4edf-af7e-a3dfd0447c0b', 'Kestrel Coffee Cart (demo lead)', 'web', 'Lead Contact 1', 'lead1@example.com'),
+       ('5fc3fbc7-fc10-473d-a3ad-176672fac546', 'Larkspur Nail Bar (demo lead)', 'referral', 'Lead Contact 2', 'lead2@example.com'),
+       ('d550491f-8fd5-45a5-af52-01433c10b102', 'Osprey Tire & Lube (demo lead)', 'event', 'Lead Contact 3', 'lead3@example.com'),
+       ('2a6398f5-0baf-4bab-a5f8-943719a4ab65', 'Peregrine Deli (demo lead)', 'referral', 'Lead Contact 4', 'lead4@example.com'),
+       ('d0c5ec90-4900-4fb3-a741-cfff1bd30bd0', 'Wren Yoga Loft (demo lead)', 'web', 'Lead Contact 5', 'lead5@example.com')
+on conflict (id) do nothing;
+update public.leads set stage = 'qualified' where id = '5fc3fbc7-fc10-473d-a3ad-176672fac546';
+update public.leads set stage = 'documents_pending' where id = 'd550491f-8fd5-45a5-af52-01433c10b102';
+update public.leads set stage = 'submitted' where id = '2a6398f5-0baf-4bab-a5f8-943719a4ab65';
+update public.leads set stage = 'on_hold' where id = 'd0c5ec90-4900-4fb3-a741-cfff1bd30bd0';
+update public.leads set next_action = 'Collect voided check', next_action_due = '2026-12-28', documents_due = 'Voided check, ID'
+ where id = 'd550491f-8fd5-45a5-af52-01433c10b102';
+
+-- Deposits for November: one processor matches its statement, the other is short.
+insert into public.deposits (processor_id, period, reference, amount, received_on, file_name)
+select p.id, '2026-11-01', 'DEP-' || upper(substr(md5(p.name), 1, 6)) || '-1126',
+       round(t.total - case when p.name = 'Harbor Pay' then 5 else 0 end, 2), '2026-12-05', 'bank_deposits_2026-11.csv'
+  from public.processors p
+  join (select processor_id, sum(original_amount) total from public.residual_lines
+         where period = '2026-11-01' and not held group by processor_id) t on t.processor_id = p.id
+ where p.name in ('Northline Processing', 'Harbor Pay')
+on conflict do nothing;
+
+-- Pricing: tiered schedule (2,400 units cost 2,700; reference 1.20 → 2,880; saves 180).
+insert into public.pricing_schedules (id, name, processor_id, mode, bands, reference_rate)
+select '901099da-9d26-4288-a6cd-d311a1f9d93e', 'Standard tiered (demo)', p.id, 'marginal',
+       '[{"upto":1000,"rate":1.20},{"upto":2000,"rate":1.10},{"upto":null,"rate":1.00}]'::jsonb, 1.20
+  from public.processors p where p.name = 'Northline Processing'
+on conflict (id) do nothing;
+
+-- Payee paperwork: Alpha is fully verified; Beta still has documents outstanding.
+insert into public.payee_documents (payee_kind, payee_id, doc_type, file_name)
+select 'iso', '267046e0-9600-4cc5-a712-6c4e73e5bafc', d, 'alpha_' || d || '_demo.pdf' from unnest(array['id', 'agreement', 'w9', 'bank_proof']) d
+ where not exists (select 1 from public.payee_documents where payee_id = '267046e0-9600-4cc5-a712-6c4e73e5bafc');
+update public.payee_documents set status = 'verified', verified_at = now() where payee_id = '267046e0-9600-4cc5-a712-6c4e73e5bafc';
+insert into public.payee_documents (payee_kind, payee_id, doc_type, file_name)
+select 'iso', '65a1a622-8d07-4bf3-ad6e-829ec0380abf', 'agreement', 'beta_agreement_demo.pdf'
+ where not exists (select 1 from public.payee_documents where payee_id = '65a1a622-8d07-4bf3-ad6e-829ec0380abf');
+insert into public.payee_bank_accounts (payee_kind, payee_id, bank_name, account_last4)
+select 'iso', '267046e0-9600-4cc5-a712-6c4e73e5bafc', 'Demo Community Bank', '4321'
+ where not exists (select 1 from public.payee_bank_accounts where payee_id = '267046e0-9600-4cc5-a712-6c4e73e5bafc');
+update public.payee_bank_accounts set status = 'verified', verification_method = 'Call-back to number on signed agreement (demo)', verified_at = now()
+ where payee_id = '267046e0-9600-4cc5-a712-6c4e73e5bafc';
+
 commit;

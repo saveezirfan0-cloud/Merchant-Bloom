@@ -8,6 +8,7 @@ import { lineTypeLabel } from "@/lib/csv";
 import type { CorrectionRequest, IsoPartner, MerchantChangeRequest, RequestStatus, ResidualRow } from "@/lib/types";
 import { decideCorrection } from "../residuals/actions";
 import { decideMerchantChange } from "../merchants/actions";
+import { Adjustments } from "./Adjustments";
 
 export const metadata: Metadata = { title: "Approvals" };
 
@@ -86,6 +87,8 @@ export default async function ApprovalsPage() {
           </div>
         ) : <EmptyState title="No corrections waiting">Staff proposals appear here.</EmptyState>}
       </Card>
+
+      <Adjustments isOwner={s.isOwner} />
 
       <Card title={`ISO / split changes waiting · ${pendingM.length}`} className="mt-6" padded={false}>
         {pendingM.length ? (

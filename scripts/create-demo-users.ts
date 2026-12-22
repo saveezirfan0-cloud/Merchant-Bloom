@@ -1,5 +1,6 @@
 /**
- * Creates (or resets) the four demo logins used in the walkthrough.
+ * Creates (or resets) the demo logins used in the walkthrough. The owner demo
+ * login is the designated owner (private providers need it plus two-factor).
  *   npm run demo:users
  * Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.local.
  * Password: DEMO_PASSWORD env var, default "BloomDemo!2026".
@@ -24,9 +25,12 @@ const users = [
   { email: "staff.demo@example.com", role: "staff", full_name: "Sam Staff (demo)" },
   { email: "iso.alpha.demo@example.com", role: "iso", iso_partner_code: "ALPHA", full_name: "Alex Alpha (demo ISO)" },
   { email: "iso.beta.demo@example.com", role: "iso", iso_partner_code: "BETA", full_name: "Bailey Beta (demo ISO)" },
+  { email: "referral.demo@example.com", role: "referral", referral_partner_code: "RIVER", full_name: "Riley River (demo referral)" },
 ] as const;
 
 async function main() {
+  const { data: referrals, error: rErr } = await admin.from("referral_partners").select("id, code");
+  if (rErr) throw rErr;
   const { data: partners, error: pErr } = await admin.from("iso_partners").select("id, code");
   if (pErr) throw pErr;
   if (!partners?.length) throw new Error("No ISO partners found — run the migrations and supabase/seed.sql first.");
@@ -40,7 +44,11 @@ async function main() {
   }
 
   for (const u of users) {
-    const app_metadata = { role: u.role, full_name: u.full_name, ...("iso_partner_code" in u ? { iso_partner_code: u.iso_partner_code } : {}) };
+    const app_metadata = {
+      role: u.role, full_name: u.full_name,
+      ...("iso_partner_code" in u ? { iso_partner_code: u.iso_partner_code } : {}),
+      ...("referral_partner_code" in u ? { referral_partner_code: u.referral_partner_code } : {}),
+    };
     let id = existing.get(u.email);
     if (id) {
       const { error } = await admin.auth.admin.updateUserById(id, { password, app_metadata, email_confirm: true });
@@ -51,11 +59,13 @@ async function main() {
       id = data.user.id;
     }
     const iso_partner_id = "iso_partner_code" in u ? partners.find((p) => p.code === u.iso_partner_code)?.id ?? null : null;
+    const referral_partner_id = "referral_partner_code" in u ? referrals?.find((p) => p.code === u.referral_partner_code)?.id ?? null : null;
     const { error: profErr } = await admin.from("profiles").upsert({
-      id, email: u.email, full_name: u.full_name, role: u.role, iso_partner_id, active: true,
+      id, email: u.email, full_name: u.full_name, role: u.role, iso_partner_id, referral_partner_id, active: true,
+      is_designated_owner: u.email === "owner.demo@example.com",
     });
     if (profErr) throw profErr;
-    console.log(`✓ ${u.role.padEnd(5)} ${u.email}`);
+    console.log(`✓ ${u.role.padEnd(8)} ${u.email}`);
   }
   console.log(`\nDemo password for all accounts: ${password}`);
 }

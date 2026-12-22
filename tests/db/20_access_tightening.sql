@@ -12,7 +12,7 @@ select id as beta_id  from public.iso_partners where code = 'BETA' \gset
 select id as alpha_merchant from public.merchants where iso_partner_id = :'alpha_id' order by mid limit 1 \gset
 select id as nov_line from public.residual_lines where iso_partner_id = :'alpha_id' and period = '2026-11-01' order by mid limit 1 \gset
 select id as nov_import from public.residual_imports where period = '2026-11-01' order by file_name limit 1 \gset
-select id as test_import from public.residual_imports where file_sha256 = repeat('b', 64) \gset
+select id as test_import, processor as test_proc from public.residual_imports where file_sha256 = repeat('b', 64) \gset
 
 -- A staff note on an Alpha merchant (written as the database owner).
 insert into public.merchant_notes (merchant_id, notes) values (:'alpha_merchant', 'INTERNAL: renegotiating pricing')
@@ -105,7 +105,7 @@ select tests.ok((select locked_by from public.period_locks where period = '2026-
 select tests.ok(tests.error_of(format($q$insert into public.residual_corrections (residual_line_id, previous_amount, corrected_amount, reason)
                                          values (%L, 0, 1.23, 'late fix')$q$, :'nov_line')) like '%closed%',
   'Corrections into a closed month are refused');
-select tests.ok(tests.error_of($q$select public.import_residuals('late.csv', repeat('d', 64), 'Late Processor', '2026-11-01',
+select tests.ok(tests.error_of($q$select public.import_residuals('late.csv', repeat('d', 64), 'Northline Processing', '2026-11-01',
                                    '[{"row":2,"mid":"LATE-1","amount":1}]')$q$) like '%closed%',
   'Imports into a closed month are refused');
 select tests.ok(tests.error_of(format($q$select public.void_import(%L, 'wrong file')$q$, :'nov_import')) like '%closed%',
@@ -134,11 +134,11 @@ select tests.ok((select count(*) from public.residual_lines where import_id = :'
   'Voided lines are kept, not deleted');
 select tests.ok(tests.error_of(format($q$select public.void_import(%L, 'again')$q$, :'test_import')) like '%already voided%',
   'An import can only be voided once');
-create temp table rv as select public.import_residuals('test_2026-12 (fixed).csv', repeat('b', 64), 'Test Processor', '2026-12-01',
+create temp table rv as select public.import_residuals('test_2026-12 (fixed).csv', repeat('b', 64), :'test_proc', '2026-12-01',
   format('[{"row":2,"mid":%s,"amount":11.11}]', to_json((select mid from public.merchants where id = :'alpha_merchant')))::jsonb) as res;
 select tests.ok((select res->>'status' from rv) = 'ok' and (select (res->>'inserted')::int from rv) = 1,
   'After a void, the same file/month can be imported again without false duplicates');
-create temp table rv2 as select public.import_residuals('test_2026-12 (fixed again).csv', repeat('b', 64), 'Test Processor', '2026-12-01',
+create temp table rv2 as select public.import_residuals('test_2026-12 (fixed again).csv', repeat('b', 64), :'test_proc', '2026-12-01',
   '[]'::jsonb) as res;
 select tests.ok((select res->>'status' from rv2) = 'duplicate_file', 'Duplicate-file protection still applies to the new import');
 select tests.ok(tests.error_of(format($q$insert into public.residual_corrections (residual_line_id, previous_amount, corrected_amount, reason)

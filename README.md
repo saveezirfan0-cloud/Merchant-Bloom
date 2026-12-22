@@ -11,7 +11,7 @@ Merchant / ISO-partner / residuals CRM. Built with Next.js 15 and Supabase (Post
 | Two read-only ISO partners each see **only their own merchants**, even when they open a direct link to another partner's record or call the API directly | PostgreSQL **Row Level Security** on every table. The web app queries the database *as the signed-in user*, so the database itself filters rows, not the UI. | `npm run test:db`, `npm run verify:isolation`, `npm run test:e2e` |
 | Roles: **Owner**, **Staff editor**, **ISO partner (read-only)** | `profiles.role`, checked in RLS policies. Roles can only be granted by an owner or the server (never self-assigned at signup). | DB tests |
 | **CSV residual import** with flexible column mapping | Server parses the CSV, then one atomic database function (`import_residuals`) inserts it | E2E |
-| **Duplicate prevention** (importing the same file twice) | ① SHA-256 fingerprint of each file, stored with a unique constraint, so the same file is refused. ② Unique key *(merchant, processor, month, line type)*, so a re-exported copy with different formatting still adds 0 rows, while legitimate extra lines for the same MID and month (monthly fee, PCI, bonus, chargeback adjustment) are kept. | DB + E2E tests |
+| **Duplicate prevention** (importing the same file twice) | ① SHA-256 fingerprint of each file, stored with a unique constraint, so the same file is refused. ② Rows are matched by the processor's line ID, or by grouped counts when there is none, so a reordered copy adds 0 rows and a changed amount is staged for review, never overwritten. ③ A file whose column names change is held until the owner approves the new layout (V5.3). | DB + E2E tests |
 | **Corrections that never overwrite the original** | `residual_lines.original_amount` is immutable (a DB trigger blocks UPDATE/DELETE, even for admins). Corrections are append-only rows with a required reason; the server sets `previous_amount`, the author and the time. | DB + E2E tests |
 | **Staff propose, owner approves** | Staff can only *propose* a correction or an ISO/split change (`correction_requests`, `merchant_change_requests`). Nothing changes the residual, payout or split until the owner approves on `/approvals`; rejecting needs a reason. Only the owner can write a correction or change a split, enforced by RLS and triggers. Proposer and approver are both recorded. | `tests/db/30_approvals_mfa_line_types.sql`, E2E |
 | **Splits** | Each ISO has a default split %, and each merchant can override it. The split is snapshotted on every residual line at import, so changing a split never silently rewrites past statements. Payout = current amount × split. | DB tests |
@@ -66,12 +66,17 @@ Demo logins (password `BloomDemo!2026`, or set `DEMO_PASSWORD`):
 
 See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**. In short: create a Supabase project → run the migration + seed → disable public signups → `npm run demo:users` → import the repo into Vercel with 3 env vars.
 
+## V5.3 (Waves 1 and 2)
+
+The processor registry, private providers, lead pipeline, referral partners, exception queue, split rules, deposits, partner statements, simulated payouts, pricing and the restore check are described in [`docs/V53_WAVES_1_2.md`](docs/V53_WAVES_1_2.md).
+
 ## Tests
 
 ```bash
 npm run test:db            # SQL acceptance tests against a throwaway database (needs a Postgres superuser via PG* env vars)
 npm run verify:isolation   # signs in as each ISO via the public API and tries to read the other's data
 npm run test:e2e           # browser walkthrough (app running + fresh seed); writes docs/screenshots/
+npm run test:e2e:v53       # V5.3 screens per role, TIER pricing in the browser
 npm run backup:test-restore
 ```
 

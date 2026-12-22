@@ -1,4 +1,4 @@
-export type AppRole = "owner" | "staff" | "iso";
+export type AppRole = "owner" | "staff" | "iso" | "referral";
 
 export type Profile = {
   id: string;
@@ -6,6 +6,8 @@ export type Profile = {
   full_name: string | null;
   role: AppRole | null;
   iso_partner_id: string | null;
+  referral_partner_id?: string | null;
+  is_designated_owner?: boolean;
   active: boolean;
   must_change_password: boolean;
   created_at: string;
@@ -36,6 +38,18 @@ export type Merchant = {
   city: string | null;
   state: string | null;
   opened_on: string | null;
+  processor_id?: string | null;
+  program_id?: string | null;
+  location_name?: string | null;
+  assigned_to?: string | null;
+  source?: string | null;
+  documents_due?: string | null;
+  last_contact_at?: string | null;
+  next_action?: string | null;
+  next_action_due?: string | null;
+  house_approved?: boolean;
+  restricted?: boolean;
+  referral_partner_id?: string | null;
   created_at: string;
   updated_at: string;
 };

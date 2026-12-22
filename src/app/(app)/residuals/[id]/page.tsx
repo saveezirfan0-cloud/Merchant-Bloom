@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, PageHeader, TextLink, button } from "@/components/ui";
@@ -15,6 +15,7 @@ export const metadata: Metadata = { title: "Residual line" };
 export default async function ResidualDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const s = await getSession();
+  if (s.isReferral) redirect("/referrals");
   const supabase = await createClient();
 
   const { data: line } = await supabase.from("residuals_view").select("*").eq("id", id).maybeSingle<ResidualRow>();

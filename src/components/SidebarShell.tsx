@@ -11,7 +11,7 @@ export function SidebarShell({ brand, badge, children }: { brand: React.ReactNod
   const pathname = usePathname();
   useEffect(() => { setOpen(false); }, [pathname]);
   return (
-    <aside className="print:hidden flex flex-col bg-slate-950 px-4 py-3 lg:fixed lg:inset-y-0 lg:left-0 lg:w-64 lg:py-5">
+    <aside className="print:hidden flex flex-col bg-slate-950 px-4 py-3 lg:fixed lg:inset-y-0 lg:left-0 lg:w-64 lg:overflow-y-auto lg:py-5">
       <div className="flex items-center justify-between gap-2 lg:mb-6">
         {brand}
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="sidebar-menu"

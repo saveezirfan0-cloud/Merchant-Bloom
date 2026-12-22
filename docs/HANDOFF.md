@@ -65,6 +65,11 @@ Vladimir's test found that a staff correction changed the residual and payout im
 - Verified locally against a full Supabase stack: DB tests (3 suites), all E2E checks, backup drill, MFA-for-all in browser + API,
   reset script restores the exact seed.
 
+### V5.3 Waves 1 and 2 (branch `wave-1-2`, PR open, 2026-12-21)
+Built at Sav's risk ahead of a signed contract: local only, nothing applied to the live project.
+See `docs/V53_WAVES_1_2.md`. DB suites, the original walkthrough, the V5.3 smoke test and the MFA flow all pass on a fresh local reset.
+After merge: apply the four `202612200000*`/`20261221000001` migrations to mmwwvxpwqoyhuzyqbxnd, reset the demo with the new seed, then run `npm run demo:users` (adds the referral login and marks owner.demo as designated owner).
+
 ### Not done yet
 1. **Supabase project.** Decision: create `merchant-bloom-demo` in the hospitality company (THC) org via the dashboard; the Skofi org is at its free limit. Previously: The Skofi org was at its free-plan limit, so **"The Edit" was paused** to free a slot (restore it from the dashboard when needed). Pausing may not have been enough: the retry still reported the limit while the pause was in progress.
 2. **Vercel project.** Creating a project in the Skofi team (`skofi1`) was refused with a 403 for the connector. Import the repo manually: Vercel → Skofi → Add New → Project.
