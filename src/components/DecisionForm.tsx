@@ -1,16 +1,17 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Alert, button, input } from "@/components/ui";
+import { useFormAction } from "@/components/useFormAction";
 
 type State = { error?: string; ok?: string };
 
 /** Approve / reject buttons for the owner. Rejecting asks for a reason. */
 export function DecisionForm({ action, compact = false }: { action: (p: State, fd: FormData) => Promise<State>; compact?: boolean }) {
-  const [state, formAction, pending] = useActionState<State, FormData>(action, {});
+  const { state, pending, form } = useFormAction<State>(action, {});
   const [rejecting, setRejecting] = useState(false);
   if (state.ok) return <Alert tone="green">{state.ok}</Alert>;
   return (
-    <form action={formAction} className="space-y-2">
+    <form {...form} className="space-y-2">
       {state.error && <Alert tone="red">{state.error}</Alert>}
       {rejecting ? (
         <>

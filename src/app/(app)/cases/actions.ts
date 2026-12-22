@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
-import { type FormState, num, opt, revalidate, rows, rpc, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, rows, rpc, str } from "@/lib/form";
 import { can } from "@/lib/links";
 import { localToIso, thisMonth } from "@/lib/time";
 import { allowRate } from "@/lib/audit";
@@ -42,6 +42,8 @@ export async function addCaseType(_p: FormState, fd: FormData): Promise<FormStat
 
 export async function updateCase(id: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner", "staff");
+  const bad = badNumber(fd, "dispute_amount", "settled_amount");
+  if (bad) return { error: bad };
   const due = localToIso(str(fd, "due_at"));
   const patch: Record<string, unknown> = { status: str(fd, "status"), priority: str(fd, "priority"), assigned_to: opt(fd, "assigned_to"), backup_to: opt(fd, "backup_to"), resolution: opt(fd, "resolution", 3000) };
   if (due) patch.due_at = due;

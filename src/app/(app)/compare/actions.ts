@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type FormState, num, opt, revalidate, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, str } from "@/lib/form";
 import { checkBill, compare, type Schedule, type Volumes } from "@/lib/compare";
 import { PDF_KEYS, type PdfField } from "@/lib/pdf-fields";
 
@@ -20,6 +20,8 @@ export async function saveComparison(name: string, schedules: Schedule[], volume
 /** The accepted schedule against a real bill. The expected amount is worked out here from the saved terms. */
 export async function addBill(comparisonId: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
+  const bad = badNumber(fd, "billed", "volume", "items", "returns");
+  if (bad) return { error: bad };
   const sb = await createClient(), name = str(fd, "schedule", 200), month = str(fd, "month"), billed = num(fd, "billed");
   const { data } = await sb.from("comparisons").select("inputs").eq("id", comparisonId).maybeSingle();
   const terms = (data?.inputs as { schedules: Schedule[] } | undefined)?.schedules.find((s) => s.name === name);

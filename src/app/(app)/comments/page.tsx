@@ -31,9 +31,9 @@ export default async function CommentsPage({ searchParams }: { searchParams: Pro
               <Card key={c.id} title={<span className="flex items-center gap-2"><Badge tone="violet">{c.entity_type}</Badge>{c.entity_id}</span>} description={`Last saved ${dateTime(c.updated_at)}`}>
                 {c.archived_at ? <p className="whitespace-pre-wrap text-sm">{c.body}</p> : (
                   <ActionForm action={editComment.bind(null, c.id)} resetOnOk={false} submit={null}>
-                    <textarea name="body" rows={3} defaultValue={c.body} className={input} />
+                    <textarea name="body" aria-label="Comment" rows={3} defaultValue={c.body} className={input} />
                     <div className="flex gap-2">
-                      <button name="op" value="save" className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white">Save version</button>
+                      <button name="op" value="save" className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white">Save version</button>
                       <button name="op" value="archive" className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200">Archive</button>
                     </div>
                   </ActionForm>
@@ -49,10 +49,10 @@ export default async function CommentsPage({ searchParams }: { searchParams: Pro
         </div>
         <Card title="New comment">
           <ActionForm action={addComment} submit="Save privately">
-            <div><label className={label}>About</label>
-              <select name="entity_type" className={input}>{["processor", "program", "schedule", "merchant", "partner", "residual", "case", "lead"].map((t) => <option key={t}>{t}</option>)}</select></div>
-            <div><label className={label}>Which one</label><input name="entity_id" required placeholder="Name, MID or reference" className={input} /></div>
-            <div><label className={label}>Comment</label><textarea name="body" rows={4} required className={input} /></div>
+            <div><label className="block"><span className={label}>About</span>
+              <select name="entity_type" className={input}>{["processor", "program", "schedule", "merchant", "partner", "residual", "case", "lead"].map((t) => <option key={t}>{t}</option>)}</select></label></div>
+            <div><label className="block"><span className={label}>Which one</span><input name="entity_id" required placeholder="Name, MID or reference" className={input} /></label></div>
+            <div><label className="block"><span className={label}>Comment</span><textarea name="body" rows={4} required className={input} /></label></div>
           </ActionForm>
         </Card>
       </div>

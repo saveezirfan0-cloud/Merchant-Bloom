@@ -24,7 +24,7 @@ export default async function Connections() {
         <Stat label="Programs" value={rows.length} hint={`${live.length} live`} /><Stat label="Route tested" value={`${ready}/${live.length}`} hint="Live programs" />
         <Stat label="Late files" value={live.filter((r) => r.stale).length} hint="Past the expected date" /><Stat accent label="Accounts not ready" value={block.length} hint="Block the switch-over" />
       </div>
-      <Card className="mt-6" padded={false}><DataTable head={["Program", "Route", "Last good file", "Test", ...(s.isOwner ? [""] : [])]} empty="No programs yet" rows={rows.map((r) => [
+      <Card className="mt-6" padded={false}><DataTable head={["Program", "Route", "Last good file", "Test", ...(s.isOwner ? [""] : [])]} empty="No programs yet" rowKeys={rows.map((r) => r.program_id)} rows={rows.map((r) => [
         <><span className="font-medium text-slate-900">{r.processor}</span><Muted>{r.program} · {r.active_merchants} active account(s)</Muted></>,
         <>{words(r.route)} <Badge tone={r.live_status === "live" ? "green" : "gray"}>{r.live_status}</Badge><Muted>API access: {words(r.api_status)} · {r.layouts} layout(s)</Muted></>,
         <>{r.last_period ? periodLabel(r.last_period) : "None yet"} {r.live_status === "live" && r.stale && <Badge tone="red">late</Badge>}<Muted>{r.due_by ? `next due ${dateOnly(r.due_by.slice(0, 10))}` : `every ${r.expected_every_days} days`}</Muted>{r.stale && r.fallback && <Muted>Fallback: {r.fallback}</Muted>}</>,

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { parseMoney, parseRecords } from "@/lib/csv";
-import { type FormState, num, opt, revalidate, rpc, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, rpc, str } from "@/lib/form";
 import { toPeriod } from "@/lib/format";
 import { splitPayee } from "@/lib/people";
 
@@ -15,6 +15,8 @@ export async function addBatch(_p: FormState, fd: FormData): Promise<FormState> 
 }
 export async function addItem(id: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner", "staff");
+  const bad = badNumber(fd, "source_total", "source_rows");
+  if (bad) return { error: bad };
   const period = toPeriod(str(fd, "period")), import_id = opt(fd, "import_id"), gap_reason = opt(fd, "gap_reason", 300), source_total = num(fd, "source_total");
   if (!period) return { error: "Choose the month." };
   if (!import_id && !gap_reason && source_total === null) return { error: "Enter the total from the old records, or say why the month is missing." };
@@ -62,6 +64,8 @@ export async function acceptClose(id: string, period: string, _p: FormState, fd:
 }
 export async function openingBalance(id: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
+  const bad = badNumber(fd, "amount");
+  if (bad) return { error: bad };
   const p = splitPayee(str(fd, "payee")), amount = num(fd, "amount"), before = toPeriod(str(fd, "before"));
   if (amount === null || !before) return { error: "Enter the month and the amount." };
   return rpc("set_opening_balance", { p_kind: p.payee_kind, p_payee_id: p.payee_id, p_before: before, p_amount: amount }, "Opening balance recorded.", [`/migration/${id}`, "/money"]);

@@ -14,9 +14,9 @@ function StepRows({ payees }: { payees: { value: string; label: string }[] }) {
     <div className="space-y-2">
       {[1, 2, 3, 4].map((i) => (
         <div key={i} className="grid grid-cols-[1fr_4.5rem_9.5rem] gap-2">
-          <select name={`payee_${i}`} className={input} defaultValue=""><option value="">{i === 1 ? "Step 1 payee…" : `Step ${i} (optional)`}</option>{payees.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select>
+          <select name={`payee_${i}`} aria-label={`Step ${i}: who is paid`} className={input} defaultValue=""><option value="">{i === 1 ? "Step 1 payee…" : `Step ${i} (optional)`}</option>{payees.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select>
           <input name={`pct_${i}`} placeholder="% or $" aria-label={`Step ${i} percentage or dollars per item`} inputMode="decimal" className={input} />
-          <select name={`basis_${i}`} className={input}><option value="remainder">of remainder</option><option value="original">of original</option><option value="after_fixed">of amount after fixed</option><option value="per_item">$ per item</option></select>
+          <select name={`basis_${i}`} aria-label={`Step ${i}: calculated on`} className={input}><option value="remainder">of remainder</option><option value="original">of original</option><option value="after_fixed">of amount after fixed</option><option value="per_item">$ per item</option></select>
         </div>
       ))}
     </div>
@@ -59,9 +59,9 @@ export default async function RulesPage() {
                     {!r.active && <Badge>off</Badge>}{r.over_allocation_reason && <Badge tone="amber">over-allocation allowed</Badge>}</td>
                   <td className={table.td}><ol className="space-y-0.5 text-xs">{(steps ?? []).filter((x) => x.rule_id === r.id).map((x) => (
                     <li key={x.id}>{x.seq}. {x.basis === "per_item" ? `${money(x.rate)} per item` : `${pct(x.pct)} of ${BASIS[x.basis] ?? x.basis}`} → {payeeName(x.as_referrer ? "referrer" : x.payee_kind, x.payee_id)}{x.ends_at ? ` (ended ${dateTime(x.ends_at)})` : ""}</li>))}</ol></td>
-                  <td className={table.td}>{dateOnly(r.effective_from)} – {r.effective_to ? dateOnly(r.effective_to) : "open"}<div className="text-xs text-slate-400">partial month: {r.partial_month === "hold" ? "hold" : "whole month"}</div></td>
+                  <td className={table.td}>{dateOnly(r.effective_from)} – {r.effective_to ? dateOnly(r.effective_to) : "open"}<div className="text-xs text-slate-500">partial month: {r.partial_month === "hold" ? "hold" : "whole month"}</div></td>
                   <td className={table.td}>{s.isOwner && r.active && (
-                    <ActionForm action={endRule.bind(null, r.id)} inline submit="End" variant="secondary"><input type="date" name="effective_to" className={input + " w-36"} /></ActionForm>)}</td>
+                    <ActionForm action={endRule.bind(null, r.id)} inline submit="End" variant="secondary"><input type="date" name="effective_to" aria-label="Last day" className={input + " w-36"} /></ActionForm>)}</td>
                 </tr>))}
               </tbody>
             </table>
@@ -70,28 +70,28 @@ export default async function RulesPage() {
         <div className="space-y-6">
           <Card title="Preview" description="Try steps on any amount. Nothing is posted.">
             <ActionForm action={previewRule} submit="Preview" resetOnOk={false}>
-              <div><label className={label}>Amount</label><input name="amount" defaultValue="1000" className={input} /></div>
-              <div><label className={label}>Items (for $ per item steps)</label><input name="items" defaultValue="0" inputMode="numeric" className={input} /></div>
-              <div><label className={label}>Existing rule</label><select name="rule_id" className={input}><option value="">— use the steps below —</option>{(rules ?? []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
+              <div><label className="block"><span className={label}>Amount</span><input name="amount" defaultValue="1000" className={input} /></label></div>
+              <div><label className="block"><span className={label}>Items (for $ per item steps)</span><input name="items" defaultValue="0" inputMode="numeric" className={input} /></label></div>
+              <div><label className="block"><span className={label}>Existing rule</span><select name="rule_id" className={input}><option value="">— use the steps below —</option>{(rules ?? []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label></div>
               <StepRows payees={payees} />
             </ActionForm>
           </Card>
           {s.isOwner && (
             <Card title="New rule">
               <ActionForm action={createRule} submit="Save rule">
-                <div><label className={label}>Name</label><input name="name" className={input} /></div>
-                <div><label className={label}>Applies to</label>
+                <div><label className="block"><span className={label}>Name</span><input name="name" className={input} /></label></div>
+                <div><label className="block"><span className={label}>Applies to</span>
                   <select name="scope" className={input} defaultValue=""><option value="" disabled>Choose…</option>
                     <optgroup label="ISO partner (all its accounts)">{(partners ?? []).map((p) => <option key={p.id} value={`iso:${p.id}`}>{p.name}</option>)}</optgroup>
                     <optgroup label="One account">{(merchants ?? []).map((m) => <option key={m.id} value={`merchant:${m.id}`}>{m.mid} — {m.dba_name}</option>)}</optgroup>
-                  </select></div>
+                  </select></label></div>
                 <div className="grid grid-cols-2 gap-2">
-                  <div><label className={label}>From</label><input type="date" name="effective_from" required className={input} /></div>
-                  <div><label className={label}>To</label><input type="date" name="effective_to" className={input} /></div>
+                  <div><label className="block"><span className={label}>From</span><input type="date" name="effective_from" required className={input} /></label></div>
+                  <div><label className="block"><span className={label}>To</span><input type="date" name="effective_to" className={input} /></label></div>
                 </div>
-                <div><label className={label}>Partial month</label><select name="partial_month" className={input}><option value="hold">Hold for review (default)</option><option value="whole_month">Apply to the whole month</option></select></div>
+                <div><label className="block"><span className={label}>Partial month</span><select name="partial_month" className={input}><option value="hold">Hold for review (default)</option><option value="whole_month">Apply to the whole month</option></select></label></div>
                 <StepRows payees={payees} />
-                <div><label className={label}>Over-allocation reason</label><input name="over_allocation_reason" placeholder="Only if steps exceed 100%" className={input} /></div>
+                <div><label className="block"><span className={label}>Over-allocation reason</span><input name="over_allocation_reason" placeholder="Only if steps exceed 100%" className={input} /></label></div>
               </ActionForm>
             </Card>
           )}

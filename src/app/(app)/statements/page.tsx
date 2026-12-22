@@ -135,7 +135,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
                 <tbody>
                   {corrections.map((c) => (
                     <tr key={c.id}>
-                      <td className={table.td}>{c.dba_name}<div className="font-mono text-xs text-slate-400">{c.mid}</div></td>
+                      <td className={table.td}>{c.dba_name}<div className="font-mono text-xs text-slate-500">{c.mid}</div></td>
                       <td className={table.tdRight}>{money(c.previous_amount)}</td>
                       <td className={table.tdRight}>{money(c.corrected_amount)}</td>
                       <td className={table.td + " whitespace-normal"}>{c.reason}</td>

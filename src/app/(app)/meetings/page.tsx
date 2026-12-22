@@ -20,7 +20,7 @@ export default async function Meetings() {
     <>
       <PageHeader title="Meetings" description="Calls and visits, with their outcome and next step." />
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card padded={false} className="lg:col-span-2"><DataTable head={["When", "Meeting", "Outcome"]} empty="No meetings yet" rows={(data ?? []).map((m) => [
+        <Card padded={false} className="lg:col-span-2"><DataTable head={["When", "Meeting", "Outcome"]} empty="No meetings yet" rowKeys={(data ?? []).map((m) => m.id)} rows={(data ?? []).map((m) => [
           <>{dateTime(m.starts_at)}<Muted>{people.name(m.owner_id)}</Muted></>,
           <>{m.merchant_id ? <TextLink href={`/merchants/${m.merchant_id}`}>{m.title}</TextLink> : <span className="font-medium text-slate-900">{m.title}</span>}<Muted>{[m.with_name, m.location].filter(Boolean).join(" · ")}</Muted></>,
           m.outcome ? <><Badge tone={m.status === "held" ? "green" : "gray"}>{m.status}</Badge><p className="mt-1 max-w-sm">{m.outcome}</p></>

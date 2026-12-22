@@ -1,7 +1,7 @@
 "use server";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type FormState, num, opt, revalidate, rpc, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, rpc, str } from "@/lib/form";
 
 const here = (id: string) => ["/equipment", `/equipment/${id}`];
 export async function addDevice(_p: FormState, fd: FormData): Promise<FormState> {
@@ -18,6 +18,8 @@ export async function moveDevice(id: string, _p: FormState, fd: FormData): Promi
 }
 export async function addCost(id: string, merchant: string | null, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner", "staff");
+  const bad = badNumber(fd, "amount");
+  if (bad) return { error: bad };
   const { error } = await (await createClient()).from("terminal_costs").insert({ terminal_id: id, merchant_id: merchant, kind: str(fd, "kind"), amount: num(fd, "amount"), incurred_on: opt(fd, "incurred_on"), source_ref: str(fd, "source_ref", 200) });
   if (error) return { error: error.message };
   revalidate(...here(id));

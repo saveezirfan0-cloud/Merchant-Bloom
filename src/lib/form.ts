@@ -7,11 +7,17 @@ export type FormState = { error?: string; ok?: string; data?: unknown };
 
 export const str = (fd: FormData, key: string, max = 2000) => String(fd.get(key) ?? "").trim().slice(0, max);
 export const opt = (fd: FormData, key: string, max = 2000) => str(fd, key, max) || null;
-export function num(fd: FormData, key: string): number | null {
-  const s = str(fd, key).replace(/[$,\s]/g, "");
+const toNumber = (text: string): number | null => {
+  const s = text.replace(/[$,\s]/g, "");
   if (s === "") return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
+};
+export const num = (fd: FormData, key: string) => toNumber(str(fd, key));
+/** Says which entry is not a number. num() gives null for those, the same as for an empty field, so check first and never save a typing mistake as blank or 0. */
+export function badNumber(fd: FormData, ...keys: string[]): string | null {
+  const wrong = keys.map((k) => str(fd, k)).find((s) => s !== "" && toNumber(s) === null);
+  return wrong === undefined ? null : `"${wrong.slice(0, 40)}" is not a number. Use digits only, such as 1250.50.`;
 }
 
 /** Calls a database function as the signed-in user (RLS + in-function checks apply). */

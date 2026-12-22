@@ -22,7 +22,7 @@ export default async function RestorePage() {
       {error && <Alert tone="red">{error.message}</Alert>}
       <div className="mb-4">
         <a download={`manifest-${generated.slice(0, 10)}.json`} href={`data:application/json;charset=utf-8,${encodeURIComponent(json)}`} className={button("secondary")}>Download manifest (JSON)</a>
-        <span className="ml-3 text-xs text-slate-400">Generated {dateTime(generated)}</span>
+        <span className="ml-3 text-xs text-slate-500">Generated {dateTime(generated)}</span>
       </div>
       <Card padded={false}>
         <table className={table.table + " w-full"}>

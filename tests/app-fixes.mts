@@ -1,10 +1,14 @@
 /**
- * Security fixes in the app's own code. No network, no database: the services are pretended.
+ * Security and form fixes in the app's own code. No network, no database: the services are pretended.
  *   npm run test:app
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { deflateSync, inflateSync } from "node:zlib";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { NextRequest } from "next/server";
+import { middleware } from "../src/middleware";
+import { badNumber } from "../src/lib/form";
+import { plainError } from "../src/lib/plain-error";
 import { safeNextPath } from "../src/lib/safe-redirect";
 import { toCsv } from "../src/lib/csv";
 import { redact } from "../src/lib/redact";
@@ -23,6 +27,22 @@ const check = (ok: boolean, msg: string, seen?: unknown) => { console.log(`${ok 
 const bad = ["/.//evil.example", "/x/..//evil.example/login", "/%2e//evil.example", "//evil.example", "/\\evil.example", "https://evil.example"].map((n) => safeNextPath(n));
 check(bad.every((x) => x === "/dashboard"), "Sign-in never sends anyone to another site", bad);
 check(safeNextPath("/merchants?q=a//b#x") === "/merchants?q=a//b#x", "A normal page still opens after signing in");
+
+// ---- forms
+const typed = new FormData(); for (const [k, v] of Object.entries({ costs: "5000 USD", fees: "$1,250.50", empty: "", pct: "5 pct" })) typed.append(k, v);
+check(badNumber(typed, "fees", "empty", "absent") === null && !!badNumber(typed, "fees", "costs")?.startsWith('"5000 USD" is not a number') && !!badNumber(typed, "pct")?.startsWith('"5 pct"'), "A mistyped number is named, not saved as nothing", badNumber(typed, "costs"));
+check(!/policy|merchants/.test(plainError('new row violates row-level security policy "merchants_module_insert" for table "merchants"')!) && plainError("Only the owner approves payouts.") === "Only the owner approves payouts.", "A database refusal reads as plain words");
+
+// ---- the session ended
+Object.assign(process.env, { NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:1", NEXT_PUBLIC_SUPABASE_ANON_KEY: "x" });
+const to = async (path: string, init?: { method: string; headers?: Record<string, string> }) => (await middleware(new NextRequest(`http://app.example${path}`, init))).headers.get("location");
+const send = { method: "POST", headers: { "next-action": "abc" } };
+check((await to("/tasks", send)) === null, "A form sent after the session ended reaches the action, which answers itself");
+check([await to("/tasks"), await to("/tasks", { method: "GET", headers: send.headers }), await to("/tasks", { method: "POST" }), await to("/api/export/merchants", send)].every((x) => x?.includes("/login")), "Everything else still goes to sign-in");
+// The middleware lets those through, so no action may forget its own check. Sign-in, signing links and invitations have no account yet.
+const files = (readdirSync("src/app", { recursive: true }) as string[]).filter((f) => /actions\.ts$/.test(f) && !/^(login|sign|welcome)\//.test(f));
+const open = files.flatMap((f) => readFileSync(`src/app/${f}`, "utf8").split(/^export async function /m).slice(1).filter((b) => !/await (requireRole|requirePrivateOwner|getSession|loadSession)\(/.test(b)).map((b) => `${f} ${b.split("(")[0]}`));
+check(files.length > 40 && !open.length, "Every action checks who is asking", open);
 
 // ---- text that leaves
 check(toCsv(["a", "b"], [["Shop\r=1+1", 2]]) === 'a,b\n"Shop\r=1+1",2\n', "A line break inside a name cannot start a new row", toCsv(["a", "b"], [["Shop\r=1+1", 2]]));

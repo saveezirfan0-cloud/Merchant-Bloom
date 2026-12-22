@@ -3,10 +3,12 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { parseMoney, parseRecords } from "@/lib/csv";
-import { type FormState, num, opt, revalidate, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, str } from "@/lib/form";
 
 export async function addPortfolio(_p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
+  const bad = badNumber(fd, "asking_price", "attrition_pct", "monthly_cost");
+  if (bad) return { error: bad };
   const price = num(fd, "asking_price");
   if (!price || price <= 0) return { error: "Enter the asking price." };
   const { data, error } = await (await createClient()).from("portfolios").insert({ name: str(fd, "name", 200), asking_price: price, attrition_pct: num(fd, "attrition_pct") ?? 1.5, monthly_cost: num(fd, "monthly_cost") ?? 0, notes: opt(fd, "notes", 2000) }).select("id").single();

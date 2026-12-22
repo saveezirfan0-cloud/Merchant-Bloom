@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type TutorialKind = "team" | "partner";
 
@@ -23,8 +23,7 @@ const storageKey = (userId: string) => `mb-tutorial-seen:v1:${userId}`;
  */
 export function TutorialModal({ kind, userId }: { kind: TutorialKind; userId: string }) {
   const [open, setOpen] = useState(false);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const v = VIDEOS[kind];
 
   useEffect(() => {
@@ -34,26 +33,19 @@ export function TutorialModal({ kind, userId }: { kind: TutorialKind; userId: st
     return () => window.removeEventListener(OPEN_TUTORIAL_EVENT, onOpen);
   }, [userId]);
 
-  const close = useCallback(() => {
-    videoRef.current?.pause();
+  // A native dialog keeps the keyboard inside, closes with Escape, and gives focus back to the button that opened it.
+  useEffect(() => { if (open) dialogRef.current?.showModal(); }, [open]);
+  const close = () => dialogRef.current?.close();
+  const onClose = () => {
     try { localStorage.setItem(storageKey(userId), new Date().toISOString()); } catch { /* ignore */ }
     setOpen(false);
-  }, [userId]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-    document.addEventListener("keydown", onKey);
-    dialogRef.current?.focus();
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, close]);
+  };
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm print:hidden"
-      onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="tutorial-title"
-        className="max-h-[calc(100vh-2rem)] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl outline-none" data-tutorial-modal>
+    <dialog ref={dialogRef} onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) close(); }} aria-labelledby="tutorial-title" data-tutorial-modal
+      className="m-auto max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-4xl overflow-y-auto rounded-2xl bg-white p-0 shadow-2xl backdrop:bg-slate-950/70 backdrop:backdrop-blur-sm print:hidden">
+      <div>
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
           <div className="min-w-0">
             <h2 id="tutorial-title" className="text-lg font-semibold text-slate-900">{v.title}</h2>
@@ -63,7 +55,7 @@ export function TutorialModal({ kind, userId }: { kind: TutorialKind; userId: st
             <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 5l10 10M15 5L5 15" strokeLinecap="round" /></svg>
           </button>
         </div>
-        <video ref={videoRef} className="aspect-[16/10] w-full bg-slate-900" controls playsInline preload="metadata" poster={v.poster}>
+        <video className="aspect-[16/10] w-full bg-slate-900" controls playsInline preload="metadata" poster={v.poster}>
           <source src={v.src} type="video/mp4" />
           <track kind="captions" src={v.captions} srcLang="en" label="English" />
           Your browser can&apos;t play this video.
@@ -75,7 +67,7 @@ export function TutorialModal({ kind, userId }: { kind: TutorialKind; userId: st
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 

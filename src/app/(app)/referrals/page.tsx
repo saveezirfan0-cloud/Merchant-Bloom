@@ -26,7 +26,7 @@ export default async function ReferralsPage() {
               <thead><tr><th className={table.th}>Ref</th><th className={table.th}>Business</th><th className={table.th}>Status</th><th className={table.th}>Your claim</th><th className={table.th}>Introduced</th></tr></thead>
               <tbody>{(intros as Intro[]).map((r) => (
                 <tr key={r.ref}><td className={table.td + " font-mono text-xs"}>{r.ref}</td><td className={table.td}>{r.dba_name}</td>
-                  <td className={table.td}><Badge tone={stageTone(r.stage)}>{stageLabel[r.stage]}</Badge><div className="text-xs text-slate-400">since {dateOnly(r.stage_changed_at)}</div></td>
+                  <td className={table.td}><Badge tone={stageTone(r.stage)}>{stageLabel[r.stage]}</Badge><div className="text-xs text-slate-500">since {dateOnly(r.stage_changed_at)}</div></td>
                   <td className={table.td}><Badge tone={r.claim_status === "accepted" ? "green" : r.claim_status === "rejected" ? "red" : "amber"}>{r.claim_status === "pending" ? "under review" : r.claim_status}</Badge></td>
                   <td className={table.td}>{dateOnly(r.introduced_on)}</td></tr>))}
               </tbody>

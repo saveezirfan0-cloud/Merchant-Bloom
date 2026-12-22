@@ -9,11 +9,11 @@ const P = ["/payouts"];
 export async function recordDocument(kind: string, payeeId: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner", "staff");
   const doc = str(fd, "doc_type");
-  const file = fd.get("file");
+  const file = fd.get("file"), file_name = file instanceof File && file.size ? file.name.slice(0, 200) : opt(fd, "file_name", 200);
+  if (!file_name) return { error: "Enter the file name or a reference, so the owner knows what to check." };
   const supabase = await createClient();
   const { error } = await supabase.from("payee_documents").insert({
-    payee_kind: kind, payee_id: payeeId, doc_type: doc,
-    file_name: file instanceof File && file.size ? file.name.slice(0, 200) : opt(fd, "file_name", 200),
+    payee_kind: kind, payee_id: payeeId, doc_type: doc, file_name,
   });
   if (error) return { error: error.message };
   revalidate(...P);
@@ -47,6 +47,10 @@ export async function buildBatch(_p: FormState, fd: FormData): Promise<FormState
   await requireRole("owner");
   const period = toPeriod(str(fd, "period"));
   if (!period) return { error: "Choose the month." };
+  const sb = await createClient();
+  const [{ data: due }, { data: taken }] = await Promise.all([sb.from("payee_periods").select("payee_kind, payee_id").eq("period", period).gt("payable", 0), sb.from("payout_items").select("payee_kind, payee_id").eq("period", period).neq("status", "removed")]);
+  const paid = new Set((taken ?? []).map((i) => i.payee_kind + i.payee_id));
+  if (due && due.every((d) => paid.has(d.payee_kind + d.payee_id))) return { error: due.length ? "Everyone due for this month is already in a run." : "Nothing to pay for this month yet. Close the partner statements first." };
   return rpc("build_payout_batch", { p_period: period, p_cadence: ["weekly", "biweekly"].includes(str(fd, "cadence")) ? str(fd, "cadence") : "monthly" }, (d) => {
     const r = d as { items: number; already_in_another_run: number };
     return `Run created with ${r.items} payout(s)${r.already_in_another_run ? `; ${r.already_in_another_run} skipped because they are already in another run` : ""}.`;

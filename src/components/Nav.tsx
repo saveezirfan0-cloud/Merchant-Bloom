@@ -47,7 +47,7 @@ export function Nav({ groups }: { groups: NavGroup[] }) {
     <nav className="space-y-5">
       {groups.filter((g) => g.items.length).map((g, i) => (
         <div key={g.title ?? i} className="space-y-0.5">
-          {g.title && <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{g.title}</div>}
+          {g.title && <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">{g.title}</div>}
           {g.items.map((it) => {
             const active = it.href === best;
             return (

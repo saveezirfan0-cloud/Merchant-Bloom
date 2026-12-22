@@ -17,6 +17,7 @@ function changes(e: Entry): string {
     const d = e.new_data ?? {};
     if (e.action === "export") return `${d.kind ?? "data"} export · ${d.rows ?? "?"} rows${d.period ? ` · ${d.period}` : ""}`;
     if (e.action === "sign_in_failed") return `Reason: ${d.reason ?? "unknown"}`;
+    if (e.action === "access_denied") return `${d.path ?? "a page"}: ${d.reason ?? "not permitted"}`;
     return "";
   }
   if (e.action === "insert") {
@@ -48,7 +49,7 @@ const labels: Record<string, string> = {
 };
 const appEvents: Record<string, string> = {
   sign_in: "Signed in", sign_out: "Signed out", sign_in_failed: "Failed sign-in", export: "Downloaded export",
-  password_changed: "Changed password", mfa_enrolled: "Turned on two-factor", mfa_removed: "Turned off two-factor",
+  password_changed: "Changed password", mfa_enrolled: "Turned on two-factor", mfa_removed: "Turned off two-factor", access_denied: "Refused a page",
 };
 function actionLabel(e: Entry) {
   if (e.table_name === "app") return appEvents[e.action] ?? e.action;
@@ -60,7 +61,7 @@ function actionLabel(e: Entry) {
   return `${labels[e.table_name] ?? e.table_name} ${e.action}`;
 }
 function actionTone(e: Entry) {
-  if (e.action === "sign_in_failed" || e.action === "delete" || e.new_data?.status === "rejected") return "red" as const;
+  if (e.action === "sign_in_failed" || e.action === "access_denied" || e.action === "delete" || e.new_data?.status === "rejected") return "red" as const;
   if (e.table_name === "app") return e.action === "export" ? ("violet" as const) : ("gray" as const);
   return e.action === "insert" ? ("green" as const) : ("blue" as const);
 }
@@ -85,9 +86,9 @@ async function Entries({ sp }: { sp: { table?: string; page?: string } }) {
               {rows.slice(0, PAGE).map((e) => (
                 <tr key={e.id} className={table.row + " align-top"}>
                   <td className={table.td}>{dateTime(e.created_at)}</td>
-                  <td className={table.td}>{e.actor_email ?? <span className="text-slate-400">system / import</span>}</td>
+                  <td className={table.td}>{e.actor_email ?? <span className="text-slate-500">system / import</span>}</td>
                   <td className={table.td}><Badge tone={actionTone(e)}>{actionLabel(e)}</Badge></td>
-                  <td className={table.td + " max-w-xl whitespace-normal break-words text-xs text-slate-600"}>{changes(e) || <span className="text-slate-400">—</span>}</td>
+                  <td className={table.td + " max-w-xl whitespace-normal break-words text-xs text-slate-600"}>{changes(e) || <span className="text-slate-500">—</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -110,7 +111,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <PageHeader title="Audit log" description="Every sign-in, download, proposal, approval and change: who, when, and what changed. Append-only: entries can't be edited or deleted." />
       <Card padded={false}>
         <form className="flex gap-3 border-b border-slate-100 p-4">
-          <select name="table" defaultValue={sp.table ?? ""} className={input + " max-w-[220px]"}>
+          <select name="table" aria-label="Record type" defaultValue={sp.table ?? ""} className={input + " max-w-[220px]"}>
             <option value="">All record types</option>
             {Object.entries(labels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>

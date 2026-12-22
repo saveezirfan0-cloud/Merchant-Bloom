@@ -76,7 +76,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         <Card title={`Contract check · ${periodLabel(period)}`} className="mt-6" padded={false}
           description="What the contract says we are owed, from a source other than the payer's own statement. Without that source the month stays unverified. An open gap stops payout approval until it is settled.">
           <DataTable head={["Processor", ">Contract", ">Statement", ">Deposit", ">Calculation gap", ">Cash gap", ">Total gap", "Status"]} empty="Nothing to check for this month"
-            rows={((checks ?? []) as Check[]).map((c) => [
+            rowKeys={((checks ?? []) as Check[]).map((c) => c.processor_id)} rows={((checks ?? []) as Check[]).map((c) => [
               <div key="p">{c.processor}{c.evidence && <Muted>{c.evidence}</Muted>}</div>,
               <div key="e">{dash(c.expected)}{c.shared_base !== null && <Muted>of {money(c.shared_base)}</Muted>}{c.override !== null && <Muted>override {money(c.override)}</Muted>}</div>,
               dash(c.statement), dash(c.deposited), dash(c.calculation_gap), dash(c.cash_gap), dash(c.total_gap),
@@ -104,7 +104,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
             const later = closedRows.some((x) => x.payee_kind === p.kind && x.payee_id === p.id && x.period > period);
             return (
               <tr key={`${p.kind}${p.id}`}>
-                <td className={table.td}>{p.name} <span className="text-xs text-slate-400">{p.kind === "iso" ? "ISO" : "Referral"}</span></td>
+                <td className={table.td}>{p.name} <span className="text-xs text-slate-500">{p.kind === "iso" ? "ISO" : "Referral"}</span></td>
                 <td className={table.tdRight}>{money(c ? c.earnings : earnings[i])}</td>
                 <td className={table.tdRight}>{c ? money(c.carried_in) : "—"}</td>
                 <td className={table.tdRight}>{c ? money(c.recovered) : "—"}</td>
@@ -112,7 +112,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                 <td className={table.tdRight + " font-medium"}>{c ? money(c.payable) : "—"}</td>
                 <td className={table.td}>{c ? <Badge tone="green">closed</Badge> : later ? <Badge>later month closed</Badge>
                   : s.isOwner && earnings[i] !== 0 ? <ActionForm action={closeStatement.bind(null, p.kind, p.id, period)} submit="Close statement" variant="secondary" confirm="Closing is final for this payee and month. Continue?" />
-                  : <span className="text-xs text-slate-400">open</span>}</td>
+                  : <span className="text-xs text-slate-500">open</span>}</td>
               </tr>);
           })}</tbody>
         </table>

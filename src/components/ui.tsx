@@ -5,7 +5,7 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 
 export const btn = {
   base: "inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none",
-  primary: "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700",
+  primary: "bg-emerald-700 text-white shadow-sm hover:bg-emerald-800",
   secondary: "bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50",
   ghost: "text-slate-600 hover:bg-slate-100",
   danger: "bg-white text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-50",
@@ -13,7 +13,7 @@ export const btn = {
 export const button = (variant: keyof Omit<typeof btn, "base"> = "primary", extra?: string) => cx(btn.base, btn[variant], extra);
 
 export const input =
-  "block [:where(&)]:w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-emerald-500 disabled:bg-slate-50 disabled:text-slate-500";
+  "block [:where(&)]:w-full rounded-lg border-0 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-500 focus:ring-2 focus:ring-inset focus:ring-emerald-500 disabled:bg-slate-50 disabled:text-slate-500";
 export const label = "block text-xs font-medium uppercase tracking-wide text-slate-500 mb-1.5";
 
 export const table = {

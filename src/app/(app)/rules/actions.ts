@@ -1,7 +1,7 @@
 "use server";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type FormState, num, opt, revalidate, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, str } from "@/lib/form";
 import { money } from "@/lib/format";
 
 type Step = { seq: number; payee_kind: string; payee_id: string; pct: number; basis: string; rate: number | null; as_referrer: boolean };
@@ -33,6 +33,8 @@ function describe(r: { allocations: { seq: number; amount: number }[]; retained:
 
 export async function previewRule(_p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner", "staff");
+  const bad = badNumber(fd, "amount", "items");
+  if (bad) return { error: bad };
   const amount = num(fd, "amount");
   if (amount === null) return { error: "Enter an amount to preview." };
   const ruleId = opt(fd, "rule_id");

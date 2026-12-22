@@ -77,7 +77,7 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
                   <tbody>{list.map((e) => (
                     <tr key={e.id} className="align-top">
                       <td className={table.td}><Badge tone={["missing_row", "missing_expected_mid"].includes(e.kind) ? "blue" : "amber"}>{exceptionLabel[e.kind] ?? e.kind}</Badge>
-                        <div className="mt-1 text-xs text-slate-400">{dateTime(e.created_at)}{e.import_id && <> · <TextLink href={`/imports/${e.import_id}`}>file</TextLink></>}</div></td>
+                        <div className="mt-1 text-xs text-slate-500">{dateTime(e.created_at)}{e.import_id && <> · <TextLink href={`/imports/${e.import_id}`}>file</TextLink></>}</div></td>
                       <td className={table.td}>{e.merchant_id ? <TextLink href={`/merchants/${e.merchant_id}`}>{accounts.find((m) => m.id === e.merchant_id)?.dba_name ?? e.mid}</TextLink> : <span className="font-mono">{e.mid ?? "—"}</span>}
                         {e.kind === "layout_change" && <div className="max-w-md whitespace-normal text-xs text-slate-500">Found: {(e.details.headers as string[] | undefined)?.join(", ")}<br />Expected: {(e.details.expected as string[] | undefined)?.join(", ")}</div>}
                           {typeof e.details.reason === "string" && <div className="max-w-md whitespace-normal text-xs text-slate-500">{e.details.reason}</div>}</td>
@@ -87,10 +87,10 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
                           : !s.isOwner ? <span className="text-xs text-slate-500">Waiting for the owner</span>
                           : e.kind === "ambiguous_change" ? (
                             <ActionForm action={decideAmbiguous.bind(null, e.id)}>
-                              <select name="decision" className={input} defaultValue="replace">
+                              <select name="decision" aria-label="Decision" className={input} defaultValue="replace">
                                 <option value="replace">Replace an existing line with this amount</option><option value="add">Add as a new line</option><option value="reject">Reject this row</option>
                               </select>
-                              <select name="line_id" className={input}>
+                              <select name="line_id" aria-label="Residual line" className={input}>
                                 <option value="">Line it replaces (for replace)…</option>
                                 {((e.details.candidates as string[] | undefined) ?? []).map((c) => <option key={c} value={c}>{c.slice(0, 8)}</option>)}
                               </select>
@@ -102,9 +102,9 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
                             </ActionForm>
                           ) : (
                             <ActionForm action={resolveException.bind(null, e.id)}>
-                              <select name="action" className={input}>{(actionsFor[e.kind] ?? []).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                              <select name="action" aria-label="What to do" className={input}>{(actionsFor[e.kind] ?? []).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                               {["unknown_account", "ambiguous_account"].includes(e.kind) && (
-                                <select name="merchant_id" className={input} defaultValue=""><option value="">Account (for link)…</option>{accounts.map((m) => <option key={m.id} value={m.id}>{m.mid} — {m.dba_name}</option>)}</select>
+                                <select name="merchant_id" aria-label="Account" className={input} defaultValue=""><option value="">Account (for link)…</option>{accounts.map((m) => <option key={m.id} value={m.id}>{m.mid} — {m.dba_name}</option>)}</select>
                               )}
                               <input name="note" required minLength={3} placeholder="Reason (kept in the audit log)" className={input} />
                             </ActionForm>

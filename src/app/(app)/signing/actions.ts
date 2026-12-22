@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { type FormState, num, revalidate, rpc, str } from "@/lib/form";
+import { type FormState, badNumber, num, revalidate, rpc, str } from "@/lib/form";
 import { parseParty } from "@/lib/party";
 import { newToken, sha256, vaultReady } from "@/lib/server/crypto";
 import { dispatchOutbox } from "@/lib/server/mailer";
@@ -36,6 +36,8 @@ export async function submitEnvelope(id: string, _p: FormState): Promise<FormSta
 /** Approves exactly the text that was on screen. The link's token is stored only as a hash. */
 export async function approveEnvelope(id: string, bodySha: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
+  const bad = badNumber(fd, "days");
+  if (bad) return { error: bad };
   if (!vaultReady()) return { error: "Document encryption is not set up on the server yet (VAULT_ENCRYPTION_KEY)." };
   const token = newToken(), origin = await siteUrl();
   const r = await rpc("approve_envelope", { p_id: id, p_body_sha256: bodySha, p_token_hash: sha256(token), p_link: `${origin}/sign/${token}`, p_days: num(fd, "days") ?? 14 }, "Approved and sent to the signer.", at(id));
