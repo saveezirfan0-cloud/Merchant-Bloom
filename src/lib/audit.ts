@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import type { createClient } from "@/lib/supabase/server";
 
-type Client = Pick<Awaited<ReturnType<typeof createClient>>, "rpc">;
+type Client = Awaited<ReturnType<typeof createClient>>;
 export type AuditEvent = "sign_in" | "sign_out" | "export" | "password_changed" | "mfa_enrolled" | "mfa_removed" | "access_denied";
 
 /** Records an event for the signed-in user in the append-only audit log. Written with the service role,
@@ -38,7 +38,7 @@ export async function logFailedSignIn(email: string, reason: string) {
 }
 
 /** Database-backed rate limit for the signed-in user. Fails open only if the check itself errors. */
-export async function allowRate(supabase: Client, action: string, max: number, windowSeconds: number) {
+export async function allowRate(supabase: Pick<Client, "rpc">, action: string, max: number, windowSeconds: number) {
   const { data, error } = await supabase.rpc("rate_limit", { p_action: action, p_max: max, p_window_seconds: windowSeconds });
   if (error) return true;
   return data === true;

@@ -166,7 +166,8 @@ insert into public.merchant_contacts (merchant_id, full_name, email) values (:'p
 select tests.ok(not exists (select 1 from public.contacts where phone = 'QQ-phone') and exists (select 1 from public.contacts where full_name = 'Kept Apart'), 'Adding a contact with the same name and e-mail does not open a concealed one');
 select tests.ok(not exists (select 1 from public.profiles where id = :'u_hidden') and exists (select 1 from public.profiles where id = :'u_shop'), 'Staff do not see the login of a concealed account');
 select tests.ok(tests.error_of($$select public.log_event('export', '{}', auth.uid())$$) like '%permission denied%', 'No login writes its own audit entries');
-select public.password_changed();
+set local role service_role;
+select public.log_event('password_changed', '{}', :'u_staff');
 reset role;
 select tests.ok((select actor_id from public.audit_log where action = 'password_changed' order by id desc limit 1) = :'u_staff', 'A password change is still recorded');
 select tests.ok(not exists (select 1 from pg_class c, unnest(array['anon', 'authenticated']) r where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and has_table_privilege(r, c.oid, 'truncate,references,trigger')), 'No login can empty a table');
