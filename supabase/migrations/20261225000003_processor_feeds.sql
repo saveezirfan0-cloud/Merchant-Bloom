@@ -346,3 +346,5 @@ revoke all on function public.feed_ready(uuid), public.feed_after(uuid, text, te
   public.feed_status(), public.feed_payload(uuid), public.feed_claim(), public.feed_settle(uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.save_feed(uuid, jsonb), public.start_feed_run(uuid, date), public.feed_test_settings(uuid), public.feed_status() to authenticated;
 grant execute on function public.feed_payload(uuid), public.feed_claim(), public.feed_settle(uuid, jsonb) to service_role;
+
+drop function pg_temp.patch(text, text, text);

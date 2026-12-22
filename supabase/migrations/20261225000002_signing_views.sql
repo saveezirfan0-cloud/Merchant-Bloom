@@ -387,3 +387,5 @@ begin
     execute format('revoke execute on function public.%s from public, anon', f); execute format('grant execute on function public.%s to authenticated, service_role', f);
   end loop;
 end $$;
+
+drop function pg_temp.patch(text, text, text);
