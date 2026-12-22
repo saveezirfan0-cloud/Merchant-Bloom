@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
+import { mayOpen } from "@/lib/page-modules";
 import { createClient } from "@/lib/supabase/server";
 import { Nav, type NavGroup, type NavItem } from "@/components/Nav";
 import { Logo } from "@/components/Logo";
@@ -111,7 +112,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </div>
       }>
-        <Nav groups={groups} />
+        <Nav groups={groups.map((g) => ({ ...g, items: g.items.filter((i) => mayOpen(i.href, s.modules)) }))} />
         <div className="mt-6 border-t border-white/10 pt-4 lg:mt-auto">
           <div className="px-2">
             <div className="truncate text-sm font-medium text-white">{s.profile.full_name ?? s.email}</div>

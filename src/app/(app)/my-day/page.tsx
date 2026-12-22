@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "@/components/ActionForm";
 import { Check, Field, Muted, Select } from "@/components/fields";
-import { Badge, Card, EmptyState, PageHeader, Stat, TextLink, button, cx, input } from "@/components/ui";
+import { Alert, Badge, Card, EmptyState, PageHeader, Stat, TextLink, button, cx, input } from "@/components/ui";
 import { dateOnly, dateTime } from "@/lib/format";
 import { today } from "@/lib/time";
 import { transcribeReady } from "@/lib/server/ai";
@@ -19,7 +19,8 @@ const time = (v: string) => new Date(v).toLocaleTimeString("en-US", { timeStyle:
 type Line = { title: string; detail: string; href: string };
 const DIGEST = [["unassigned", "Applications without an owner"], ["overdue", "Overdue"], ["stale", "Processor files that are late"], ["jobs", "Background jobs"], ["changed", "Changed in the last 24 hours"]] as const;
 
-export default async function MyDay() {
+export default async function MyDay({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
   const s = await requireRole("owner", "staff");
   const sb = await createClient();
   const now = new Date();
@@ -44,6 +45,7 @@ export default async function MyDay() {
   return (
     <>
       <PageHeader title={`Good ${now.getUTCHours() < 16 ? "morning" : "afternoon"}, ${(s.profile.full_name ?? "there").split(" ")[0]}`} description={`${dateOnly(t0)}. What needs you today, across meetings, tasks and cases.`} />
+      {error === "forbidden" && <div className="mb-6"><Alert tone="amber" title="You do not have access to that page">Ask the owner if you need it. Your permissions are set for each area.</Alert></div>}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat accent label="Tasks due" value={due.length} hint={`${due.filter((t) => t.due_on! < t0).length} overdue`} />
         <Stat label="Meetings today" value={agenda.length} hint={unrecorded.length ? `${unrecorded.length} outcome(s) to record` : "Outcomes up to date"} />
