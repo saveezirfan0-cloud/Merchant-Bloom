@@ -53,15 +53,15 @@ export default async function ProcessorsPage() {
                 description={<span className="font-mono">{p.id}</span>}>
                 {s.isPrivateOwner && (
                   <ActionForm action={updateProcessor.bind(null, p.id)} inline submit="Save" resetOnOk={false}>
-                    <div className="min-w-48 flex-1"><label className={label}>Name</label><input name="name" defaultValue={p.name} className={input} /></div>
-                    <div><label className={label}>Visibility</label>
+                    <div className="min-w-48 flex-1"><label className="block"><span className={label}>Name</span><input name="name" defaultValue={p.name} className={input} /></label></div>
+                    <div><label className="block"><span className={label}>Visibility</span>
                       <select name="visibility" defaultValue={p.visibility} className={input}>
                         {(["open", "selective", "locked"] as const).map((v) => <option key={v} value={v}>{v}</option>)}
-                      </select></div>
+                      </select></label></div>
                   </ActionForm>
                 )}
                 <p className="mt-2 text-xs text-slate-500">{visText[p.visibility]}</p>
-                <div className="mt-4 overflow-x-auto">
+                <div className="relative mt-4 overflow-x-auto">
                   <table className={table.table + " w-full"}>
                     <thead><tr><th className={table.th}>Program</th><th className={table.th}>Category</th><th className={table.th}>Neutral ref</th><th className={table.th}>Access</th></tr></thead>
                     <tbody>
@@ -69,7 +69,7 @@ export default async function ProcessorsPage() {
                         const gs = ((grants ?? []) as Grant[]).filter((x) => x.program_id === g.id);
                         return (
                           <tr key={g.id} className={table.row}>
-                            <td className={table.td}>{g.name}{g.is_default && <span className="ml-1 text-xs text-slate-400">(default)</span>}
+                            <td className={table.td}>{g.name}{g.is_default && <span className="ml-1 text-xs text-slate-500">(default)</span>}
                               {g.fixed_payout && <span className="ml-1"><Badge tone="amber">fixed payout</Badge></span>}
                               {g.needs_terms && <span className="ml-1"><Badge tone="amber">terms per account</Badge></span>}
                               {s.isPrivateOwner && <><ActionForm action={setProgramFlag.bind(null, g.id, "fixed_payout", !g.fixed_payout)} inline submit={g.fixed_payout ? "Use percentage payout" : "Pays a fixed amount per item"} variant="ghost"><span /></ActionForm>
@@ -86,7 +86,7 @@ export default async function ProcessorsPage() {
                                   ))}
                                   {p.visibility === "selective" && s.isPrivateOwner && staffList.length > 0 && (
                                     <ActionForm action={grantProgram.bind(null, g.id)} inline submit="Release tasks" variant="secondary">
-                                      <select name="profile_id" className={input + " w-48"} defaultValue="">
+                                      <select name="profile_id" aria-label="Person" className={input + " w-48"} defaultValue="">
                                         <option value="" disabled>Staff member…</option>
                                         {staffList.map((x) => <option key={x.id} value={x.id}>{x.full_name ?? x.email}</option>)}
                                       </select>
@@ -105,8 +105,8 @@ export default async function ProcessorsPage() {
                 {s.isPrivateOwner && (
                   <details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-emerald-700">Add a program</summary>
                     <ActionForm action={createProgram.bind(null, p.id)} inline submit="Add program" className="mt-3">
-                      <div><label className={label}>Name</label><input name="name" required className={input} /></div>
-                      <div><label className={label}>Category</label><input name="category" placeholder="standard, low risk, ACH…" className={input} /></div>
+                      <div><label className="block"><span className={label}>Name</span><input name="name" required className={input} /></label></div>
+                      <div><label className="block"><span className={label}>Category</span><input name="category" placeholder="standard, low risk, ACH…" className={input} /></label></div>
                       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="owner_only" /> Owner only</label>
                     </ActionForm>
                   </details>
@@ -121,11 +121,11 @@ export default async function ProcessorsPage() {
         {s.isPrivateOwner && (
           <Card title="Add processor" description="New processors start locked until you open them to staff.">
             <ActionForm action={createProcessor} submit="Add processor">
-              <div><label className={label}>Name</label><input name="name" required className={input} /></div>
-              <div><label className={label}>Visibility</label>
+              <div><label className="block"><span className={label}>Name</span><input name="name" required className={input} /></label></div>
+              <div><label className="block"><span className={label}>Visibility</span>
                 <select name="visibility" defaultValue="locked" className={input}>
                   <option value="open">Open</option><option value="selective">Selective</option><option value="locked">Locked</option>
-                </select></div>
+                </select></label></div>
             </ActionForm>
           </Card>
         )}

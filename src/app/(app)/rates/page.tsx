@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { toNumber } from "@/lib/number";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable, Field, Muted, Select } from "@/components/fields";
@@ -18,9 +19,9 @@ type Solved = { result: "solved" | "impossible" | "inconclusive"; missing?: stri
 
 /** The numbers live in the address, so a comparison can be reopened. Nothing is saved and nothing is sent. */
 export default async function Rates({ searchParams }: { searchParams: Promise<SP> }) {
-  const s = await requireRole("owner", "staff"), sp = await searchParams, sb = await createClient(), n = (k: string) => { const v = sp[k]?.replace(/[$,\s]/g, ""); return v && /^\d+(\.\d+)?$/.test(v) ? Number(v) : null; };
+  const s = await requireRole("owner", "staff"), sp = await searchParams, sb = await createClient(), n = (k: string) => { const v = toNumber(sp[k] ?? ""); return v !== null && v >= 0 ? v : null; };
   let sales: Record<string, string>[] = []; try { const x = JSON.parse(sp.sales ?? "[]"); if (Array.isArray(x)) sales = x.slice(0, 40); } catch { /* start again */ }
-  const clean = sales.map((r) => ({ ...r, volume: r.volume?.replace(/[$,]/g, "") || null, count: r.count?.replace(/,/g, "") || null, interchange: r.interchange?.replace(/[$,]/g, "") || null }));
+  const clean = sales.map((r) => ({ ...r, volume: toNumber(r.volume ?? ""), count: toNumber(r.count ?? ""), interchange: toNumber(r.interchange ?? "") }));
   const picked = [sp.a, sp.b, sp.c].filter((x): x is string => Boolean(x)), activity = { on: sp.on || today(), sales: clean, ...Object.fromEntries(COUNTS.map(([k]) => [k, n(k)])) };
   const [{ data: list }, programs, solved, ...priced] = await Promise.all([sb.from("rate_schedules").select("*").order("created_at", { ascending: false }), programOptions(), sp.items !== undefined ? sb.rpc("solve_item_fee", { p_items: n("items"), p_eligible: n("eligible"), p_partner_pct: n("partner"), p_target: n("target") }) : null, ...picked.map((id) => sb.rpc("price_activity", { p_schedule: id, p_activity: activity }))]);
   const prog = (id: string) => programs.find((p) => p.id === id)?.label ?? "Private program", all = list ?? [], choice = all.filter((x) => x.status !== "superseded").map((x) => [x.id, `${prog(x.program_id)}: ${x.name} v${x.version}${x.status === "draft" ? " (draft)" : ""}`] as const), r = solved?.data as Solved | undefined;

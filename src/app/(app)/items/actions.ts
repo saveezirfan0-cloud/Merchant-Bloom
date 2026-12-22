@@ -1,12 +1,14 @@
 "use server";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type FormState, num, opt, revalidate, rpc, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, rpc, str } from "@/lib/form";
 import { parseMoney, parseRecords } from "@/lib/csv";
 import { splitPayee } from "@/lib/people";
 
 export async function addRate(_p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
+  const bad = badNumber(fd, "rate");
+  if (bad) return { error: bad };
   const p = splitPayee(str(fd, "payee")), rate = num(fd, "rate");
   if (!p.payee_id) return { error: "Choose who is paid." };
   if (!rate || rate <= 0) return { error: "Enter the dollars per item." };

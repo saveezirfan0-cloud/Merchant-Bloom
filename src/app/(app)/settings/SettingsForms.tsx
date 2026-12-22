@@ -1,17 +1,17 @@
 "use client";
-import { useActionState } from "react";
 import { Alert, button, input, label } from "@/components/ui";
+import { useFormAction, whenOk } from "@/components/useFormAction";
 import { lockPeriod, setMfaPolicy, type SettingsState } from "./actions";
 
 export function MfaPolicyForm({ policy, ownerHasMfa }: { policy: "off" | "staff" | "all"; ownerHasMfa: boolean }) {
-  const [state, action, pending] = useActionState<SettingsState, FormData>(setMfaPolicy, {});
+  const { state, pending, form } = useFormAction<SettingsState>(setMfaPolicy, {});
   const opts = [
     ["off", "Optional", "Anyone can turn on two-factor for their own account."],
     ["staff", "Required for owner and staff", "ISO partner logins are not affected."],
     ["all", "Required for everyone", "Owner, staff and ISO partners. A session without a verified code reads nothing."],
   ] as const;
   return (
-    <form action={action} className="space-y-3">
+    <form {...form} className="space-y-3">
       {state.error && <Alert tone="red">{state.error}</Alert>}
       {state.ok && <Alert tone="green">{state.ok}</Alert>}
       <div className="space-y-2">
@@ -30,9 +30,9 @@ export function MfaPolicyForm({ policy, ownerHasMfa }: { policy: "off" | "staff"
 }
 
 export function LockPeriodForm({ defaultPeriod }: { defaultPeriod: string }) {
-  const [state, action, pending] = useActionState<SettingsState, FormData>(lockPeriod, {});
+  const { state, pending, key, form } = useFormAction<SettingsState>(lockPeriod, {}, whenOk);
   return (
-    <form action={action} className="space-y-3">
+    <form key={key} {...form} className="space-y-3">
       {state.error && <Alert tone="red">{state.error}</Alert>}
       {state.ok && <Alert tone="green">{state.ok}</Alert>}
       <div className="grid gap-3 sm:grid-cols-[10rem,1fr]">

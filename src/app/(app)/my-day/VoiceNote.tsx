@@ -1,11 +1,12 @@
 "use client";
-import { useActionState, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, button, input } from "@/components/ui";
+import { useFormAction, whenOk } from "@/components/useFormAction";
 import type { FormState } from "@/lib/form";
 
 /** Record (when transcription is connected) or type a note. The recording is never stored. */
 export function VoiceNote({ action, canRecord }: { action: (p: FormState, fd: FormData) => Promise<FormState>; canRecord: boolean }) {
-  const [state, run, pending] = useActionState<FormState, FormData>(action, {});
+  const { state, pending, key, form: send } = useFormAction<FormState>(action, {}, whenOk);
   const [recording, setRecording] = useState(false);
   const [err, setErr] = useState("");
   const rec = useRef<MediaRecorder | null>(null);
@@ -28,7 +29,7 @@ export function VoiceNote({ action, canRecord }: { action: (p: FormState, fd: Fo
     } catch { setErr("The microphone is blocked. Allow it in your browser, or type the note."); }
   }
   return (
-    <form ref={form} action={run} className="space-y-2">
+    <form key={key} ref={form} {...send} className="space-y-2">
       <textarea name="transcript" rows={2} className={input} aria-label="Note" placeholder="Call Harbor Cafe about the new terminal next Tuesday" />
       <input ref={file} type="file" name="audio" hidden />
       <div className="flex gap-2">

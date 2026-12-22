@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useActionState } from "react";
 import type { FormState } from "./actions";
 import type { IsoPartner, Merchant } from "@/lib/types";
 import { Alert, button, input, label } from "@/components/ui";
+import { useFormAction } from "@/components/useFormAction";
 
 type Action = (prev: FormState, fd: FormData) => Promise<FormState>;
 
@@ -25,7 +25,7 @@ export function MerchantForm({ action, merchant, partners, cancelHref, notes = "
   /** Only the owner may set a split override (staff propose it instead). */
   canSetSplit?: boolean;
 }) {
-  const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
+  const { state, pending, form } = useFormAction<FormState>(action, {});
   const fe = state.fieldErrors ?? {};
   const field = (name: keyof Merchant, text: string, opts: { type?: string; required?: boolean; placeholder?: string; span?: boolean } = {}) => (
     <div className={opts.span ? "sm:col-span-2" : ""}>
@@ -37,7 +37,7 @@ export function MerchantForm({ action, merchant, partners, cancelHref, notes = "
   );
 
   return (
-    <form action={formAction} className="space-y-6">
+    <form {...form} className="space-y-6">
       {state.error && <Alert tone="red">{state.error}</Alert>}
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-3 text-sm font-semibold text-slate-900">Merchant</legend>

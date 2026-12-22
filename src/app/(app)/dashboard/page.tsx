@@ -119,7 +119,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 <tbody>
                   {partnerRows.map((r) => (
                     <tr key={r.iso_partner_id ?? "none"}>
-                      <td className={table.td + " whitespace-normal"}>{r.iso_partner_name ?? <Badge tone="amber">Unassigned</Badge>}<div className="text-xs text-slate-400">{r.merchant_count} merchants</div></td>
+                      <td className={table.td + " whitespace-normal"}>{r.iso_partner_name ?? <Badge tone="amber">Unassigned</Badge>}<div className="text-xs text-slate-500">{r.merchant_count} merchants</div></td>
                       <td className={table.tdRight}>{money(r.current_total)}</td>
                       <td className={table.tdRight}>{money(r.iso_payout_total)}</td>
                     </tr>
@@ -134,7 +134,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <li className="flex gap-2"><span className="text-emerald-600">✓</span> Only merchants assigned to <b className="font-medium text-slate-900">{s.partner?.name}</b> are visible to you.</li>
               <li className="flex gap-2"><span className="text-emerald-600">✓</span> Every residual shows the original amount and any corrections, with reasons.</li>
               <li className="flex gap-2"><span className="text-emerald-600">✓</span> Download your own statement (CSV or PDF) at any time.</li>
-              <li className="flex gap-2"><span className="text-slate-400">✕</span> Editing is disabled for partner accounts.</li>
+              <li className="flex gap-2"><span className="text-slate-500">✕</span> Editing is disabled for partner accounts.</li>
             </ul>
           </Card>
         )}
@@ -148,7 +148,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <tbody>
                 {top.map((r) => (
                   <tr key={r.id} className={table.row}>
-                    <td className={table.td}><TextLink href={`/merchants/${r.merchant_id}`}>{r.dba_name}</TextLink><div className="text-xs text-slate-400">MID {r.mid}</div></td>
+                    <td className={table.td}><TextLink href={`/merchants/${r.merchant_id}`}>{r.dba_name}</TextLink><div className="text-xs text-slate-500">MID {r.mid}</div></td>
                     <td className={table.tdRight}>{money(r.current_amount)}{r.correction_count > 0 && <Badge tone="amber" className="ml-2">corrected</Badge>}</td>
                     <td className={table.tdRight}>{money(r.iso_payout)}</td>
                   </tr>
@@ -166,7 +166,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <li key={i.id} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
                     <div className="min-w-0">
                       <TextLink href={`/imports/${i.id}`} className="block truncate">{i.file_name}</TextLink>
-                      <div className="text-xs text-slate-400">{i.processor} · {periodLabel(i.period)} · {dateTime(i.created_at)}</div>
+                      <div className="text-xs text-slate-500">{i.processor} · {periodLabel(i.period)} · {dateTime(i.created_at)}</div>
                     </div>
                     <div className="flex shrink-0 gap-1">
                       {i.voided_at && <Badge tone="red">voided</Badge>}

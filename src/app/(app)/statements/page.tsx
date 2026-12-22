@@ -66,6 +66,8 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
     ["Per-item payments", total(parts.filter((p) => p.source === "items"))],
   ] as [string, number][]).filter(([, v]) => cents(v) !== 0);
   const earned = cents(total(parts));
+  // What was corrected after the month was closed. Without this line the rows would not add up to the payable amount.
+  const lateChange = closed && (s.isIso || s.isPrivateOwner) ? cents(Number(closed.earnings) - earned) : 0;
   const byRule = (r: ResidualRow) => cents(Number(r.current_amount) * Number(r.split_pct ?? 0) / 100) !== cents(Number(r.iso_payout));
   const csvQs = new URLSearchParams({ ...(period ? { period: period.slice(0, 7) } : {}), ...(partner && s.isStaff ? { iso: partner.id } : {}) }).toString();
 
@@ -149,7 +151,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
           {(extra.length > 0 || closed) && (
             <dl className="mt-6 ml-auto max-w-sm space-y-1 text-sm break-inside-avoid">
               {([["Lines above", sum("iso_payout")], ...extra, ["Earned this month", earned],
-                ...(closed ? [...closed.true_ups.map((t) => [`Change to ${periodLabel(t.period)}`, Number(t.amount)]), ...(Number(closed.recovered) ? [["Earlier loss recovered", -Number(closed.recovered)]] : [])] : [])] as [string, number][])
+                ...(closed ? [...(lateChange ? [["Changed after closing, goes on a later statement", lateChange]] : []), ...closed.true_ups.map((t) => [`Change to ${periodLabel(t.period)}`, Number(t.amount)]), ...(Number(closed.recovered) ? [["Earlier loss recovered", -Number(closed.recovered)]] : [])] : [])] as [string, number][])
                 .map(([l, v]) => <div key={l} className="flex justify-between gap-6 text-slate-600"><dt>{l}</dt><dd className="tabular-nums">{money(v)}</dd></div>)}
               {closed && <div className="flex justify-between gap-6 border-t border-slate-200 pt-1 font-semibold text-slate-900"><dt>Payable</dt><dd className="tabular-nums">{money(closed.payable)}</dd></div>}
               {closed && Number(closed.carried_out) > 0 && <div className="flex justify-between gap-6 text-slate-600"><dt>Loss still to recover</dt><dd className="tabular-nums">{money(closed.carried_out)}</dd></div>}
@@ -165,7 +167,7 @@ export default async function StatementPage({ searchParams }: { searchParams: Pr
                 <tbody>
                   {corrections.map((c) => (
                     <tr key={c.id}>
-                      <td className={table.td}>{c.dba_name}<div className="font-mono text-xs text-slate-400">{c.mid}</div></td>
+                      <td className={table.td}>{c.dba_name}<div className="font-mono text-xs text-slate-500">{c.mid}</div></td>
                       <td className={table.tdRight}>{money(c.previous_amount)}</td>
                       <td className={table.tdRight}>{money(c.corrected_amount)}</td>
                       <td className={table.td + " whitespace-normal"}>{c.reason}</td>

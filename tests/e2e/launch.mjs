@@ -90,7 +90,7 @@ if (PART !== "1") {
   if (check(Boolean(url), "Signing: a private link was issued", link.slice(0, 80))) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }), P = await ctx.newPage();
     await P.goto(url); check(!(await P.getByText("1. Services.").count()), "Signing: the text is hidden until the code is entered");
-    await P.getByRole("button", { name: "Send me a code" }).click(); await P.locator('[name="code"]').waitFor();
+    await P.getByRole("button", { name: "Send me a code" }).click(); await P.getByText("We sent a 6-digit code").waitFor();
     await P.locator('[name="code"]').fill("000000"); await P.locator("form", { has: P.locator('[name="code"]') }).getByRole("button").click();
     await sees(P, /code|incorrect|wrong/i, "Signing: a wrong code is refused"); check(!(await P.getByText("1. Services.").count()), "Signing: still hidden after a wrong code");
     await P.waitForTimeout(500); const code = /\b\d{6}\b/.exec(await sql("select body from public.outbox_messages order by id desc limit 1"))?.[0];

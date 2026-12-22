@@ -40,8 +40,8 @@ export default async function ImportsPage() {
         <Card title="Accepted format" className="lg:col-span-2">
           <p className="text-sm text-slate-600">One row per merchant. Column names are matched flexibly:</p>
           <ul className="mt-3 space-y-1.5 text-sm text-slate-600">
-            <li><b className="text-slate-900">MID</b> <span className="text-slate-400">· required</span> — MID, Merchant ID, Merchant #</li>
-            <li><b className="text-slate-900">Residual</b> <span className="text-slate-400">· required</span> — Net Residual, Residual, Amount, Payout</li>
+            <li><b className="text-slate-900">MID</b> <span className="text-slate-500">· required</span> — MID, Merchant ID, Merchant #</li>
+            <li><b className="text-slate-900">Residual</b> <span className="text-slate-500">· required</span> — Net Residual, Residual, Amount, Payout</li>
             <li><b className="text-slate-900">DBA</b> — DBA Name, Merchant Name</li>
             <li><b className="text-slate-900">Volume</b> — Volume, Sales Volume, Net Volume</li>
             <li><b className="text-slate-900">Transactions</b> — Transactions, Txn Count</li>
@@ -56,13 +56,13 @@ export default async function ImportsPage() {
         {s.isOwner && (
           <Card title="Account file" description="processor, mid, location, partner, split_pct, house_approved — MIDs are kept as text (001 stays 001).">
             <ActionForm action={importAccounts} submit="Import accounts">
-              <input name="file" type="file" accept=".csv,text/csv" required className="block w-full text-sm" />
+              <input name="file" aria-label="CSV file" type="file" accept=".csv,text/csv" required className="block w-full text-sm" />
             </ActionForm>
           </Card>
         )}
         <Card title="Bank deposit file" description="processor, month, reference, amount_usd, date — matched against statements on the Money page.">
           <ActionForm action={importDeposits} submit="Import deposits">
-            <input name="file" type="file" accept=".csv,text/csv" required className="block w-full text-sm" />
+            <input name="file" aria-label="CSV file" type="file" accept=".csv,text/csv" required className="block w-full text-sm" />
             <Field label="Date received, for rows without a date" type="date" name="received_on" />
           </ActionForm>
         </Card>
@@ -79,7 +79,7 @@ export default async function ImportsPage() {
               <tbody>
                 {imports.map((i) => (
                   <tr key={i.id} className={table.row}>
-                    <td className={table.td}><TextLink href={`/imports/${i.id}`}>{i.file_name}</TextLink><div className="font-mono text-[11px] text-slate-400">sha256 {i.file_sha256.slice(0, 12)}…</div></td>
+                    <td className={table.td}><TextLink href={`/imports/${i.id}`}>{i.file_name}</TextLink><div className="font-mono text-[11px] text-slate-500">sha256 {i.file_sha256.slice(0, 12)}…</div></td>
                     <td className={table.td}>{i.processor}</td>
                     <td className={table.td}>{periodLabel(i.period)}</td>
                     <td className={table.td}>
@@ -94,7 +94,7 @@ export default async function ImportsPage() {
                         {i.layout_version && <Badge>layout v{i.layout_version}</Badge>}
                       </div>
                     </td>
-                    <td className={table.tdRight + (i.voided_at ? " text-slate-400 line-through" : "")}>{money(i.inserted_amount)}</td>
+                    <td className={table.tdRight + (i.voided_at ? " text-slate-500 line-through" : "")}>{money(i.inserted_amount)}</td>
                     <td className={table.td}>{dateTime(i.created_at)}</td>
                   </tr>
                 ))}

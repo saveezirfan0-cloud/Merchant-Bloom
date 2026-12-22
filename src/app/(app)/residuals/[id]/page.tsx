@@ -88,7 +88,7 @@ export default async function ResidualDetail({ params }: { params: Promise<{ id:
                 <li key={c.id}>
                   <span className={`absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full ${i === corrections.length - 1 ? "bg-emerald-500" : "bg-amber-400"}`} />
                   <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="text-slate-400 line-through">{money(c.previous_amount)}</span>
+                    <span className="text-slate-500 line-through">{money(c.previous_amount)}</span>
                     <span>→</span>
                     <span className="font-medium text-slate-900">{money(c.corrected_amount)}</span>
                     <Badge tone={i === corrections.length - 1 ? "green" : "amber"}>{i === corrections.length - 1 ? "current" : "superseded"}</Badge>
@@ -111,7 +111,7 @@ export default async function ResidualDetail({ params }: { params: Promise<{ id:
             <Card title="Waiting for owner approval">
               <div className="space-y-3 text-sm">
                 <div className="flex items-center gap-2">
-                  <span className="text-slate-400 line-through">{money(pending.amount_at_request)}</span><span>→</span>
+                  <span className="text-slate-500 line-through">{money(pending.amount_at_request)}</span><span>→</span>
                   <span className="font-semibold text-slate-900">{money(pending.proposed_amount)}</span>
                   <Badge tone="amber">pending</Badge>
                 </div>
@@ -151,7 +151,7 @@ export default async function ResidualDetail({ params }: { params: Promise<{ id:
           )}
           {!!questions?.length && (
             <Card title="Questions and answers"><ul className="space-y-3 text-sm">{questions.map((q) => (
-              <li key={q.id}><p className="text-slate-900">{q.question}</p><p className={q.answer ? "mt-1 text-slate-600" : "mt-1 text-slate-400"}>{q.answer ?? "Waiting for an answer"}</p><p className="text-xs text-slate-400">{dateTime(q.answered_at ?? q.asked_at)}</p></li>))}</ul></Card>
+              <li key={q.id}><p className="text-slate-900">{q.question}</p><p className={q.answer ? "mt-1 text-slate-600" : "mt-1 text-slate-500"}>{q.answer ?? "Waiting for an answer"}</p><p className="text-xs text-slate-500">{dateTime(q.answered_at ?? q.asked_at)}</p></li>))}</ul></Card>
           )}
           <Card title="Line details">
             <dl className="space-y-2 text-sm">

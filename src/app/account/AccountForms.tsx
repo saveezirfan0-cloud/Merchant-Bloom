@@ -1,15 +1,16 @@
 "use client";
 import { useActionState } from "react";
 import { Alert, button, input, label } from "@/components/ui";
+import { useFormAction, whenOk } from "@/components/useFormAction";
 import {
   changePassword, confirmEnrollment, startEnrollment, verifyCode,
   type CodeState, type EnrollState, type PwState,
 } from "./actions";
 
 export function PasswordForm() {
-  const [state, action, pending] = useActionState<PwState, FormData>(changePassword, {});
+  const { state, pending, key, form } = useFormAction<PwState>(changePassword, {}, whenOk);
   return (
-    <form action={action} className="space-y-3">
+    <form key={key} {...form} className="space-y-3">
       {state.error && <Alert tone="red">{state.error}</Alert>}
       {state.ok && <Alert tone="green">{state.ok}</Alert>}
       <div><label className={label} htmlFor="password">New password</label>
@@ -56,9 +57,9 @@ export function EnrollMfa() {
 }
 
 function ConfirmForm({ action }: { action: (p: CodeState, fd: FormData) => Promise<CodeState> }) {
-  const [state, formAction, pending] = useActionState<CodeState, FormData>(action, {});
+  const { state, pending, form } = useFormAction<CodeState>(action, {});
   return (
-    <form action={formAction} className="space-y-3">
+    <form {...form} className="space-y-3">
       {state.error && <Alert tone="red">{state.error}</Alert>}
       <CodeInput />
       <button disabled={pending} className={button("primary")}>{pending ? "Checking…" : "Turn on two-factor"}</button>
@@ -67,9 +68,9 @@ function ConfirmForm({ action }: { action: (p: CodeState, fd: FormData) => Promi
 }
 
 export function VerifyMfa() {
-  const [state, action, pending] = useActionState<CodeState, FormData>(verifyCode, {});
+  const { state, pending, form } = useFormAction<CodeState>(verifyCode, {});
   return (
-    <form action={action} className="space-y-3">
+    <form {...form} className="space-y-3">
       {state.error && <Alert tone="red">{state.error}</Alert>}
       <CodeInput />
       <button disabled={pending} className={button("primary")}>{pending ? "Checking…" : "Verify"}</button>

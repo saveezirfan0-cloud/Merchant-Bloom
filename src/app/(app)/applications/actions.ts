@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type FormState, num, opt, revalidate, rows, rpc, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, rows, rpc, str } from "@/lib/form";
 
 const here = (id: string) => [`/applications/${id}`, "/applications", "/opportunities"];
 export async function startApplication(_p: FormState, fd: FormData): Promise<FormState> {
@@ -61,6 +61,8 @@ export async function registerAccount(_p: FormState, fd: FormData): Promise<Form
 }
 export async function addEstimate(id: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
+  const bad = badNumber(fd, "monthly_amount");
+  if (bad) return { error: bad };
   const { error } = await (await createClient()).from("revenue_estimates").insert({ application_id: id, monthly_amount: num(fd, "monthly_amount"), basis: str(fd, "basis", 500), rate_status: str(fd, "rate_status"), source_date: opt(fd, "source_date") });
   if (error) return { error: error.message };
   revalidate(...here(id));

@@ -2,7 +2,7 @@
 import { siteUrl } from "@/lib/server/site";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type FormState, num, opt, revalidate, rpc, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, rpc, str } from "@/lib/form";
 import { calendarUrl, parseIcs } from "@/lib/server/ics";
 import { newToken, sha256 } from "@/lib/server/crypto";
 import { transcribe, transcribeReady } from "@/lib/server/ai";
@@ -18,6 +18,8 @@ export async function readAlert(id: number): Promise<FormState> {
 
 export async function savePrefs(_p: FormState, fd: FormData): Promise<FormState> {
   const s = await requireRole("owner", "staff");
+  const bad = badNumber(fd, "morning_hour", "evening_hour", "days_ahead");
+  if (bad) return { error: bad };
   const { error } = await (await createClient()).from("reminder_prefs").upsert({
     profile_id: s.userId, morning_agenda: fd.get("morning_agenda") === "on", end_of_day: fd.get("end_of_day") === "on",
     morning_hour: num(fd, "morning_hour") ?? 8, evening_hour: num(fd, "evening_hour") ?? 18, timezone: str(fd, "timezone", 60) || "America/New_York", days_ahead: num(fd, "days_ahead") ?? 1,

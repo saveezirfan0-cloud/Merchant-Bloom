@@ -1,6 +1,6 @@
 "use server";
 import { requireRole } from "@/lib/auth";
-import { type FormState, num, rpc, str } from "@/lib/form";
+import { type FormState, badNumber, num, rpc, str } from "@/lib/form";
 import { money } from "@/lib/format";
 
 export async function closeStatement(kind: string, payeeId: string, period: string, _p: FormState): Promise<FormState> {
@@ -13,6 +13,8 @@ export async function closeStatement(kind: string, payeeId: string, period: stri
 
 export async function saveExpectation(processorId: string, period: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
+  const bad = badNumber(fd, "fees", "company_pct", "costs", "parent_pct");
+  if (bad) return { error: bad };
   const fees = num(fd, "fees"), pct = num(fd, "company_pct");
   if (fees === null || pct === null) return { error: "Enter the fees and our share." };
   return rpc("save_expectation", { p_processor_id: processorId, p_period: period, p_fees: fees, p_costs: num(fd, "costs") ?? 0, p_company_pct: pct,

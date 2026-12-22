@@ -39,12 +39,12 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         <Card padded={false} className="lg:col-span-2">
           {!data?.length ? <EmptyState title="Nothing to do" /> : (
             <table className={table.table + " w-full"}>
-              <thead><tr><th className={table.th}>Task</th><th className={table.th}>Owner</th><th className={table.th}>Due</th><th className={table.th}></th></tr></thead>
+              <thead><tr><th className={table.th}>Task</th><th className={table.th}>Owner</th><th className={table.th}>Due</th><th className={table.th}><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>{(data as Task[]).map((t) => (
                 <tr key={t.id} className={table.row}>
                   <td className={table.td + " whitespace-normal"}>
-                    <TextLink href={`/tasks/${t.id}`} className={cx(t.status !== "open" && "!text-slate-400 line-through")}>{t.title}</TextLink>
-                    <div className="text-xs text-slate-400">
+                    <TextLink href={`/tasks/${t.id}`} className={cx(t.status !== "open" && "!text-slate-500 line-through")}>{t.title}</TextLink>
+                    <div className="text-xs text-slate-500">
                       {t.sanitized ? <Badge tone="violet">{t.neutral_ref}</Badge> : null}
                       {t.protected && <Badge tone="blue">assignment, {(t.work_state ?? "assigned").replace("_", " ")}</Badge>}
                       <PriorityBadge value={t.priority} />
@@ -53,7 +53,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                       {t.merchant_id && <TextLink href={`/merchants/${t.merchant_id}`}>Account</TextLink>}
                     </div>
                   </td>
-                  <td className={table.td}>{person(t.assigned_to)}{t.backup_to && <div className="text-xs text-slate-400">backup {person(t.backup_to)}</div>}</td>
+                  <td className={table.td}>{person(t.assigned_to)}{t.backup_to && <div className="text-xs text-slate-500">backup {person(t.backup_to)}</div>}</td>
                   <td className={cx(table.td, t.status === "open" && t.due_on && t.due_on < today && "text-rose-600")}>{t.due_at ? dateTime(t.due_at) : dateOnly(t.due_on)}</td>
                   <td className={table.td}>{t.status === "open" && t.protected ? <TextLink href={`/tasks/${t.id}`}>Open</TextLink> : t.status === "open"
                     ? <ActionForm action={setTaskStatus.bind(null, t.id, "done")} submit="Done" variant="secondary" />
@@ -65,17 +65,17 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         </Card>
         <Card title="New task">
           <ActionForm action={createTask} submit="Add task">
-            <div><label className={label}>Task</label><input name="title" required className={input} /></div>
-            <div><label className={label}>Details</label><textarea name="details" rows={2} className={input} /></div>
-            <div><label className={label}>Assignee</label><select name="assigned_to" defaultValue={s.userId} className={input}>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></div>
-            <div><label className={label}>Backup</label><select name="backup_to" className={input}><option value="">—</option>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></div>
-            <div><label className={label}>Due</label><input type="date" name="due_on" className={input} /></div>
-            <div><label className={label}>Exact deadline (Eastern, optional)</label><input type="datetime-local" name="due_at" aria-label="Exact deadline" className={input} />{s.isOwner && <p className="mt-1 text-xs text-slate-500">Work you give to someone else becomes an assignment: they hand it in, you accept it, and only you can move the deadline.</p>}</div>
+            <div><label className="block"><span className={label}>Task</span><input name="title" required className={input} /></label></div>
+            <div><label className="block"><span className={label}>Details</span><textarea name="details" rows={2} className={input} /></label></div>
+            <div><label className="block"><span className={label}>Assignee</span><select name="assigned_to" defaultValue={s.userId} className={input}>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></label></div>
+            <div><label className="block"><span className={label}>Backup</span><select name="backup_to" className={input}><option value="">—</option>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></label></div>
+            <div><label className="block"><span className={label}>Due</span><input type="date" name="due_on" className={input} /></label></div>
+            <div><label className="block"><span className={label}>Exact deadline (Eastern, optional)</span><input type="datetime-local" name="due_at" aria-label="Exact deadline" className={input} /></label>{s.isOwner && <p className="mt-1 text-xs text-slate-500">Work you give to someone else becomes an assignment: they hand it in, you accept it, and only you can move the deadline.</p>}</div>
             <TaskFields />
             {s.isPrivateOwner && (programs ?? []).length > 0 && (
               <fieldset className="rounded-lg border border-violet-200 p-3">
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="sanitized" /> Sanitized release (selective provider)</label>
-                <select name="program_id" className={input + " mt-2"}><option value="">Program…</option>{(programs as { id: string; name: string; neutral_ref: string }[]).map((p) => <option key={p.id} value={p.id}>{p.neutral_ref} — {p.name}</option>)}</select>
+                <select name="program_id" aria-label="Program" className={input + " mt-2"}><option value="">Program…</option>{(programs as { id: string; name: string; neutral_ref: string }[]).map((p) => <option key={p.id} value={p.id}>{p.neutral_ref} — {p.name}</option>)}</select>
                 <p className="mt-1 text-xs text-slate-500">The assignee sees the title and a neutral reference only, and only while you have granted them access. Write the title without the provider&apos;s name.</p>
               </fieldset>
             )}

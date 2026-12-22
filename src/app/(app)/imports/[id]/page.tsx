@@ -32,7 +32,7 @@ export default async function ImportDetail({ params }: { params: Promise<{ id: s
   return (
     <>
       <PageHeader eyebrow={<TextLink href="/imports">← Imports</TextLink>} title={imp.file_name}
-        description={<>{imp.processor} · {periodLabel(imp.period)} · imported {dateTime(imp.created_at)}{by ? ` by ${by.full_name ?? by.email}` : ""} · <span className="font-mono text-xs">sha256 {imp.file_sha256}</span></>} />
+        description={<>{imp.processor} · {periodLabel(imp.period)} · imported {dateTime(imp.created_at)}{by ? ` by ${by.full_name ?? by.email}` : ""} · <span className="break-all font-mono text-xs">sha256 {imp.file_sha256}</span></>} />
       <div className="mb-6 flex flex-wrap gap-2 text-sm text-slate-600">
         <Badge>control total {money((imp as unknown as { control_total: number | null }).control_total ?? imp.inserted_amount)}</Badge>
         {(imp as unknown as { layout_version: number | null }).layout_version && <Badge>layout v{(imp as unknown as { layout_version: number }).layout_version}</Badge>}
@@ -82,7 +82,7 @@ export default async function ImportDetail({ params }: { params: Promise<{ id: s
                 {lines.map((l) => (
                   <tr key={l.id} className={table.row}>
                     <td className={table.td}>{l.source_row ?? "—"}</td>
-                    <td className={table.td}><TextLink href={`/residuals/${l.id}`}>{l.dba_name}</TextLink><div className="font-mono text-xs text-slate-400">{l.mid}{l.line_type !== "residual" && <span className="ml-2 font-sans text-slate-500">· {lineTypeLabel(l.line_type)}</span>}</div></td>
+                    <td className={table.td}><TextLink href={`/residuals/${l.id}`}>{l.dba_name}</TextLink><div className="font-mono text-xs text-slate-500">{l.mid}{l.line_type !== "residual" && <span className="ml-2 font-sans text-slate-500">· {lineTypeLabel(l.line_type)}</span>}</div></td>
                     <td className={table.td}>{l.iso_partner_name ?? <Badge tone="amber">Unassigned</Badge>}{(l as { held?: boolean }).held && <Badge tone="amber" className="ml-2">held for review</Badge>}</td>
                     <td className={table.tdRight}>{money(l.volume)}</td>
                     <td className={table.tdRight}>{money(l.original_amount)}</td>
