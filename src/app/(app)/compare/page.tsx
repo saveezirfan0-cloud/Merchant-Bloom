@@ -29,13 +29,14 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   let start = s ? { name: s.name as string, ...(s.inputs as { schedules: Schedule[]; volumes: Volumes }) } : undefined;
   if (picked.length) { const list = picked.map((p) => fromPdf(p.file_name.replace(/\.pdf$/i, ""), p.fields as PdfField[])); if (list.length < 2) list.push({ ...fromPdf("Schedule B", []), company_share: 100 }); start = { name: "", schedules: list, volumes: { volume: 100000, items: 1000, returns: 0, revenue: 0 } }; }
   const { data: bills } = s ? await sb.from("bill_checks").select("id, schedule_name, period, expected, billed, difference, bill_ref").eq("comparison_id", s.id).order("period") : { data: null };
+  const over = (bills ?? []).reduce((a, x) => a + Math.max(0, Number(x.difference)), 0);
   const replaced = new Set((pdfs ?? []).filter((p) => p.status === "verified").map((p) => p.supersedes));
   return (
     <>
       <PageHeader title="Compare schedules" description="Work out what each pricing schedule would leave the company. It runs in your browser, also offline, and changes nothing in the CRM." />
       <Compare key={`${sp.open}${sp.pdf}`} start={start} />
       {s && (
-        <Card title="Check the first bills" className="mt-8" description={`Once a schedule is accepted, check at least the first two bills against it. ${bills?.length ?? 0} checked so far.`}>
+        <Card title="Check the first bills" className="mt-8" description={`Once a schedule is accepted, check at least the first two bills against it. ${bills?.length ?? 0} checked so far.${over > 0 ? ` Overcharged in total: ${money(over)}.` : ""}`}>
           <DataTable head={["Month", "Schedule", ">Expected", ">Billed", ">Difference", "Bill"]} empty="No bill checked yet"
             rows={(bills ?? []).map((b) => [periodLabel(b.period), b.schedule_name, money(b.expected), money(b.billed), <Badge key="d" tone={Number(b.difference) === 0 ? "green" : "amber"}>{money(b.difference)}</Badge>, b.bill_ref])} />
           <ActionForm action={addBill.bind(null, s.id)} submit="Check bill" variant="secondary" className="mt-5 grid gap-3 border-t border-slate-100 pt-5 sm:grid-cols-4">

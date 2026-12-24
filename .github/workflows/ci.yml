@@ -15,6 +15,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:app
       - run: npm run test:scope
+      - run: npm run test:feeds
+      - run: npm run test:calendar
+      - run: npm run test:signing
       - run: npm run test:money
       - run: npm run build
 
@@ -37,3 +40,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null && sudo apt-get install -y -qq postgresql-client-17 && echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
       - run: bash tests/db/run.sh | tee db-test.log && grep -q "ALL DATABASE TESTS PASSED" db-test.log
       - run: bash tests/db/restore.sh   # half-finished work through a real backup and restore
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: TEST_DB=mb_test npm run test:calendar   # the calendar sync with the real database functions

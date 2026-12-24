@@ -30,6 +30,10 @@ select tests.ok((select count(*) from public.residual_lines where source_line_id
 select public.run_monitors() \g /dev/null
 select tests.ok((select count(*) from public.payout_transfers) = (select n from paid) and not exists (select 1 from public.outbox_messages where status = 'sent')
             and not exists (select 1 from public.outbox_messages where concat(subject, body) like '%Sealed%'), '[X11] The jobs run on the copy without a payment or a sent message');
+select public.feed_claim() is null as busy \gset
+update public.feed_runs set lease_until = now() - interval '1 second';
+select public.feed_claim() is null as waits \gset
+select tests.ok(:'busy' and :'waits' and (select count(*) = 1 and min(outcome) = 'failed' from public.feed_runs) and not exists (select 1 from public.residual_imports where source = 'api'), '[X11] A statement pull that was running at the backup saved nothing, is closed, and is not started twice');
 set local role authenticated; set local request.jwt.claims = :'staff';
 select tests.ok(not exists (select 1 from public.processors where name = 'SealedPay') and not exists (select 1 from public.merchants where mid = '970009')
             and not public.has_program_grant((select id from public.programs limit 1)) and not exists (select 1 from public.alerts where concat(title, detail) like '%Sealed%') and not exists (select 1 from public.audit_log where new_data::text like '%SealedPay%'),

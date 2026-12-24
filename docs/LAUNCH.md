@@ -38,7 +38,7 @@ Apply in name order after the `wave-1-2` ones.
 | History migration and switch-over | `/migration` |
 | Support cases, mailbox, drafts | `/cases`, `/mailbox` |
 | Partner questions | `/questions` |
-| My day, tasks, meetings, calendar feed | `/my-day`, `/tasks`, `/meetings` |
+| My day, tasks, meetings, calendar feed, two-way calendar sync (needs Google or Microsoft keys) | `/my-day`, `/tasks`, `/meetings` |
 | Owner profit and accounting export | `/profit`, `/cpa` |
 | Program routes and feed health | `/connections` |
 | Split rules, per-item payments, contract check | `/rules`, `/items`, `/money` |
@@ -87,14 +87,14 @@ This is the developer's own evidence from automated tests on synthetic data. It 
 | X03 to X10 | Tested | X03 in `99_day_and_scope.sql` |
 | X11 | Tested | Backup, restore and rerun in `tests/db/restore.sh` |
 | X12 | Tested | |
-| X13 | Partly | Files tested. Overlapping data from a statement API cannot be tested before a processor gives access |
+| X13 | Tested | The same month by file and by API, in either order, adds nothing twice. Synthetic data, in `99d_processor_feeds.sql` |
 | X14, X15 | Tested | |
 | X16 | Tested | Two test installations with their own database, keys and secrets. Repeat on the real pair |
 | X17 to X19 | Tested | |
 | X20 | Partly | Rules tested without a live AI service |
 | X21 | Tested |  |
 | X22 to X24 | Tested | |
-| X25 | Partly | The figures are tested. The owner and task for the gap are not checked by name |
+| X25 | Tested | Expected, accepted, received, and one task with an owner for the gap, in `99e_remaining_scope.sql` |
 | X26 | Tested | Synthetic feed and staff member |
 
 ### F01 to F34
