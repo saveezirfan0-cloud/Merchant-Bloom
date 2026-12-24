@@ -16,7 +16,7 @@ export function RowsEditor({ name, columns, initial = [], add = "Add a row", bla
   return (
     <div>
       <input type="hidden" name={name} value={JSON.stringify(rows.map((x) => x.r))} />
-      <div className="overflow-x-auto"><table className="min-w-full text-sm"><thead><tr>{columns.map((c) => <th key={c.key} className="px-1 pb-1 text-left text-xs font-medium text-slate-500">{c.label}</th>)}<th /></tr></thead>
+      <div className="relative overflow-x-auto"><table className="min-w-full text-sm"><thead><tr>{columns.map((c) => <th key={c.key} className="px-1 pb-1 text-left text-xs font-medium text-slate-500">{c.label}</th>)}<th><span className="sr-only">Actions</span></th></tr></thead>
         <tbody>{rows.map((x, i) => <tr key={x.id}>{columns.map((c) => { const id = `${name}-${x.id}-${c.key}`, label = `${c.label}, row ${i + 1}`; return (
           <td key={c.key} className={cx("px-1 py-1", c.wide ? "min-w-56" : c.type === "check" ? "text-center" : "min-w-28")}>
             {c.type === "check" ? <input id={id} aria-label={label} type="checkbox" checked={Boolean(x.r[c.key])} onChange={(e) => set(x.id, c.key, e.target.checked)} className="rounded border-slate-300" />

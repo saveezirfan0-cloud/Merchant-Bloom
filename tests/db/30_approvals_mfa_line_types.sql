@@ -116,10 +116,10 @@ select tests.ok(tests.error_of('update public.app_settings set require_mfa_all =
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000001","role":"authenticated","aal":"aal2"}';
 update public.app_settings set require_mfa_all = true;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000003","role":"authenticated","aal":"aal1"}';
-select tests.ok((select count(*) from public.merchants) = 0 and (select count(*) from public.residuals_view) = 0,
+select tests.ok((select count(*) from public.partner_merchants) = 0 and (select count(*) from public.residuals_view) = 0,
   'ISO partner without 2FA sees nothing (enforced in the database)');
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000003","role":"authenticated","aal":"aal2"}';
-select tests.ok((select count(*) from public.merchants) > 0, 'ISO partner with 2FA sees its merchants');
+select tests.ok((select count(*) from public.partner_merchants) > 0, 'ISO partner with 2FA sees its merchants');
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000002","role":"authenticated","aal":"aal1"}';
 select tests.ok(not public.is_staff() and (select count(*) from public.merchants) = 0, 'Staff without 2FA sees nothing');
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000001","role":"authenticated","aal":"aal1"}';
@@ -151,9 +151,9 @@ select tests.ok((select (res->>'inserted')::int from m2) = 0 and (select (res->>
   'A re-exported copy with different formatting and order adds nothing');
 create temp table m3 as select public.import_residuals('multi_2027-01_short.csv', repeat('0', 64), :'multi_proc', '2027-01-01',
   format('[{"row":2,"mid":%1$s,"line_type":"Monthly Fee","amount":-15}]', to_json(:'alpha_mid'::text))::jsonb) as res;
-select tests.ok((select (res->>'missing_rows')::int from m3) = 1
-            and exists (select 1 from public.statement_exceptions where kind = 'missing_row' and mid = :'alpha_mid' and status = 'open'),
-  'A file with one fee fewer flags the missing row instead of guessing');
+select tests.ok((select (res->>'missing_rows')::int from m3) = 3
+            and (select count(*) from public.statement_exceptions where kind = 'missing_row' and mid = :'alpha_mid' and period = '2027-01-01' and status = 'open') = 3,
+  'A full file without the residual, the adjustment and one of the fees flags all three missing rows');
 select tests.ok(tests.error_of(format($q$update public.residual_lines set line_type = 'other' where mid = %L and period = '2027-01-01'$q$,
   :'alpha_mid')) is not null, 'A line type cannot be changed after import');
 rollback;

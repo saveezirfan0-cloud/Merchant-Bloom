@@ -1,6 +1,6 @@
 "use client";
-import { useActionState } from "react";
 import { Alert, button, input, label } from "@/components/ui";
+import { useFormAction } from "@/components/useFormAction";
 import type { IsoPartner } from "@/lib/types";
 import type { ChangeState } from "../actions";
 
@@ -8,10 +8,10 @@ export function MerchantChangeForm({ action, partners, currentIso, currentSplit 
   action: (p: ChangeState, fd: FormData) => Promise<ChangeState>;
   partners: IsoPartner[]; currentIso: string | null; currentSplit: number | null;
 }) {
-  const [state, formAction, pending] = useActionState<ChangeState, FormData>(action, {});
+  const { state, pending, form } = useFormAction<ChangeState>(action, {});
   if (state.ok) return <Alert tone="green">{state.ok}</Alert>;
   return (
-    <form action={formAction} className="space-y-3 text-sm">
+    <form {...form} className="space-y-3 text-sm">
       {state.error && <Alert tone="red">{state.error}</Alert>}
       <label className="flex items-center gap-2 font-medium text-slate-700">
         <input type="checkbox" name="change_iso" className="rounded border-slate-300" /> Move to another ISO partner

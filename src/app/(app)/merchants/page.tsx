@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, button, input, statusTone, table } from "@/components/ui";
 import { dateOnly, pct } from "@/lib/format";
+import { accountsFor } from "@/lib/people";
 import type { IsoPartner, Merchant } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Merchants" };
@@ -22,7 +23,7 @@ export default async function MerchantsPage({ searchParams }: { searchParams: Pr
   const partners = (partnersRaw ?? []) as IsoPartner[];
   const partnerById = new Map(partners.map((p) => [p.id, p]));
 
-  let query = supabase.from("merchants").select("*", { count: "exact" }).order("dba_name").range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  let query = supabase.from(accountsFor(s.role)).select("*", { count: "exact" }).order("dba_name").range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   if (q) query = query.or(`dba_name.ilike.%${q}%,mid.ilike.%${q}%,legal_name.ilike.%${q}%`);
   if (s.isStaff && sp.iso === "none") query = query.is("iso_partner_id", null);
   else if (s.isStaff && sp.iso) query = query.eq("iso_partner_id", sp.iso);
@@ -46,13 +47,13 @@ export default async function MerchantsPage({ searchParams }: { searchParams: Pr
         <form className="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
           <input name="q" defaultValue={sp.q} placeholder="Search name or MID…" className={input + " max-w-xs"} />
           {s.isStaff && (
-            <select name="iso" defaultValue={sp.iso ?? ""} className={input + " max-w-[220px]"}>
+            <select name="iso" aria-label="ISO partner" defaultValue={sp.iso ?? ""} className={input + " max-w-[220px]"}>
               <option value="">All ISO partners</option>
               <option value="none">Unassigned</option>
               {partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           )}
-          <select name="status" defaultValue={sp.status ?? ""} className={input + " max-w-[160px]"}>
+          <select name="status" aria-label="Status" defaultValue={sp.status ?? ""} className={input + " max-w-[160px]"}>
             <option value="">Any status</option>
             {["active", "pending", "inactive", "closed"].map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}
           </select>
@@ -75,12 +76,12 @@ export default async function MerchantsPage({ searchParams }: { searchParams: Pr
                   const split = m.split_pct_override ?? partner?.default_split_pct ?? null;
                   return (
                     <tr key={m.id} className={table.row}>
-                      <td className={table.td}><TextLink href={`/merchants/${m.id}`}>{m.dba_name}</TextLink>{m.city && <div className="text-xs text-slate-400">{m.city}, {m.state}</div>}</td>
+                      <td className={table.td}><TextLink href={`/merchants/${m.id}`}>{m.dba_name}</TextLink>{m.city && <div className="text-xs text-slate-500">{m.city}, {m.state}</div>}</td>
                       <td className={table.td + " font-mono text-xs"}>{m.mid}</td>
                       {s.isStaff && <td className={table.td}>{partner ? partner.name : <Badge tone="amber">Unassigned</Badge>}</td>}
                       <td className={table.td}>{m.processor ?? "—"}</td>
                       <td className={table.td}><Badge tone={statusTone(m.status)}>{m.status}</Badge></td>
-                      <td className={table.tdRight}>{pct(split)}{m.split_pct_override !== null && <span className="ml-1 text-xs text-slate-400">(override)</span>}</td>
+                      <td className={table.tdRight}>{pct(split)}{m.split_pct_override !== null && <span className="ml-1 text-xs text-slate-500">(override)</span>}</td>
                       <td className={table.td}>{dateOnly(m.opened_on)}</td>
                     </tr>
                   );

@@ -1,16 +1,16 @@
 "use client";
 import Link from "next/link";
-import { useActionState } from "react";
 import { importResiduals, type ImportState } from "./actions";
 import { Alert, button, input, label } from "@/components/ui";
+import { useFormAction } from "@/components/useFormAction";
 import { money } from "@/lib/format";
 
 export function ImportForm({ processors, programs, defaultPeriod }: { processors: string[]; programs: { id: string; label: string }[]; defaultPeriod: string }) {
-  const [state, action, pending] = useActionState<ImportState, FormData>(importResiduals, {});
+  const { state, pending, key, form } = useFormAction<ImportState>(importResiduals, {}, (s) => s.result?.status === "ok");
   const r = state.result;
   return (
     <div className="space-y-5">
-      <form action={action} className="grid gap-4 sm:grid-cols-2">
+      <form key={key} {...form} className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor="file" className={label}>Processor residual file (.csv)</label>
           <input id="file" name="file" type="file" accept=".csv,text/csv" required

@@ -68,6 +68,10 @@ begin
     (src, 'Harbor Pay', '{"Processor":"Harbor Pay","Support phone":"555-0177","Cutoff time":"6:00 PM ET","Portal":"https://harbor.example.com"}', null, 'accepted'), (src, 'Lakeside Gateway', null, '{"Processor":"Lakeside Gateway","Support phone":"555-0190","Cutoff time":"","Portal":""}', 'new');
 
   update public.agreements set etf_kind = 'amount', etf_amount = 2500, etf_expires_on = current_date + 300, reserve_terms = '5% rolling, six months (demo)', settlement_terms = 'Next business day (demo)' where title = 'Harbor Pay reseller agreement (demo)';
+  -- Months before the newest one count as settled before the CRM, so its statement can be closed in the demo.
+  perform public.set_opening_balance(x.kind, x.id, (select max(period) from public.residual_lines), 0)
+     from (select 'iso' kind, id from public.iso_partners union all select 'referral', id from public.referral_partners) x
+    where not exists (select 1 from public.payee_periods q where q.payee_kind = x.kind and q.payee_id = x.id);
   perform public.record_milestone(cafe, 'first_transaction', '2026-10-02', 'Processor portal, batch 1 (demo)');
   perform set_config('request.jwt.claims', '', true);
 end $$;

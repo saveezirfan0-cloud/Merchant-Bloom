@@ -10,7 +10,7 @@ import { closeStatement, saveExpectation, settleGap } from "./actions";
 
 export const metadata: Metadata = { title: "Deposits & statements" };
 
-type Rec = { expected: number; statement: number | null; deposited: number; statement_gap: number; deposit_gap: number; deposits: { reference: string; amount: number }[] };
+type Rec = { expected: number; statement: number | null; deposited: number; excludes_private: boolean; statement_gap: number; deposit_gap: number; deposits: { reference: string; amount: number }[] };
 
 export default async function MoneyPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const s = await requireRole("owner", "staff");
@@ -43,7 +43,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const { data: checks } = s.isOwner ? await supabase.rpc("contract_check", { p_period: period }) : { data: null };
   const TONE: Record<string, "green" | "amber" | "gray"> = { matched: "green", settled: "green", gap: "amber" };
   const dash = (v: number | null) => (v === null ? "—" : money(v));
-  type Closed = { payee_kind: string; payee_id: string; period: string; earnings: number; carried_in: number; recovered: number; carried_out: number; payable: number };
+  type Closed = { payee_kind: string; payee_id: string; period: string; earnings: number; true_up: number; true_ups: { period: string; amount: number }[]; carried_in: number; recovered: number; carried_out: number; payable: number };
   const closedRows = (closed ?? []) as Closed[];
 
   return (
@@ -70,13 +70,14 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
             </tbody>
           </table>
         )}
+        {recs.some(({ rec }) => rec?.excludes_private) && <p className="px-5 py-3 text-xs text-slate-500">Private items are not included in E and S. The designated owner sees the full figures.</p>}
       </Card>
 
       {s.isOwner && (
         <Card title={`Contract check · ${periodLabel(period)}`} className="mt-6" padded={false}
           description="What the contract says we are owed, from a source other than the payer's own statement. Without that source the month stays unverified. An open gap stops payout approval until it is settled.">
           <DataTable head={["Processor", ">Contract", ">Statement", ">Deposit", ">Calculation gap", ">Cash gap", ">Total gap", "Status"]} empty="Nothing to check for this month"
-            rows={((checks ?? []) as Check[]).map((c) => [
+            rowKeys={((checks ?? []) as Check[]).map((c) => c.processor_id)} rows={((checks ?? []) as Check[]).map((c) => [
               <div key="p">{c.processor}{c.evidence && <Muted>{c.evidence}</Muted>}</div>,
               <div key="e">{dash(c.expected)}{c.shared_base !== null && <Muted>of {money(c.shared_base)}</Muted>}{c.override !== null && <Muted>override {money(c.override)}</Muted>}</div>,
               dash(c.statement), dash(c.deposited), dash(c.calculation_gap), dash(c.cash_gap), dash(c.total_gap),
@@ -96,23 +97,24 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         </Card>)}
 
       <Card title={`Partner statements · ${periodLabel(period)}`} className="mt-6" padded={false}
-        description="Earnings include published, unheld lines (split-rule allocations where posted) plus approved adjustments landing in this month.">
+        description="Earnings include published, unheld lines (split-rule allocations where posted) plus approved adjustments landing in this month. A change to an earlier closed statement is settled in the next one, on its own line.">
         <table className={table.table + " w-full"}>
-          <thead><tr><th className={table.th}>Payee</th><th className={table.thRight}>Earnings</th><th className={table.thRight}>Loss brought in</th><th className={table.thRight}>Recovered</th><th className={table.thRight}>Carried forward</th><th className={table.thRight}>Payable</th><th className={table.th}></th></tr></thead>
+          <thead><tr><th className={table.th}>Payee</th><th className={table.thRight}>Earnings</th><th className={table.thRight}>Earlier months</th><th className={table.thRight}>Loss brought in</th><th className={table.thRight}>Recovered</th><th className={table.thRight}>Carried forward</th><th className={table.thRight}>Payable</th><th className={table.th}><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{payees.map((p, i) => {
             const c = closedRows.find((x) => x.payee_kind === p.kind && x.payee_id === p.id && x.period === period);
             const later = closedRows.some((x) => x.payee_kind === p.kind && x.payee_id === p.id && x.period > period);
             return (
               <tr key={`${p.kind}${p.id}`}>
-                <td className={table.td}>{p.name} <span className="text-xs text-slate-400">{p.kind === "iso" ? "ISO" : "Referral"}</span></td>
+                <td className={table.td}>{p.name} <span className="text-xs text-slate-500">{p.kind === "iso" ? "ISO" : "Referral"}</span></td>
                 <td className={table.tdRight}>{money(c ? c.earnings : earnings[i])}</td>
+                <td className={table.tdRight}>{c ? money(c.true_up) : "—"}{c?.true_ups.map((t) => <div key={t.period} className="text-xs text-slate-500">{periodLabel(t.period)} {money(t.amount)}</div>)}</td>
                 <td className={table.tdRight}>{c ? money(c.carried_in) : "—"}</td>
                 <td className={table.tdRight}>{c ? money(c.recovered) : "—"}</td>
                 <td className={table.tdRight}>{c ? money(c.carried_out) : "—"}</td>
                 <td className={table.tdRight + " font-medium"}>{c ? money(c.payable) : "—"}</td>
                 <td className={table.td}>{c ? <Badge tone="green">closed</Badge> : later ? <Badge>later month closed</Badge>
-                  : s.isOwner && earnings[i] !== 0 ? <ActionForm action={closeStatement.bind(null, p.kind, p.id, period)} submit="Close statement" variant="secondary" confirm="Closing is final for this payee and month. Continue?" />
-                  : <span className="text-xs text-slate-400">open</span>}</td>
+                  : s.isOwner && (earnings[i] !== 0 || closedRows.some((x) => x.payee_kind === p.kind && x.payee_id === p.id)) ? <ActionForm action={closeStatement.bind(null, p.kind, p.id, period)} submit="Close statement" variant="secondary" confirm="Closing is final for this payee and month. Continue?" />
+                  : <span className="text-xs text-slate-500">open</span>}</td>
               </tr>);
           })}</tbody>
         </table>

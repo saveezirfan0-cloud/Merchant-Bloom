@@ -72,7 +72,7 @@ export default async function ApprovalsPage() {
                         <TextLink href={`/residuals/${c.residual_line_id}`}>{l?.dba_name ?? "Line"}</TextLink>
                         <div className="text-xs text-slate-500">{l ? `${periodLabel(l.period)} · ${l.processor}${l.line_type !== "residual" ? ` · ${lineTypeLabel(l.line_type)}` : ""} · ${l.iso_partner_name ?? "Unassigned"}` : ""}</div>
                         <div className="mt-1.5 whitespace-normal text-slate-700">&ldquo;{c.reason}&rdquo;</div>
-                        <div className="text-xs text-slate-400">Proposed by {who(c.requested_by)} · {dateTime(c.requested_at)}</div>
+                        <div className="text-xs text-slate-500">Proposed by {who(c.requested_by)} · {dateTime(c.requested_at)}</div>
                       </td>
                       <td className={table.tdRight}>{money(l?.current_amount ?? c.amount_at_request)}</td>
                       <td className={table.tdRight + " font-semibold text-slate-900"}>{money(c.proposed_amount)}</td>
@@ -103,9 +103,9 @@ export default async function ApprovalsPage() {
                   const m = merchants.get(c.merchant_id);
                   return (
                     <tr key={c.id} className="align-top">
-                      <td className={table.td}><TextLink href={`/merchants/${c.merchant_id}`}>{m?.dba_name ?? "Merchant"}</TextLink><div className="font-mono text-xs text-slate-400">{m?.mid}</div>
+                      <td className={table.td}><TextLink href={`/merchants/${c.merchant_id}`}>{m?.dba_name ?? "Merchant"}</TextLink><div className="font-mono text-xs text-slate-500">{m?.mid}</div>
                         <div className="mt-1.5 whitespace-normal text-slate-700">&ldquo;{c.reason}&rdquo;</div>
-                        <div className="text-xs text-slate-400">Proposed by {who(c.requested_by)} · {dateTime(c.requested_at)}</div></td>
+                        <div className="text-xs text-slate-500">Proposed by {who(c.requested_by)} · {dateTime(c.requested_at)}</div></td>
                       <td className={table.td + " whitespace-normal"}>
                         {c.change_iso && <div>ISO: {pname(c.old_iso_partner_id)} → <b>{pname(c.new_iso_partner_id)}</b></div>}
                         {c.change_split && <div>Split: {split(c.old_split_pct_override)} → <b>{split(c.new_split_pct_override)}</b></div>}

@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { toPeriod } from "@/lib/format";
-import { type FormState, num, opt } from "@/lib/form";
+import { type FormState, badNumber, num, opt } from "@/lib/form";
 
 export type SettingsState = { error?: string; ok?: string };
 
@@ -40,8 +40,11 @@ export async function lockPeriod(_prev: SettingsState, fd: FormData): Promise<Se
 
 export async function saveOps(_p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
+  const bad = badNumber(fd, "ai_monthly_cap_usd", "ai_max_data_age_days", "mailbox_poll_minutes", "case_default_hours", "meeting_grace_minutes");
+  if (bad) return { error: bad };
   const row = { ai_enabled: fd.get("ai_enabled") === "on", ai_monthly_cap_usd: num(fd, "ai_monthly_cap_usd") ?? 0, ai_max_data_age_days: num(fd, "ai_max_data_age_days"), mailbox_poll_minutes: num(fd, "mailbox_poll_minutes"), case_default_hours: num(fd, "case_default_hours"),
-    case_owner: opt(fd, "case_owner"), backup_person: opt(fd, "backup_person"), backup_expected: fd.get("backup_expected") === "on" };
+    case_owner: opt(fd, "case_owner"), backup_person: opt(fd, "backup_person"), backup_expected: fd.get("backup_expected") === "on",
+    meeting_grace_minutes: num(fd, "meeting_grace_minutes") ?? 15, alert_email: fd.get("alert_email") === "on" };
   const { data, error } = await (await createClient()).from("ops_settings").update(row).eq("id", true).select("id");
   if (error || !data?.length) return { error: error?.message ?? "Not permitted" };
   revalidatePath("/settings");

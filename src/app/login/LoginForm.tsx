@@ -1,12 +1,12 @@
 "use client";
-import { useActionState } from "react";
 import { signIn, type LoginState } from "./actions";
 import { input, label, button } from "@/components/ui";
+import { useFormAction } from "@/components/useFormAction";
 
 export function LoginForm({ next }: { next?: string }) {
-  const [state, action, pending] = useActionState<LoginState, FormData>(signIn, {});
+  const { state, pending, form } = useFormAction<LoginState>(signIn, {});
   return (
-    <form action={action} className="space-y-4">
+    <form {...form} className="space-y-4">
       <input type="hidden" name="next" value={next ?? ""} />
       <div>
         <label htmlFor="email" className={label}>Email</label>

@@ -18,8 +18,9 @@ services:
     env_file:
       - path: .env.server
         required: false
+    # Reached only through the proxy on this server (Caddy or nginx), which adds the visitor's real address.
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     restart: unless-stopped
 
   # Calls the scheduled job every 5 minutes (mailbox, reminders, alerts, sealed copies).

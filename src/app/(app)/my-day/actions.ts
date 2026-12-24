@@ -2,13 +2,14 @@
 import { siteUrl } from "@/lib/server/site";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type FormState, num, opt, revalidate, rpc, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, rpc, str } from "@/lib/form";
 import { calendarUrl, parseIcs } from "@/lib/server/ics";
 import { newToken, sha256 } from "@/lib/server/crypto";
 import { transcribe, transcribeReady } from "@/lib/server/ai";
 import { allowRate } from "@/lib/audit";
-import { proposeTask } from "@/lib/voice";
-import { today } from "@/lib/time";
+import { ZONES, proposeTask } from "@/lib/voice";
+import { localToIso } from "@/lib/time";
+import { accountOptions, team } from "@/lib/people";
 
 export async function readAlert(id: number): Promise<FormState> {
   await requireRole("owner", "staff");
@@ -17,6 +18,8 @@ export async function readAlert(id: number): Promise<FormState> {
 
 export async function savePrefs(_p: FormState, fd: FormData): Promise<FormState> {
   const s = await requireRole("owner", "staff");
+  const bad = badNumber(fd, "morning_hour", "evening_hour", "days_ahead");
+  if (bad) return { error: bad };
   const { error } = await (await createClient()).from("reminder_prefs").upsert({
     profile_id: s.userId, morning_agenda: fd.get("morning_agenda") === "on", end_of_day: fd.get("end_of_day") === "on",
     morning_hour: num(fd, "morning_hour") ?? 8, evening_hour: num(fd, "evening_hour") ?? 18, timezone: str(fd, "timezone", 60) || "America/New_York", days_ahead: num(fd, "days_ahead") ?? 1,
@@ -86,14 +89,15 @@ export async function proposeVoice(_p: FormState, fd: FormData): Promise<FormSta
     try { text = await transcribe(audio); } catch (e) { return { error: e instanceof Error ? e.message : "Transcription failed." }; }
   }
   if (text.length < 3) return { error: "Say or type the note first." };
-  const { error } = await sb.from("voice_notes").insert({ profile_id: s.userId, transcript: text, proposed: proposeTask(text, new Date(`${today()}T00:00:00Z`)) });
+  const [people, accounts] = await Promise.all([team(), accountOptions()]);
+  const { error } = await sb.from("voice_notes").insert({ profile_id: s.userId, transcript: text, proposed: proposeTask(text, new Date(), people.options, accounts) });
   if (error) return { error: error.message };
   revalidate("/my-day");
   return { ok: "Check the proposed task below, then confirm it." };
 }
 
 export async function confirmVoice(id: number, _p: FormState, fd: FormData): Promise<FormState> {
-  const s = await requireRole("owner", "staff");
+  await requireRole("owner", "staff");
   const sb = await createClient();
   if (fd.get("decision") === "discard") {
     await sb.from("voice_notes").update({ status: "discarded" }).eq("id", id).eq("status", "proposed");
@@ -102,10 +106,14 @@ export async function confirmVoice(id: number, _p: FormState, fd: FormData): Pro
   }
   const title = str(fd, "title", 300);
   if (title.length < 2) return { error: "Give the task a title." };
+  const who = str(fd, "assigned_to"), date = opt(fd, "due_on"), time = opt(fd, "due_time"), tz = ZONES.find(([z]) => z === str(fd, "tz"))?.[0] ?? ZONES[0][0], account = opt(fd, "merchant_id");
+  if (!who) return { error: "Choose who this is for." };
+  if (account === "?") return { error: "Choose the account, or None." };
+  if (time && !date) return { error: "Give the day as well." };
   // Claim the note first, so confirming twice cannot make two tasks.
   const { data: claimed } = await sb.from("voice_notes").update({ status: "accepted" }).eq("id", id).eq("status", "proposed").select("id");
   if (!claimed?.length) return { error: "This note was already handled." };
-  const { data, error } = await sb.from("tasks").insert({ title, details: opt(fd, "details", 2000), due_on: opt(fd, "due_on"), recurrence: str(fd, "recurrence") || "none", assigned_to: opt(fd, "assigned_to") ?? s.userId }).select("id").single();
+  const { data, error } = await sb.from("tasks").insert({ title, details: opt(fd, "details", 2000), due_on: date, ...(time ? { due_at: localToIso(`${date}T${time}`, tz), due_tz: tz } : {}), recurrence: str(fd, "recurrence") || "none", assigned_to: who, merchant_id: account }).select("id").single();
   if (error) { await sb.from("voice_notes").update({ status: "proposed" }).eq("id", id); return { error: error.message }; }
   await sb.from("voice_notes").update({ task_id: data.id }).eq("id", id);
   revalidate("/my-day", "/tasks");

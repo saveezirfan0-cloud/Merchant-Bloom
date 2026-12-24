@@ -6,6 +6,13 @@ const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
 const fold = (l: string) => l.match(/.{1,70}/gu)!.join("\r\n ");
 
 export type FeedItem = { uid: string; title: string; start: Date; end?: Date; allDay?: boolean; location?: string | null };
+/** One entry for a meeting. Without `open`, the record is private and only the time is shown. */
+export const meetingItem = (m: { id: string; title: string; location: string | null; starts_at: string; ends_at: string }, open: boolean): FeedItem => ({ uid: m.id, title: open ? m.title : "Meeting", location: open ? m.location : null, start: new Date(m.starts_at), end: new Date(m.ends_at) });
+/** One entry for a dated task: half an hour up to an exact deadline, or the whole day. */
+export const taskItem = (t: { id: string; title: string; due_on: string; due_at: string | null }, open: boolean): FeedItem => {
+  const title = open ? `Task: ${t.title}` : "Task", uid = `task-${t.id}`;
+  return t.due_at ? { uid, title, start: new Date(Date.parse(t.due_at) - 30 * 60_000), end: new Date(t.due_at) } : { uid, title, start: new Date(`${t.due_on}T00:00:00Z`), allDay: true };
+};
 export function buildIcs(items: FeedItem[]) {
   const out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Merchant Bloom//CRM//EN", "X-WR-CALNAME:Merchant Bloom"];
   for (const i of items) {

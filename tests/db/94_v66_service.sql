@@ -134,7 +134,7 @@ select tests.ok((select cost = 320 and recovered = 120 and unrecovered = 200 and
 select public.move_terminal(:'ta', 'returned', current_date); select public.move_terminal(:'ta', 'stock', current_date);
 select tests.ok((select count(*) from public.terminal_moves where terminal_id = :'ta') = 6 and (select merchant_id is null from public.terminals where id = :'ta'), 'Back in stock with its whole history');
 
-\echo --- DocuSign packages [DS01 to DS12, U58-15, U60-16, U61-07] ---
+\echo --- DocuSign packages [DS01, DS02, DS04 to DS07, DS09 to DS12, U58-15, U60-16, U61-07] ---
 select public.save_ds_template('{"name":"Processing agreement","kind":"processing_agreement","external_id":"tpl-1","sensitive":true,"needs_company_signer":true,"fields":[{"key":"legal_name","label":"Legal name","required":true},{"key":"tax_id","label":"Tax ID"}]}') as tp1 \gset
 select public.save_ds_template('{"name":"W-9 request","kind":"w9_request","external_id":"tpl-2","sensitive":false,"fields":[]}') as tp2 \gset
 create function pg_temp.pack(p_m uuid, p_t uuid, p_x jsonb default '{}') returns uuid language sql as $$ select public.ds_save(jsonb_build_object('title', 'S66 pack', 'link_kind', 'merchant', 'link_id', p_m, 'expires_on', current_date + 30, 'documents', jsonb_build_array(jsonb_build_object('template_id', p_t, 'prefill', '{"legal_name":"S66 One LLC"}'::jsonb)), 'recipients', '[{"name":"Olga Owner","email":"olga@example.com"},{"name":"Pat Partner","email":"pat@example.com"},{"name":"Vera Company","email":"vera@example.com","role":"company_signer","routing":"2"}]'::jsonb) || p_x) $$;
@@ -182,6 +182,7 @@ insert into public.vault_blobs (document_id, key_id, iv, tag, ciphertext) values
 select public.ds_filed(:'e1', jsonb_build_array(jsonb_build_object('part', 'document', 'position', 1, 'vault_document_id', :'d1', 'sha256', (select sha256 from public.vault_documents where id = :'d1')), jsonb_build_object('part', 'certificate', 'vault_document_id', :'d2', 'sha256', (select sha256 from public.vault_documents where id = :'d2'))));
 select public.run_work_monitors();
 select tests.ok((select filing from public.ds_envelopes where id = :'e1') = 'filed' and (select status from public.follow_ups where issue_key = 'sign:' || :'e1' || ':filing') = 'cleared', 'Filed after recovery, and the follow-up clears');
+select tests.ok((select count(*) from public.alerts where dedupe_key = 'ds-done:' || :'e1') = 1, 'and one alert says it is signed and filed [DS11]');
 set local role authenticated; set local request.jwt.claims = :'owner';
 select tests.ok(tests.error_of(format($q$select public.ds_authorize(%L, 'void', 'Wrong terms')$q$, :'e1')) like '%completed agreement stays%', 'A completed agreement cannot be voided');
 set local request.jwt.claims = :'staff';
@@ -233,7 +234,7 @@ insert into public.applications (program_id, dba_name, source_key, legal_entity_
 insert into public.bank_references (merchant_id, purpose, holder, bank_name, last4, external_ref, source, effective_on) values (:'m3', 'settlement', 'S66 Hidden LLC', 'Third Test', '9876', 'VAULT-11', 'Bank letter', current_date);
 insert into public.terminals (serial, model, status, merchant_id, custody) values ('S66-HID', 'T-One', 'installed', :'m3', 'merchant') returning id as th \gset
 insert into public.terminal_costs (terminal_id, kind, amount, incurred_on, source_ref) values (:'th', 'device', 1, current_date, 'S66-HIDDEN-INV');
-delete from public.terminals where id = :'th';
+delete from public.terminal_costs where terminal_id = :'th'; delete from public.terminal_moves where terminal_id = :'th'; delete from public.terminals where id = :'th';
 select tests.ok((select count(*) from public.audit_log where concat(old_data, new_data) ~ 'S66 Secret|S66 Hidden|S66-HID' and not private) = 0 and (select count(*) from public.audit_log where concat(old_data, new_data) ~ 'S66 Secret|S66 Hidden|S66-HID') >= 5, 'Every change to a private record is private in the log too');
 select tests.ok(not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname not in (select table_name from public.data_manifest()) and c.relname not in ('job_heartbeats', 'rate_limit_hits', 'signing_secrets', 'profiles', 'invitations')), 'The restore check counts every table');
 set local role authenticated; set local request.jwt.claims = :'staff';

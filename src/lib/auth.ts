@@ -3,6 +3,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { logEvent } from "@/lib/audit";
 import { mayOpen } from "@/lib/page-modules";
 import type { AppRole, IsoPartner, Profile } from "@/lib/types";
 
@@ -99,8 +100,8 @@ export async function requirePrivateOwner(): Promise<Session> {
 }
 
 /** Writes a refused page to the audit log. The path is set by the middleware, without its query. */
-async function logDenied(reason: string) {
-  try { await (await createClient()).rpc("log_event", { p_action: "access_denied", p_details: { path: (await headers()).get("x-path") ?? "unknown", reason } }); } catch { /* auditing must never break the page */ }
+export async function logDenied(reason: string) {
+  await logEvent(await createClient(), "access_denied", { path: (await headers()).get("x-path") ?? "unknown", reason });
 }
 /** A record that is not there, or is not theirs. The answer is the same either way; the attempt is logged. */
 export async function refuse(): Promise<never> {

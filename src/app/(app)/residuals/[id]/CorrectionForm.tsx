@@ -1,18 +1,16 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
 import type { CorrectionState } from "../actions";
 import { Alert, button, input, label } from "@/components/ui";
+import { useFormAction, whenOk } from "@/components/useFormAction";
 
 export function CorrectionForm({ action, current, mode }: {
   action: (p: CorrectionState, fd: FormData) => Promise<CorrectionState>; current: number;
   /** "record" for the owner, "propose" for staff */
   mode: "record" | "propose";
 }) {
-  const [state, formAction, pending] = useActionState<CorrectionState, FormData>(action, {});
-  const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (state.ok) ref.current?.reset(); }, [state]);
+  const { state, pending, key, form } = useFormAction<CorrectionState>(action, {}, whenOk);
   return (
-    <form ref={ref} action={formAction} className="space-y-4">
+    <form key={key} {...form} className="space-y-4">
       {state.error && <Alert tone="red">{state.error}</Alert>}
       {state.ok && <Alert tone="green">{state.ok}</Alert>}
       <div>

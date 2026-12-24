@@ -4,7 +4,7 @@ import { requirePrivateOwner, requireRole } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { type FormState, num, opt, revalidate, rows, rpc, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, rows, rpc, str } from "@/lib/form";
 import { splitLink } from "@/lib/links";
 import { docusign, docusignReady, sendEnvelope } from "@/lib/server/docusign";
 
@@ -62,6 +62,8 @@ export async function saveDsTemplate(_p: FormState, fd: FormData): Promise<FormS
 }
 export async function saveDsSettings(_p: FormState, fd: FormData): Promise<FormState> {
   await requirePrivateOwner();
+  const bad = badNumber(fd, "allowance", "used", "warn_at");
+  if (bad) return { error: bad };
   const { data, error } = await (await createClient()).from("ds_settings").update({ environment: str(fd, "environment"), account_ref: opt(fd, "account_ref", 80), enabled: fd.get("enabled") === "on", allowance: num(fd, "allowance"), used: num(fd, "used") ?? 0, period_start: opt(fd, "period_start"), warn_at: num(fd, "warn_at") ?? 5, overage_approved_until: opt(fd, "overage_approved_until") }).eq("id", true).select("id");
   if (error || !data?.length) return { error: error?.message ?? "Not allowed." };
   revalidate("/signing/docusign", "/signing/docusign/templates");

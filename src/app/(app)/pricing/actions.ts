@@ -1,7 +1,7 @@
 "use server";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type FormState, num, opt, revalidate, rpc, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, rpc, str } from "@/lib/form";
 import { money } from "@/lib/format";
 
 const MODES = ["marginal", "all_volume", "flat", "pct_fixed", "unconfirmed"] as const;
@@ -18,6 +18,8 @@ function parseBands(text: string) {
 
 export async function createSchedule(_p: FormState, fd: FormData): Promise<FormState> {
   const s = await requireRole("owner");
+  const bad = badNumber(fd, "flat_rate", "pct", "fixed_fee", "min_fee", "reference_rate");
+  if (bad) return { error: bad };
   const mode = str(fd, "mode") as (typeof MODES)[number];
   if (!MODES.includes(mode)) return { error: "Choose a pricing type." };
   const bands = mode === "marginal" || mode === "all_volume" ? parseBands(str(fd, "bands")) : [];
@@ -36,8 +38,11 @@ export async function createSchedule(_p: FormState, fd: FormData): Promise<FormS
 
 export async function calculate(scheduleId: string, _p: FormState, fd: FormData): Promise<FormState> {
   const s = await requireRole("owner", "staff");
+  const bad = badNumber(fd, "units");
+  if (bad) return { error: bad };
   const units = num(fd, "units") ?? 0;
-  const txns = str(fd, "txns").split(/[\s,;]+/).filter(Boolean).map(Number).filter((n) => !Number.isNaN(n));
+  const txns = str(fd, "txns").split(/[\s,;]+/).filter(Boolean).map(Number);
+  if (txns.some(Number.isNaN)) return { error: "Enter the transaction amounts as numbers, separated by commas." };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("schedule_cost", { p_schedule_id: scheduleId, p_units: units, p_txn_amounts: txns.length ? txns : null });
   if (error) return { error: error.message };
@@ -52,6 +57,8 @@ export async function calculate(scheduleId: string, _p: FormState, fd: FormData)
 
 export async function referenceSplit(scheduleId: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
+  const bad = badNumber(fd, "units", "fees", "pct");
+  if (bad) return { error: bad };
   const units = num(fd, "units"), fees = num(fd, "fees"), pct = num(fd, "pct");
   if (units === null || fees === null || pct === null) return { error: "Enter the items, the fees and the partner share." };
   return rpc("reference_split", { p_schedule_id: scheduleId, p_units: units, p_fees: fees, p_partner_pct: pct }, (d) => {
@@ -68,6 +75,8 @@ export async function poolShares(scheduleId: string, period: string, _p: FormSta
 
 export async function allocate(_p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner", "staff");
+  const bad = badNumber(fd, "total");
+  if (bad) return { error: bad };
   const total = num(fd, "total");
   const weights = str(fd, "weights").split(/[\s,;]+/).filter(Boolean).map(Number);
   if (total === null || !weights.length || weights.some(Number.isNaN)) return { error: "Enter a total and the weights." };

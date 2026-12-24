@@ -42,20 +42,20 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       <ol className="mb-6 flex flex-wrap gap-1">
         {PIPELINE.map((st, i) => {
           const reached = PIPELINE.indexOf(lead.stage) >= i;
-          return <li key={st} className={"rounded px-2 py-1 text-xs " + (st === lead.stage ? "bg-emerald-600 text-white" : reached ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500")}>{stageLabel[st]}</li>;
+          return <li key={st} className={"rounded px-2 py-1 text-xs " + (st === lead.stage ? "bg-emerald-700 text-white" : reached ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600")}>{stageLabel[st]}</li>;
         })}
       </ol>
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card title="Follow-up">
             <ActionForm action={updateLead.bind(null, id)} resetOnOk={false} className="grid gap-3 sm:grid-cols-2">
-              <div><label className={label}>Next action</label><input name="next_action" defaultValue={lead.next_action ?? ""} className={input} /></div>
-              <div><label className={label}>Deadline</label><input type="date" name="next_action_due" defaultValue={lead.next_action_due ?? ""} className={input} /></div>
-              <div><label className={label}>Documents due</label><input name="documents_due" defaultValue={lead.documents_due ?? ""} className={input} /></div>
-              <div><label className={label}>Last contact</label><input type="date" name="last_contact_at" defaultValue={lead.last_contact_at ?? ""} className={input} /></div>
-              <div><label className={label}>Assigned to</label>
-                <select name="assigned_to" defaultValue={lead.assigned_to ?? ""} className={input}><option value="">—</option>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></div>
-              <div className="sm:col-span-2"><label className={label}>Notes (staff)</label><textarea name="notes" rows={3} defaultValue={lead.notes ?? ""} className={input} /></div>
+              <div><label className="block"><span className={label}>Next action</span><input name="next_action" defaultValue={lead.next_action ?? ""} className={input} /></label></div>
+              <div><label className="block"><span className={label}>Deadline</span><input type="date" name="next_action_due" defaultValue={lead.next_action_due ?? ""} className={input} /></label></div>
+              <div><label className="block"><span className={label}>Documents due</span><input name="documents_due" defaultValue={lead.documents_due ?? ""} className={input} /></label></div>
+              <div><label className="block"><span className={label}>Last contact</span><input type="date" name="last_contact_at" defaultValue={lead.last_contact_at ?? ""} className={input} /></label></div>
+              <div><label className="block"><span className={label}>Assigned to</span>
+                <select name="assigned_to" defaultValue={lead.assigned_to ?? ""} className={input}><option value="">—</option>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></label></div>
+              <div className="sm:col-span-2"><label className="block"><span className={label}>Notes (staff)</span><textarea name="notes" rows={3} defaultValue={lead.notes ?? ""} className={input} /></label></div>
             </ActionForm>
           </Card>
           <Card title="Stage history" description="Who moved it, when and why." padded={false}>
@@ -75,9 +75,9 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             </ul>
             <ActionForm action={createTask} inline submit="Add task" variant="secondary">
               <input type="hidden" name="lead_id" value={id} />
-              <div className="flex-1"><label className={label}>Task</label><input name="title" required className={input} /></div>
-              <div><label className={label}>Assignee</label><select name="assigned_to" className={input}>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></div>
-              <div><label className={label}>Due</label><input type="date" name="due_on" className={input} /></div>
+              <div className="flex-1"><label className="block"><span className={label}>Task</span><input name="title" required className={input} /></label></div>
+              <div><label className="block"><span className={label}>Assignee</span><select name="assigned_to" className={input}>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></label></div>
+              <div><label className="block"><span className={label}>Due</span><input type="date" name="due_on" className={input} /></label></div>
             </ActionForm>
           </Card>
         </div>
@@ -86,7 +86,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <People kind="lead" id={id} />
           <Card title="Move stage">
             <ActionForm action={moveStage.bind(null, id)} submit="Move">
-              <select name="stage" className={input} defaultValue="">
+              <select name="stage" aria-label="New stage" className={input} defaultValue="">
                 <option value="" disabled>Choose…</option>
                 {[...PIPELINE, ...OFF_PATH].filter((st) => st !== lead.stage).map((st) => <option key={st} value={st}>{stageLabel[st]}</option>)}
               </select>
@@ -104,7 +104,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                     <ActionForm action={decideClaim.bind(null, id, c.id)} submit={null} className="mt-2">
                       <input name="note" required minLength={3} placeholder="Reason (kept in the audit log)" className={input} />
                       <div className="flex gap-2">
-                        <button name="decision" value="accept" className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white">Accept</button>
+                        <button name="decision" value="accept" className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white">Accept</button>
                         <button name="decision" value="reject" className="rounded-lg px-3 py-1.5 text-xs font-medium text-rose-700 ring-1 ring-rose-200">Reject</button>
                       </div>
                     </ActionForm>
@@ -112,7 +112,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                 </li>))}
             </ul>
             <ActionForm action={addClaim.bind(null, id)} submit="Record claim" variant="secondary">
-              <select name="referral_partner_id" className={input} defaultValue=""><option value="" disabled>Referral partner…</option>{(refs ?? []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+              <select name="referral_partner_id" aria-label="Referral partner" className={input} defaultValue=""><option value="" disabled>Referral partner…</option>{(refs ?? []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
               <input name="note" placeholder="Evidence (intro email, signed form…)" className={input} />
             </ActionForm>
           </Card>
@@ -121,7 +121,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             {lead.merchant_id ? <TextLink href={`/merchants/${lead.merchant_id}`}>Open the merchant account →</TextLink> : (
               <ActionForm action={convertLead.bind(null, id)} submit="Create account">
                 <p className="text-xs text-slate-500">Once the processor issues a MID. Splits are set by the owner separately.</p>
-                <select name="processor" required className={input} defaultValue={proc?.name ?? ""}><option value="" disabled>Processor…</option>{(procs ?? []).map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}</select>
+                <select name="processor" aria-label="Processor" required className={input} defaultValue={proc?.name ?? ""}><option value="" disabled>Processor…</option>{(procs ?? []).map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}</select>
                 <input name="mid" required placeholder="MID (kept as text)" className={input} />
                 <input name="location" placeholder="Location (optional)" className={input} />
               </ActionForm>

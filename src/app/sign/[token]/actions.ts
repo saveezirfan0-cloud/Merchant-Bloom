@@ -4,12 +4,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { newCode, newToken, sha256 } from "@/lib/server/crypto";
 import { dispatchOutbox } from "@/lib/server/mailer";
 import { sealEnvelope } from "@/lib/server/seal";
+import { drawnOk } from "@/lib/server/signature";
+import { clientIp } from "@/lib/server/site";
 
 // No account is involved here: the link proves nothing by itself, the one-time code proves control of the mailbox.
 export type SignState = { error?: string; ok?: string; step?: "sent" | "document" | "done" | "review" | "declined"; pdf?: string; name?: string };
 const COOKIE = "mb_sign";
 const ok = (t: string) => /^[\w-]{40,50}$/.test(t);
-async function who() { const h = await headers(); return { ip: (h.get("x-forwarded-for") ?? "").split(",")[0].trim().slice(0, 60) || "unknown", agent: (h.get("user-agent") ?? "").slice(0, 300) }; }
+async function who() { const h = await headers(); return { ip: clientIp(h), agent: (h.get("user-agent") ?? "").slice(0, 300) }; }
 const f = (fd: FormData, k: string, n = 200) => String(fd.get(k) ?? "").trim().slice(0, n);
 
 export async function sendCode(token: string, _p: SignState): Promise<SignState> {
@@ -34,7 +36,7 @@ export async function complete(token: string, _p: SignState, fd: FormData): Prom
   const session = (await cookies()).get(COOKIE)?.value;
   if (!ok(token) || !session) return { error: "Your session ended. Reload the page and ask for a new code." };
   const kind = f(fd, "kind"), signature = kind === "drawn" ? String(fd.get("drawn") ?? "") : f(fd, "typed");
-  if (kind === "drawn" && !/^data:image\/png;base64,[A-Za-z0-9+/=]{200,}$/.test(signature)) return { error: "Draw your signature first." };
+  if (kind === "drawn" && !drawnOk(signature)) return { error: "Draw your signature again, or type it instead." };
   const admin = createAdminClient(), w = await who();
   const { data, error } = await admin.rpc("signer_complete", { p_token_hash: sha256(token), p_session_hash: sha256(session), p_name: f(fd, "name"), p_legal_name: f(fd, "legal_name"), p_email: f(fd, "email"),
     p_consent: fd.get("consent") === "on", p_kind: kind, p_signature: signature, p_ip: w.ip, p_agent: w.agent });

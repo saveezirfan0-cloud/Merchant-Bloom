@@ -41,10 +41,10 @@ export default async function PartnersPage() {
                   <td className={table.td}>
                     <TextLink href={`/partners/iso/${p.id}`}>{p.name}</TextLink>
                     {s.isOwner && <details className="mt-1 text-xs text-slate-500"><summary className="cursor-pointer">Portal branding{p.brand_name ? `: ${p.brand_name}` : ""}</summary><ActionForm action={saveBrand.bind(null, p.id)} inline submit="Save" variant="secondary" resetOnOk={false} className="mt-2"><input name="brand_name" aria-label="Portal name" placeholder="Portal name" defaultValue={p.brand_name ?? ""} maxLength={60} className={input + " w-44"} /><input name="brand_color" aria-label="Portal color" type="color" defaultValue={p.brand_color ?? "#059669"} className="h-9 w-12 rounded" /></ActionForm></details>}
-                    <div className="text-xs text-slate-400">{[p.contact_name, p.contact_email].filter(Boolean).join(" · ") || "—"}</div>
+                    <div className="text-xs text-slate-500">{[p.contact_name, p.contact_email].filter(Boolean).join(" · ") || "—"}</div>
                   </td>
                   <td className={table.td + " font-mono text-xs"}>{p.code}</td>
-                  <td className={table.tdRight}>{mCount(p.id)}{oCount(p.id) > 0 && <div className="text-xs text-slate-400">{oCount(p.id)} override</div>}</td>
+                  <td className={table.tdRight}>{mCount(p.id)}{oCount(p.id) > 0 && <div className="text-xs text-slate-500">{oCount(p.id)} override</div>}</td>
                   <td className={table.tdRight}>{uCount(p.id)}</td>
                   <td className={table.tdRight}>{s.isOwner ? <SplitForm action={updatePartnerSplit.bind(null, p.id)} value={Number(p.default_split_pct)} /> : pct(p.default_split_pct)}</td>
                 </tr>
@@ -66,13 +66,13 @@ export default async function PartnersPage() {
             <tbody>
               {(refs ?? []).map((r) => (
                 <tr key={r.id} className={table.row}>
-                  <td className={table.td}><TextLink href={`/partners/referral/${r.id}`}>{r.name}</TextLink><div className="text-xs text-slate-400">{[r.contact_name, r.contact_email].filter(Boolean).join(" · ") || "—"}</div></td>
+                  <td className={table.td}><TextLink href={`/partners/referral/${r.id}`}>{r.name}</TextLink><div className="text-xs text-slate-500">{[r.contact_name, r.contact_email].filter(Boolean).join(" · ") || "—"}</div></td>
                   <td className={table.td + " font-mono text-xs"}>{r.code}</td>
                   <td className={table.tdRight}>{(merchants ?? []).filter((m) => m.referral_partner_id === r.id).length}</td>
                   <td className={table.tdRight}>{(users ?? []).filter((u) => u.referral_partner_id === r.id && u.active).length}</td>
                 </tr>
               ))}
-              {!refs?.length && <tr><td className={table.td + " text-slate-400"} colSpan={4}>No referral partners yet.</td></tr>}
+              {!refs?.length && <tr><td className={table.td + " text-slate-500"} colSpan={4}>No referral partners yet.</td></tr>}
             </tbody>
           </table>
           <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">Referral shares are set per merchant or partner on the Split rules page. A referral login sees only its own referrals and earnings.</p>
@@ -81,10 +81,10 @@ export default async function PartnersPage() {
           <Card title="Add referral partner">
             <ActionForm action={createReferralPartner} submit="Add">
               <div className="space-y-3">
-                <div><label className={label}>Name</label><input name="name" required className={input} /></div>
-                <div><label className={label}>Code</label><input name="code" required maxLength={20} className={input + " font-mono uppercase"} /></div>
-                <div><label className={label}>Contact name</label><input name="contact_name" className={input} /></div>
-                <div><label className={label}>Contact email</label><input name="contact_email" type="email" className={input} /></div>
+                <div><label className="block"><span className={label}>Name</span><input name="name" required className={input} /></label></div>
+                <div><label className="block"><span className={label}>Code</span><input name="code" required maxLength={20} className={input + " font-mono uppercase"} /></label></div>
+                <div><label className="block"><span className={label}>Contact name</span><input name="contact_name" className={input} /></label></div>
+                <div><label className="block"><span className={label}>Contact email</span><input name="contact_email" type="email" className={input} /></label></div>
               </div>
             </ActionForm>
           </Card>

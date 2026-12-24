@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Alert, Badge, Card, EmptyState, PageHeader, Stat, TextLink, table } from "@/components/ui";
 import { VoidImportForm } from "./VoidImportForm";
 import { dateTime, money, periodLabel } from "@/lib/format";
-import type { ResidualImport, ResidualRow } from "@/lib/types";
+import { importColumns, type ImportIssue, type ResidualImport, type ResidualRow } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Import" };
 
@@ -16,26 +16,29 @@ export default async function ImportDetail({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const s = await requireRole("owner", "staff");
   const supabase = await createClient();
-  const { data: imp } = await supabase.from("residual_imports").select("*").eq("id", id).maybeSingle<ResidualImport>();
+  const { data: imp } = await supabase.from("residual_imports").select(importColumns).eq("id", id).maybeSingle<ResidualImport>();
   if (!imp) notFound();
-  const [{ data: linesRaw }, { data: by }, { data: voider }, { data: lock }] = await Promise.all([
+  const [{ data: linesRaw }, { data: by }, { data: voider }, { data: lock }, { data: issuesRaw }] = await Promise.all([
     supabase.from("residuals_view").select("*").eq("import_id", id).order("source_row"),
     imp.imported_by ? supabase.from("profiles").select("full_name, email").eq("id", imp.imported_by).maybeSingle() : Promise.resolve({ data: null }),
     imp.voided_by ? supabase.from("profiles").select("full_name, email").eq("id", imp.voided_by).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("period_locks").select("period").eq("period", imp.period).maybeSingle(),
+    supabase.rpc("import_issues", { p_import_id: id }),
   ]);
+  const { data: hidden } = s.isPrivateOwner ? await supabase.from("import_private_parts").select("total_rows, inserted_rows, held_rows, control_total, added_total").eq("import_id", id).maybeSingle() : { data: null };
   const voided = Boolean(imp.voided_at);
-  const lines = (linesRaw ?? []) as ResidualRow[];
+  const lines = (linesRaw ?? []) as ResidualRow[], issues = (issuesRaw ?? []) as ImportIssue[];
 
   return (
     <>
       <PageHeader eyebrow={<TextLink href="/imports">← Imports</TextLink>} title={imp.file_name}
-        description={<>{imp.processor} · {periodLabel(imp.period)} · imported {dateTime(imp.created_at)}{by ? ` by ${by.full_name ?? by.email}` : ""} · <span className="font-mono text-xs">sha256 {imp.file_sha256}</span></>} />
+        description={<>{imp.processor} · {periodLabel(imp.period)} · imported {dateTime(imp.created_at)}{by ? ` by ${by.full_name ?? by.email}` : ""} · <span className="break-all font-mono text-xs">sha256 {imp.file_sha256}</span></>} />
       <div className="mb-6 flex flex-wrap gap-2 text-sm text-slate-600">
         <Badge>control total {money((imp as unknown as { control_total: number | null }).control_total ?? imp.inserted_amount)}</Badge>
         {(imp as unknown as { layout_version: number | null }).layout_version && <Badge>layout v{(imp as unknown as { layout_version: number }).layout_version}</Badge>}
         <a href={`/api/import-file/${imp.id}`} className="font-medium text-emerald-700 hover:underline">Download original file</a>
       </div>
+      {hidden && <div className="mb-6"><Alert tone="blue" title="This file also has private accounts">Only you see this. Not counted below: {hidden.total_rows} row(s), {hidden.inserted_rows} added ({money(hidden.added_total)}), {hidden.held_rows} held. Private part of the control total: {money(hidden.control_total)}.</Alert></div>}
       {voided && (
         <div className="mb-6">
           <Alert tone="amber" title={`Voided ${dateTime(imp.voided_at)}${voider ? ` by ${voider.full_name ?? voider.email}` : ""}`}>
@@ -51,12 +54,12 @@ export default async function ImportDetail({ params }: { params: Promise<{ id: s
         <Stat label="New merchants" value={imp.new_merchants} />
       </div>
 
-      {imp.issues.length > 0 && (
+      {issues.length > 0 && (
         <Card title="Row notes" className="mt-6" padded={false}>
           <table className={table.table + " w-full"}>
             <thead><tr><th className={table.th}>Row</th><th className={table.th}>MID</th><th className={table.th}>Type</th><th className={table.th}>Detail</th></tr></thead>
             <tbody>
-              {imp.issues.map((x, i) => (
+              {issues.map((x, i) => (
                 <tr key={i}>
                   <td className={table.td}>{x.row ?? "—"}</td>
                   <td className={table.td + " font-mono text-xs"}>{x.mid ?? "—"}</td>
@@ -79,7 +82,7 @@ export default async function ImportDetail({ params }: { params: Promise<{ id: s
                 {lines.map((l) => (
                   <tr key={l.id} className={table.row}>
                     <td className={table.td}>{l.source_row ?? "—"}</td>
-                    <td className={table.td}><TextLink href={`/residuals/${l.id}`}>{l.dba_name}</TextLink><div className="font-mono text-xs text-slate-400">{l.mid}{l.line_type !== "residual" && <span className="ml-2 font-sans text-slate-500">· {lineTypeLabel(l.line_type)}</span>}</div></td>
+                    <td className={table.td}><TextLink href={`/residuals/${l.id}`}>{l.dba_name}</TextLink><div className="font-mono text-xs text-slate-500">{l.mid}{l.line_type !== "residual" && <span className="ml-2 font-sans text-slate-500">· {lineTypeLabel(l.line_type)}</span>}</div></td>
                     <td className={table.td}>{l.iso_partner_name ?? <Badge tone="amber">Unassigned</Badge>}{(l as { held?: boolean }).held && <Badge tone="amber" className="ml-2">held for review</Badge>}</td>
                     <td className={table.tdRight}>{money(l.volume)}</td>
                     <td className={table.tdRight}>{money(l.original_amount)}</td>

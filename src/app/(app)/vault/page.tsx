@@ -30,7 +30,7 @@ export default async function Vault({ searchParams }: { searchParams: Promise<{ 
       <PageHeader title="Document vault" description="Files are encrypted before they are stored. Only the owner and the reviewers the owner names can open them, and every attempt is recorded." />
       {!vaultReady() && <Alert tone="amber" title="Encryption key missing">Uploads and signing stay off until VAULT_ENCRYPTION_KEY is set on the server.</Alert>}
       <div className="mt-4 grid gap-6 lg:grid-cols-3">
-        <Card padded={false} className="lg:col-span-2"><DataTable head={["Document", "Belongs to", "Status", "Keep until", ""]} empty="No documents yet" rows={(data ?? []).map((d) => [
+        <Card padded={false} className="lg:col-span-2"><DataTable head={["Document", "Belongs to", "Status", "Keep until", ""]} empty="No documents yet" rowKeys={(data ?? []).map((d) => d.id)} rows={(data ?? []).map((d) => [
           <>{KIND[d.kind]}<Muted>{d.ref} · {dateTime(d.created_at)}</Muted>{d.private && <Badge tone="violet">Private</Badge>}</>, nameOf(d),
           <>{d.purged_at ? <Badge>removed</Badge> : <Badge tone={d.status === "verified" ? "green" : d.status === "rejected" ? "red" : "amber"}>{d.status}</Badge>}{d.expires_on && <Muted>{d.expires_on < t0 ? "expired" : "valid until"} {dateOnly(d.expires_on)}</Muted>}</>, dateOnly(d.retain_until),
           d.purged_at ? null : can(d) ? <div key="a" className="space-y-2"><a href={`/api/vault/${d.id}`} className={button("secondary", "px-2 py-1 text-xs")}>Open</a>

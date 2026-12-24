@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader, TextLink, button, statusTone, table } from "@/components/ui";
 import { dateOnly, money, pct, periodLabel } from "@/lib/format";
+import { accountsFor } from "@/lib/people";
 import type { IsoPartner, Merchant, MerchantChangeRequest, ResidualRow } from "@/lib/types";
 import { lineTypeLabel } from "@/lib/csv";
 import { DecisionForm } from "@/components/DecisionForm";
@@ -22,7 +23,7 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
   const supabase = await createClient();
 
   // RLS: an ISO partner opening another partner's merchant gets no row -> 404.
-  const { data: merchant } = await supabase.from("merchants").select("*").eq("id", id).maybeSingle<Merchant>();
+  const { data: merchant } = await supabase.from(accountsFor(s.role)).select("*").eq("id", id).maybeSingle<Merchant>();
   if (!merchant) notFound();
 
   const [{ data: partner }, { data: linesRaw }, { data: note }, { data: allPartners }, { data: reqRaw }, { data: assignee }] = await Promise.all([
@@ -104,7 +105,7 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
           </dl>
           {s.isStaff && note?.notes && (
             <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
-              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Internal notes · staff only</div>
+              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Internal notes · staff only</div>
               <p className="whitespace-pre-wrap">{note.notes}</p>
             </div>
           )}
@@ -163,7 +164,7 @@ export default async function MerchantDetail({ params }: { params: Promise<{ id:
                       <td className={table.td}><TextLink href={`/residuals/${l.id}`}>{periodLabel(l.period)}</TextLink>
                         <div className="text-xs text-slate-500">{l.line_type !== "residual" ? `${lineTypeLabel(l.line_type)} · ` : ""}{l.processor}</div></td>
                       <td className={table.tdRight}>{money(l.volume)}</td>
-                      <td className={table.tdRight + (l.correction_count ? " text-slate-400 line-through decoration-slate-300" : "")}>{money(l.original_amount)}</td>
+                      <td className={table.tdRight + (l.correction_count ? " text-slate-500 line-through decoration-slate-300" : "")}>{money(l.original_amount)}</td>
                       <td className={table.tdRight + " font-medium text-slate-900"}>{money(l.current_amount)}{l.correction_count > 0 && <div><Badge tone="amber">{l.correction_count} correction{l.correction_count > 1 ? "s" : ""}</Badge></div>}</td>
                       <td className={table.tdRight}>{pct(l.split_pct)}</td>
                       <td className={table.tdRight}>{money(l.iso_payout)}</td>

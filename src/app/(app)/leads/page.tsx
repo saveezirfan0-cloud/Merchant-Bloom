@@ -50,18 +50,18 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       {sp.new && (
         <Card title="New lead" className="mb-6">
           <ActionForm action={createLead} submit="Create lead" className="grid gap-3 sm:grid-cols-3">
-            <div><label className={label}>DBA name *</label><input name="dba_name" required className={input} /></div>
-            <div><label className={label}>Legal name</label><input name="legal_name" className={input} /></div>
-            <div><label className={label}>Owner</label><input name="owner_name" className={input} /></div>
-            <div><label className={label}>Contact</label><input name="contact_name" className={input} /></div>
-            <div><label className={label}>Email</label><input name="contact_email" type="email" className={input} /></div>
-            <div><label className={label}>Phone</label><input name="contact_phone" className={input} /></div>
-            <div><label className={label}>Source</label><input name="source" placeholder="Referral, website, event…" className={input} /></div>
-            <div><label className={label}>Processor</label><select name="processor_id" className={input}><option value="">—</option>{(procs ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
-            <div><label className={label}>ISO partner</label><select name="iso_partner_id" className={input}><option value="">House</option>{(partners ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
-            <div><label className={label}>Assigned to</label><select name="assigned_to" className={input}><option value="">—</option>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></div>
-            <div><label className={label}>Next action</label><input name="next_action" className={input} /></div>
-            <div><label className={label}>Due</label><input name="next_action_due" type="date" className={input} /></div>
+            <div><label className="block"><span className={label}>DBA name *</span><input name="dba_name" required className={input} /></label></div>
+            <div><label className="block"><span className={label}>Legal name</span><input name="legal_name" className={input} /></label></div>
+            <div><label className="block"><span className={label}>Owner</span><input name="owner_name" className={input} /></label></div>
+            <div><label className="block"><span className={label}>Contact</span><input name="contact_name" className={input} /></label></div>
+            <div><label className="block"><span className={label}>Email</span><input name="contact_email" type="email" className={input} /></label></div>
+            <div><label className="block"><span className={label}>Phone</span><input name="contact_phone" className={input} /></label></div>
+            <div><label className="block"><span className={label}>Source</span><input name="source" placeholder="Referral, website, event…" className={input} /></label></div>
+            <div><label className="block"><span className={label}>Processor</span><select name="processor_id" className={input}><option value="">—</option>{(procs ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label></div>
+            <div><label className="block"><span className={label}>ISO partner</span><select name="iso_partner_id" className={input}><option value="">House</option>{(partners ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label></div>
+            <div><label className="block"><span className={label}>Assigned to</span><select name="assigned_to" className={input}><option value="">—</option>{people.map((p) => <option key={p.id} value={p.id}>{p.full_name ?? p.email}</option>)}</select></label></div>
+            <div><label className="block"><span className={label}>Next action</span><input name="next_action" className={input} /></label></div>
+            <div><label className="block"><span className={label}>Due</span><input name="next_action_due" type="date" className={input} /></label></div>
           </ActionForm>
         </Card>
       )}
@@ -76,9 +76,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
             <thead><tr><th className={table.th}>Business</th><th className={table.th}>Stage</th><th className={table.th}>Next action</th><th className={table.th}>Assigned</th><th className={table.th}>Since</th></tr></thead>
             <tbody>{leads.map((l) => (
               <tr key={l.id} className={table.row}>
-                <td className={table.td}><TextLink href={`/leads/${l.id}`}>{l.dba_name}</TextLink><div className="text-xs text-slate-400">{[l.owner_name, l.source].filter(Boolean).join(" · ") || "—"}</div></td>
+                <td className={table.td}><TextLink href={`/leads/${l.id}`}>{l.dba_name}</TextLink><div className="text-xs text-slate-500">{[l.owner_name, l.source].filter(Boolean).join(" · ") || "—"}</div></td>
                 <td className={table.td}><Badge tone={stageTone(l.stage)}>{stageLabel[l.stage]}</Badge>{l.review_status === "waiting" && <div className="mt-1"><ActionForm action={acceptPartnerLead.bind(null, l.id)} submit="Accept partner lead" variant="secondary" /></div>}</td>
-                <td className={table.td}>{l.next_action ?? "—"}{l.next_action_due && <div className={cx("text-xs", l.next_action_due < new Date().toISOString().slice(0, 10) ? "text-rose-600" : "text-slate-400")}>due {dateOnly(l.next_action_due)}</div>}</td>
+                <td className={table.td}>{l.next_action ?? "—"}{l.next_action_due && <div className={cx("text-xs", l.next_action_due < new Date().toISOString().slice(0, 10) ? "text-rose-600" : "text-slate-500")}>due {dateOnly(l.next_action_due)}</div>}</td>
                 <td className={table.td}>{person(l.assigned_to)}</td>
                 <td className={table.td}>{dateOnly(l.stage_changed_at)}</td>
               </tr>))}

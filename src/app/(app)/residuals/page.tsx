@@ -97,11 +97,11 @@ export default async function ResidualsPage({ searchParams }: { searchParams: Pr
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.id} className={table.row}>
-                    <td className={table.td}><TextLink href={`/residuals/${r.id}`}>{r.dba_name}</TextLink><div className="font-mono text-xs text-slate-400">{r.mid}{r.line_type !== "residual" && <span className="ml-2 font-sans text-slate-500">· {lineTypeLabel(r.line_type)}</span>}</div></td>
+                    <td className={table.td}><TextLink href={`/residuals/${r.id}`}>{r.dba_name}</TextLink><div className="font-mono text-xs text-slate-500">{r.mid}{r.line_type !== "residual" && <span className="ml-2 font-sans text-slate-500">· {lineTypeLabel(r.line_type)}</span>}</div></td>
                     {s.isStaff && <td className={table.td}>{r.iso_partner_name ?? <Badge tone="amber">Unassigned</Badge>}</td>}
                     <td className={table.td}>{r.processor}</td>
                     <td className={table.tdRight}>{money(r.volume)}</td>
-                    <td className={table.tdRight + (r.correction_count ? " text-slate-400 line-through decoration-slate-300" : "")}>{money(r.original_amount)}</td>
+                    <td className={table.tdRight + (r.correction_count ? " text-slate-500 line-through decoration-slate-300" : "")}>{money(r.original_amount)}</td>
                     <td className={table.tdRight + " font-medium text-slate-900"}>
                       {r.correction_count > 0 && <Badge tone="amber" className="mr-2">corrected</Badge>}{money(r.current_amount)}
                     </td>

@@ -44,8 +44,9 @@ export default async function SettingsPage() {
             <Field label="New cases go to"><Select name="case_owner" options={people2.options} empty="Nobody" defaultValue={ops?.case_owner ?? ""} /></Field><Field label="Backup person"><Select name="backup_person" options={people2.options} empty="Nobody" defaultValue={ops?.backup_person ?? ""} /></Field>
             <Field label="Case deadline, hours" type="number" min={1} max={720} name="case_default_hours" defaultValue={ops?.case_default_hours} required /><Field label="Check mailboxes every, minutes" type="number" min={1} max={60} name="mailbox_poll_minutes" defaultValue={ops?.mailbox_poll_minutes} required />
             <Field label="AI spending limit a month, $" name="ai_monthly_cap_usd" inputMode="decimal" defaultValue={ops?.ai_monthly_cap_usd} required /><Field label="AI uses data up to, days old" type="number" min={1} max={365} name="ai_max_data_age_days" defaultValue={ops?.ai_max_data_age_days} required />
+            <Field label="Ask about a meeting after, minutes" hint="Then you hear about meetings without an outcome." type="number" min={0} max={1440} name="meeting_grace_minutes" defaultValue={ops?.meeting_grace_minutes} required />
           </div>
-          <div className="flex flex-wrap gap-6"><Check name="ai_enabled" defaultChecked={ops?.ai_enabled}>AI may draft replies for a person to approve</Check><Check name="backup_expected" defaultChecked={ops?.backup_expected}>Alert me when the nightly backup is missed</Check></div>
+          <div className="flex flex-wrap gap-6"><Check name="ai_enabled" defaultChecked={ops?.ai_enabled}>AI may draft replies for a person to approve</Check><Check name="backup_expected" defaultChecked={ops?.backup_expected}>Alert me when the nightly backup is missed</Check><Check name="alert_email" defaultChecked={ops?.alert_email}>E-mail a person when an alert was not shown on their screen within 15 minutes</Check></div>
         </ActionForm>
       </Card>
 
@@ -53,7 +54,7 @@ export default async function SettingsPage() {
         {locks.length ? (
           <div className={table.wrap}>
             <table className={table.table + " w-full"}>
-              <thead><tr><th className={table.th}>Month</th><th className={table.th}>Note</th><th className={table.th}>Closed</th><th className={table.th}></th></tr></thead>
+              <thead><tr><th className={table.th}>Month</th><th className={table.th}>Note</th><th className={table.th}>Closed</th><th className={table.th}><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {locks.map((l) => (
                   <tr key={l.period} className={table.row}>

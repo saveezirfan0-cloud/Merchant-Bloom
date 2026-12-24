@@ -54,7 +54,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
           <CaseSteps caseId={id} merchantId={c.merchant_id} closed={["resolved", "closed"].includes(c.status)} choice={c.template_choice} isOwner={me.isOwner} />
           <Card title="Reply draft" description="Built from dated records. A person checks and sends it; the CRM never does." action={<ActionForm action={makeDraft.bind(null, id)} submit="Write a draft" variant="secondary" resetOnOk={false} />}>
             {f?.blocked && <Alert tone="amber">{f.blocked}</Alert>}
-            {!!f?.facts?.length && <ul className="mb-4 space-y-1 text-sm">{f.facts.map((x, i) => <li key={i}><span className="text-slate-500">{x.label}:</span> <span className="font-medium text-slate-900">{x.value}</span> <span className="text-xs text-slate-400">{x.source}, {dateTime(x.as_of)}</span></li>)}</ul>}
+            {!!f?.facts?.length && <ul className="mb-4 space-y-1 text-sm">{f.facts.map((x, i) => <li key={i}><span className="text-slate-500">{x.label}:</span> <span className="font-medium text-slate-900">{x.value}</span> <span className="text-xs text-slate-500">{x.source}, {dateTime(x.as_of)}</span></li>)}</ul>}
             <div className="space-y-4">{(drafts ?? []).map((d) => d.status === "draft" ? (
               <ActionForm key={d.id} action={decideDraft.bind(null, d.id, id)} submit={null} className="rounded-lg border border-emerald-200 p-3">
                 <Muted>{d.provider === "template" ? "Template" : `AI draft (${d.model}), cost $${Number(d.cost_usd).toFixed(4)}`} · {dateTime(d.created_at)}</Muted>

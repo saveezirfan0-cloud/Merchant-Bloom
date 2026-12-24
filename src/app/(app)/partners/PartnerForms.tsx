@@ -1,14 +1,14 @@
 "use client";
-import { useActionState } from "react";
 import type { PartnerState } from "./actions";
 import { Alert, button, input, label } from "@/components/ui";
+import { useFormAction, whenOk } from "@/components/useFormAction";
 
 type A = (p: PartnerState, fd: FormData) => Promise<PartnerState>;
 
 export function NewPartnerForm({ action }: { action: A }) {
-  const [state, formAction, pending] = useActionState<PartnerState, FormData>(action, {});
+  const { state, pending, key, form } = useFormAction<PartnerState>(action, {}, whenOk);
   return (
-    <form action={formAction} className="space-y-3">
+    <form key={key} {...form} className="space-y-3">
       {state.error && <Alert tone="red">{state.error}</Alert>}
       {state.ok && <Alert tone="green">{state.ok}</Alert>}
       <div><label className={label} htmlFor="name">Partner name</label><input id="name" name="name" required className={input} /></div>
@@ -24,9 +24,9 @@ export function NewPartnerForm({ action }: { action: A }) {
 }
 
 export function SplitForm({ action, value }: { action: A; value: number }) {
-  const [state, formAction, pending] = useActionState<PartnerState, FormData>(action, {});
+  const { state, pending, form } = useFormAction<PartnerState>(action, {});
   return (
-    <form action={formAction} className="flex items-center justify-end gap-2">
+    <form {...form} className="flex items-center justify-end gap-2">
       <input name="default_split_pct" type="number" step="0.01" min="0" max="100" defaultValue={value} aria-label="Default split %"
         className={input + " w-24 text-right"} />
       <span className="text-sm text-slate-500">%</span>

@@ -28,7 +28,10 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
 
-  if (!user && !isPublic) {
+  // A form sent after the session ended: the action checks the session itself and sends the person to sign in. A redirect here breaks the page instead.
+  const isAction = request.method === "POST" && request.headers.has("next-action") && !path.startsWith("/api/");
+
+  if (!user && !isPublic && !isAction) {
     const login = request.nextUrl.clone();
     login.pathname = "/login";
     login.search = path === "/" ? "" : `?next=${encodeURIComponent(path + request.nextUrl.search)}`;

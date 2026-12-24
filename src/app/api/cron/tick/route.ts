@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { pollMailboxes } from "@/lib/server/mailbox";
 import { dispatchOutbox } from "@/lib/server/mailer";
 import { sealPending } from "@/lib/server/seal";
+import { runSteps } from "@/lib/server/steps";
 import { syncDocusign } from "@/lib/server/docusign";
 import { syncSheets } from "@/lib/server/drive";
 import { sha256 } from "@/lib/server/crypto";
@@ -20,19 +21,17 @@ async function tick(req: NextRequest) {
   const admin = createAdminClient();
   const must = async (p: PromiseLike<{ data: unknown; error: { message: string } | null }>) => { const { data, error } = await p; if (error) throw new Error(error.message); return data; };
   const steps: [string, () => Promise<unknown>][] = [
-    ["mailbox", async () => { const r = await pollMailboxes(admin); const bad = r.filter((x) => x.error).length; if (bad) throw new Error(`${bad} mailbox(es) could not be read`); return { mailboxes: r.length }; }],
-    ["seal", async () => { const r = await sealPending(admin); if (r.errors.length) throw new Error(r.errors[0]); return r; }],
     ["monitors", () => must(admin.rpc("run_monitors"))],
     ["docusign", () => syncDocusign(admin)],
     ["workbook", () => syncSheets(admin)],
     ["work", () => must(admin.rpc("run_work_monitors"))],
     ["digests", () => must(admin.rpc("queue_digests", { p_now: new Date().toISOString() }))],
     ["mail", () => dispatchOutbox(admin)],
+    // These two read what outsiders sent, so they come last. A long mailbox backlog gets the time that is left.
+    ["seal", async () => { const r = await sealPending(admin); if (r.errors.length) throw new Error(r.errors[0]); return r; }],
+    ["mailbox", async () => { const r = await pollMailboxes(admin); const bad = r.filter((x) => x.error).length; if (bad) throw new Error(`${bad} mailbox(es) could not be read`); return { mailboxes: r.length, unread: r.reduce((a, x) => a + Number(x.unread ?? 0), 0) }; }],
   ];
-  const out: Record<string, unknown> = {}; const failed: string[] = [];
-  for (const [name, run] of steps) {
-    try { out[name] = await run(); } catch (e) { failed.push(name); out[name] = { error: e instanceof Error ? e.message.slice(0, 300) : "failed" }; }
-  }
+  const { out, failed } = await runSteps(steps);
   await admin.rpc("record_heartbeat", { p_job: "tick", p_ok: !failed.length, p_error: failed.length ? `Failed: ${failed.join(", ")}` : null, p_details: out });
   return Response.json({ ok: !failed.length, ...out }, { status: failed.length ? 500 : 200 });
 }

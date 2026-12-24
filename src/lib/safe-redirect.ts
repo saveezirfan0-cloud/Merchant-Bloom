@@ -12,7 +12,8 @@ export function safeNextPath(next: unknown, fallback = "/dashboard"): string {
     const url = new URL(next, base);
     if (url.origin !== base) return fallback;
     if (url.pathname === "/login") return fallback;
-    return url.pathname + url.search + url.hash;
+    // "/.//evil.com" only turns into "//evil.com" once the dots are resolved, so the result is checked too.
+    return url.pathname.startsWith("//") ? fallback : url.pathname + url.search + url.hash;
   } catch {
     return fallback;
   }

@@ -49,17 +49,14 @@ select tests.ok(tests.error_of('select count(*) from public.rate_limit_hits') li
   'Rate-limit table is not readable through the API');
 select tests.ok(tests.blocked(format($q$delete from public.iso_partners where id = %L$q$, :'alpha_id')),
   'Alpha cannot delete its partner record');
-select public.log_event('sign_in', '{"via":"test"}');
-select tests.ok((select count(*) from public.audit_log) = 0, 'Alpha records its sign-in but cannot read the audit log');
-select tests.ok(tests.error_of($q$select public.log_event('drop_tables', '{}')$q$) like '%Unknown audit event%',
-  'Only known audit events can be logged');
+select tests.ok((select count(*) from public.audit_log) = 0 and tests.error_of($q$select public.log_event('sign_in', '{}', auth.uid())$q$) like '%permission denied%', 'Alpha can neither read the audit log nor write its own entries');
 rollback;
 
 -- ===========================================================================
 \echo '--- Anonymous callers ---'
 begin;
 set local role anon;
-select tests.ok(tests.error_of($q$select public.log_event('sign_in', '{}')$q$) is not null, 'Anonymous cannot write audit events');
+select tests.ok(tests.error_of($q$select public.log_event('sign_in', '{}', null)$q$) like '%permission denied%', 'Anonymous cannot write audit events');
 select tests.ok(tests.error_of('select count(*) from public.merchant_notes') like '%permission denied%',
   'Anonymous cannot read internal notes');
 select tests.ok(tests.error_of('select public.rate_limit(''x'', 5, 60)') is not null, 'Anonymous cannot call the rate limiter');
@@ -87,7 +84,11 @@ select tests.ok(tests.error_of($q$insert into public.period_locks (period) value
   'Staff cannot close a month');
 select tests.ok(tests.blocked($q$update public.app_settings set require_staff_mfa = true$q$),
   'Staff cannot change security settings');
-select public.log_event('export', '{"what":"residuals","rows":12}');
+select tests.ok(tests.error_of($q$select public.log_event('export', '{}', auth.uid())$q$) like '%permission denied%', 'Staff cannot write their own audit entries');
+reset role; set local request.jwt.claims = '';
+select tests.ok(tests.error_of($q$select public.log_event('drop_tables', '{}', null)$q$) like '%Unknown audit event%', 'Only known audit events can be logged');
+select public.log_event('export', '{"what":"residuals","rows":12}', '00000000-0000-4000-a000-000000000002');
+set local role authenticated; set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000002","role":"authenticated"}';
 select tests.ok((select count(*) from public.audit_log where action = 'export'
                   and actor_id = '00000000-0000-4000-a000-000000000002') = 1, 'Exports are written to the audit log');
 select tests.ok(public.rate_limit('test', 2, 60) and public.rate_limit('test', 2, 60) and not public.rate_limit('test', 2, 60),
@@ -182,7 +183,7 @@ select tests.ok(tests.error_of($q$select public.import_residuals('x.csv', repeat
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000002","role":"authenticated","aal":"aal2"}';
 select tests.ok(public.is_staff() and (select count(*) from public.merchants) > 0, 'Staff with 2FA works normally');
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000003","role":"authenticated","aal":"aal1"}';
-select tests.ok((select count(*) from public.merchants) > 0, 'ISO users are not affected by the staff 2FA rule');
+select tests.ok((select count(*) from public.partner_merchants) > 0, 'ISO users are not affected by the staff 2FA rule');
 rollback;
 
 -- ===========================================================================
@@ -194,10 +195,8 @@ set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-000000000002","r
 select tests.ok(tests.blocked($q$update public.profiles set must_change_password = false
                                  where id = '00000000-0000-4000-a000-000000000002'$q$),
   'Users cannot clear the flag by editing their profile directly');
-select public.password_changed();
-select tests.ok(not (select must_change_password from public.profiles where id = '00000000-0000-4000-a000-000000000002'),
-  'Changing the password clears the flag');
-select tests.ok((select count(*) from public.audit_log where action = 'password_changed') = 1, 'Password change is audited');
+select tests.ok(tests.blocked('select public.password_changed()') and (select must_change_password from public.profiles where id = '00000000-0000-4000-a000-000000000002'),
+  'Users cannot clear the flag without changing the password; the server clears it');
 rollback;
 
 \echo 'Access tightening suite passed'

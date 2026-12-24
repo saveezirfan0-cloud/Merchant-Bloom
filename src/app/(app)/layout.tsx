@@ -101,14 +101,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ];
   const brand = s.isIso ? s.partner?.brand_name : null;
 
+  // The tours show the office and the ISO portal. The one-screen logins have none.
+  const tour = s.isStaff ? "team" : s.isIso ? "partner" : null;
   return (
     <div className="min-h-screen lg:pl-64 print:pl-0" style={s.isIso && s.partner?.brand_color ? { borderTop: `4px solid ${s.partner.brand_color}` } : undefined}>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-slate-900 focus:shadow-lg">Skip to the content</a>
       <SidebarShell badge={pendingApprovals + alerts || undefined} brand={
         <div className="flex items-center gap-2.5 px-2">
           <Logo />
           <div>
             <div className="text-sm font-semibold text-white">{brand ?? "Merchant Bloom"}</div>
-            <div className="text-[11px] text-slate-500">{brand ? "Powered by Merchant Bloom" : "Residual CRM"}</div>
+            <div className="text-[11px] text-slate-400">{brand ? "Powered by Merchant Bloom" : "Residual CRM"}</div>
           </div>
         </div>
       }>
@@ -116,7 +119,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="mt-6 border-t border-white/10 pt-4 lg:mt-auto">
           <div className="px-2">
             <div className="truncate text-sm font-medium text-white">{s.profile.full_name ?? s.email}</div>
-            <div className="truncate text-xs text-slate-500">{s.email}</div>
+            <div className="truncate text-xs text-slate-400">{s.email}</div>
             <div className="mt-2 flex flex-wrap gap-1">
               <Badge tone={s.isIso ? "violet" : s.isOwner ? "green" : "blue"} className="!bg-white/10 !text-slate-200 !ring-white/10">
                 {roleLabel[s.role]}
@@ -124,7 +127,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </div>
             {s.partner && <div className="mt-2 text-xs text-slate-400">{s.partner.name}</div>}
           </div>
-          <OpenTutorialButton className="mt-3 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-emerald-300 hover:bg-white/5 hover:text-emerald-200" />
+          {tour && <OpenTutorialButton className="mt-3 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-emerald-300 hover:bg-white/5 hover:text-emerald-200" />}
           <Link href="/account" className="block rounded-lg px-2 py-1.5 text-xs text-slate-400 hover:bg-white/5 hover:text-white">Your account &amp; two-factor</Link>
           <form action={signOut}>
             <button className="w-full rounded-lg px-2 py-1.5 text-left text-xs text-slate-400 hover:bg-white/5 hover:text-white">Sign out</button>
@@ -132,8 +135,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </SidebarShell>
       {s.isStaff && <AlertWatch />}
-      <TutorialModal kind={s.isIso ? "partner" : "team"} userId={s.userId} />
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8 print:max-w-none print:p-0">{children}</main>
+      {tour && <TutorialModal kind={tour} userId={s.userId} />}
+      <main id="main" tabIndex={-1} className="outline-none mx-auto max-w-7xl px-4 py-8 sm:px-8 print:max-w-none print:p-0">{children}</main>
     </div>
   );
 }

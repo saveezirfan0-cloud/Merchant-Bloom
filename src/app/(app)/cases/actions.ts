@@ -4,7 +4,8 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
-import { type FormState, num, opt, revalidate, rows, rpc, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, rows, rpc, str } from "@/lib/form";
+import { can } from "@/lib/links";
 import { localToIso, thisMonth } from "@/lib/time";
 import { allowRate } from "@/lib/audit";
 import { aiConfig, draftReply, templateDraft, worstCase, type Fact } from "@/lib/server/ai";
@@ -41,6 +42,8 @@ export async function addCaseType(_p: FormState, fd: FormData): Promise<FormStat
 
 export async function updateCase(id: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner", "staff");
+  const bad = badNumber(fd, "dispute_amount", "settled_amount");
+  if (bad) return { error: bad };
   const due = localToIso(str(fd, "due_at"));
   const patch: Record<string, unknown> = { status: str(fd, "status"), priority: str(fd, "priority"), assigned_to: opt(fd, "assigned_to"), backup_to: opt(fd, "backup_to"), resolution: opt(fd, "resolution", 3000) };
   if (due) patch.due_at = due;
@@ -65,7 +68,9 @@ export async function confirmIdentity(id: string, _p: FormState, fd: FormData): 
 
 /** Writes a draft from dated facts. It is never sent: a person approves the text, copies it and sends it. */
 export async function makeDraft(id: string, _p: FormState): Promise<FormState> {
-  await requireRole("owner", "staff");
+  const s = await requireRole("owner", "staff");
+  if (!(await can("cases", "edit"))[0]) return { error: "You do not have permission to change cases." };
+  if (!env.hasServiceRoleKey()) return { error: "SUPABASE_SERVICE_ROLE_KEY is not configured on the server." };
   const sb = await createClient();
   const { data: c } = await sb.from("cases").select("id, subject, description, private, merchant_id").eq("id", id).maybeSingle();
   if (!c) return { error: "Case not found." };
@@ -84,14 +89,14 @@ export async function makeDraft(id: string, _p: FormState): Promise<FormState> {
   let why = "";
   if (!set?.ai_enabled || !aiConfig()) why = "AI is off, so this is the standard template.";
   else if (c.private) why = "Private case: the text stays inside the CRM, so this is the standard template.";
-  else if (!env.hasServiceRoleKey()) why = "The spending cap cannot be checked, so this is the standard template.";
   else {
     const { data: spent, error: e } = await createAdminClient().from("ai_drafts").select("cost_usd.sum()").gte("created_at", thisMonth()).maybeSingle();
     const used = e ? await sumCosts() : Number((spent as { sum?: number } | null)?.sum ?? 0);
     if (used + worstCase(JSON.stringify(x).length + 2000) > Number(set.ai_monthly_cap_usd)) why = "This month's AI budget is used up, so this is the standard template.";
   }
   const d = why ? templateDraft(x) : await draftReply(x);
-  const { error: insErr } = await sb.from("ai_drafts").insert({ case_id: id, provider: d.provider, model: d.model, facts: x.facts, body: d.body, input_tokens: d.input_tokens, output_tokens: d.output_tokens, cost_usd: d.cost_usd.toFixed(5) });
+  // Written by the server: the spending cap adds up these costs, so nobody may write their own.
+  const { error: insErr } = await createAdminClient().from("ai_drafts").insert({ case_id: id, created_by: s.userId, provider: d.provider, model: d.model, facts: x.facts, body: d.body, input_tokens: d.input_tokens, output_tokens: d.output_tokens, cost_usd: d.cost_usd.toFixed(5) });
   if (insErr) return { error: insErr.message };
   revalidate(...both(id));
   return { ok: why || d.note || "Draft ready to review." };

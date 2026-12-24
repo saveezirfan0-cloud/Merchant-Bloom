@@ -106,8 +106,10 @@ select public.import_statement('lp.csv', repeat('a', 63) || '1', 'LaunchPay', '2
 set local role authenticated; set local request.jwt.claims = :'staff';
 create temp table facts as select public.case_facts(:'cd') f;
 select tests.ok((select f ->> 'blocked' is null and f::text like '%$5.00 variance, cause not verified%' and f::text like '%as_of%' from facts), 'Fresh: $5 variance with source and time, no cause invented');
-insert into public.ai_drafts (case_id, provider, body) values (:'cd', 'template', 'Draft text');
-select tests.ok(tests.error_of(format($q$insert into public.ai_drafts (case_id, provider, body, status) values (%L, 'x', 'y', 'approved')$q$, :'cd')) like '%row-level security%', 'A draft cannot be born approved');
+select tests.ok(tests.error_of(format($q$insert into public.ai_drafts (case_id, provider, body, status) values (%L, 'x', 'y', 'approved')$q$, :'cd')) like '%permission denied%', 'Staff cannot write a draft themselves, approved or not');
+reset role;
+insert into public.ai_drafts (case_id, provider, body, created_by) values (:'cd', 'template', 'Draft text', '00000000-0000-4000-a000-000000000002');
+set local role authenticated; set local request.jwt.claims = :'staff';
 select public.decide_draft((select max(id) from public.ai_drafts), true, null) \g /dev/null
 select tests.ok(not exists (select 1 from public.outbox_messages where kind not in ('alert', 'digest', 'signing_link', 'signing_code')), 'Approving a draft sends nothing');
 

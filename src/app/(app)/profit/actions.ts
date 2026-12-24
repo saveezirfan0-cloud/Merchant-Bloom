@@ -1,10 +1,12 @@
 "use server";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type FormState, num, opt, revalidate, rpc, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, rpc, str } from "@/lib/form";
 
 export async function addExpense(_p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
+  const bad = badNumber(fd, "amount");
+  if (bad) return { error: bad };
   const amount = num(fd, "amount"), kind = str(fd, "kind");
   if (!amount) return { error: "Enter an amount." };
   if (kind === "service" && !fd.get("merchant_id")) return { error: "Choose the account this service cost belongs to." };

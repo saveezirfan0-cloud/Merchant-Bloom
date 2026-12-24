@@ -7,8 +7,9 @@ import { createClient } from "@/lib/supabase/server";
 import { Alert, Badge, Card, EmptyState, PageHeader, Stat, TextLink, button, table } from "@/components/ui";
 import { BarChart } from "@/components/BarChart";
 import { count, dateTime, money, moneyShort, periodLabel } from "@/lib/format";
+import { accountsFor } from "@/lib/people";
 import { today } from "@/lib/time";
-import type { ResidualImport, ResidualRow } from "@/lib/types";
+import { importColumns, type ResidualImport, type ResidualRow } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -26,8 +27,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const [{ data: summaryRaw }, { count: merchantCount }, { count: activeCount }] = await Promise.all([
     supabase.from("period_summary").select("*").order("period"),
-    supabase.from("merchants").select("id", { count: "exact", head: true }),
-    supabase.from("merchants").select("id", { count: "exact", head: true }).eq("status", "active"),
+    supabase.from(accountsFor(s.role)).select("id", { count: "exact", head: true }),
+    supabase.from(accountsFor(s.role)).select("id", { count: "exact", head: true }).eq("status", "active"),
   ]);
   const summary = (summaryRaw ?? []) as Summary[];
 
@@ -58,12 +59,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       ? supabase.from("residuals_view").select("*").eq("period", latest).order("current_amount", { ascending: false }).limit(8)
       : Promise.resolve({ data: [] as ResidualRow[] }),
     s.isStaff
-      ? supabase.from("residual_imports").select("*").order("created_at", { ascending: false }).limit(5)
+      ? supabase.from("residual_imports").select(importColumns).order("created_at", { ascending: false }).limit(5)
       : Promise.resolve({ data: [] as ResidualImport[] }),
   ]);
   type Sum = Record<"expected" | "collected" | "earned" | "held" | "approved" | "paid" | "awaiting_bank" | "reversed", number | null>;
-  const { data: sumRaw } = latest ? await supabase.rpc("money_summary", { p_from: periods.at(-3) ?? latest, p_to: today() }) : { data: null };
-  const m = sumRaw as Sum | null;
+  const { data: sumRaw } = latest && mayOpen("/money", s.modules) ? await supabase.rpc("money_summary", { p_from: periods.at(-3) ?? latest, p_to: today() }) : { data: null };
+  const m = sumRaw as (Sum & { excludes_private: boolean }) | null;
   const flow: [string, number | null | undefined, string][] = s.isIso
     ? [["Earned", m?.earned, "Your share"], ["Approved", m?.approved, "Ready to pay"], ["Sent, not confirmed", m?.awaiting_bank, "Waiting for the bank"], ["Paid", m?.paid, "Confirmed by the bank"], ["Returned", m?.reversed, "The bank sent it back"]]
     : [["Expected", m?.expected, "From statements"], ["Collected", m?.collected, "In the bank"], ["Held", m?.held, "Waiting for a decision"], ["Earned by partners", m?.earned, "Their share"], ["Approved", m?.approved, "Ready to pay"], ["Sent, not confirmed", m?.awaiting_bank, "Waiting for the bank"], ["Paid", m?.paid, "Confirmed by the bank"], ["Returned", m?.reversed, "The bank sent it back"]];
@@ -100,6 +101,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {m && <Card title={`Where the money is · since ${periodLabel(periods.at(-3) ?? latest)}`} className="mt-6">
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">{flow.map(([l, v, h]) => <div key={l}><dt className="text-xs font-medium text-slate-500">{l}</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums text-slate-900">{money(v ?? 0)}</dd><dd className="text-xs text-slate-500">{h}</dd></div>)}</dl>
+        {m.excludes_private && <p className="mt-4 text-xs text-slate-500">Private items are not included.</p>}
       </Card>}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
@@ -117,7 +119,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 <tbody>
                   {partnerRows.map((r) => (
                     <tr key={r.iso_partner_id ?? "none"}>
-                      <td className={table.td + " whitespace-normal"}>{r.iso_partner_name ?? <Badge tone="amber">Unassigned</Badge>}<div className="text-xs text-slate-400">{r.merchant_count} merchants</div></td>
+                      <td className={table.td + " whitespace-normal"}>{r.iso_partner_name ?? <Badge tone="amber">Unassigned</Badge>}<div className="text-xs text-slate-500">{r.merchant_count} merchants</div></td>
                       <td className={table.tdRight}>{money(r.current_total)}</td>
                       <td className={table.tdRight}>{money(r.iso_payout_total)}</td>
                     </tr>
@@ -132,7 +134,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <li className="flex gap-2"><span className="text-emerald-600">✓</span> Only merchants assigned to <b className="font-medium text-slate-900">{s.partner?.name}</b> are visible to you.</li>
               <li className="flex gap-2"><span className="text-emerald-600">✓</span> Every residual shows the original amount and any corrections, with reasons.</li>
               <li className="flex gap-2"><span className="text-emerald-600">✓</span> Download your own statement (CSV or PDF) at any time.</li>
-              <li className="flex gap-2"><span className="text-slate-400">✕</span> Editing is disabled for partner accounts.</li>
+              <li className="flex gap-2"><span className="text-slate-500">✕</span> Editing is disabled for partner accounts.</li>
             </ul>
           </Card>
         )}
@@ -146,7 +148,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <tbody>
                 {top.map((r) => (
                   <tr key={r.id} className={table.row}>
-                    <td className={table.td}><TextLink href={`/merchants/${r.merchant_id}`}>{r.dba_name}</TextLink><div className="text-xs text-slate-400">MID {r.mid}</div></td>
+                    <td className={table.td}><TextLink href={`/merchants/${r.merchant_id}`}>{r.dba_name}</TextLink><div className="text-xs text-slate-500">MID {r.mid}</div></td>
                     <td className={table.tdRight}>{money(r.current_amount)}{r.correction_count > 0 && <Badge tone="amber" className="ml-2">corrected</Badge>}</td>
                     <td className={table.tdRight}>{money(r.iso_payout)}</td>
                   </tr>
@@ -164,7 +166,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <li key={i.id} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
                     <div className="min-w-0">
                       <TextLink href={`/imports/${i.id}`} className="block truncate">{i.file_name}</TextLink>
-                      <div className="text-xs text-slate-400">{i.processor} · {periodLabel(i.period)} · {dateTime(i.created_at)}</div>
+                      <div className="text-xs text-slate-500">{i.processor} · {periodLabel(i.period)} · {dateTime(i.created_at)}</div>
                     </div>
                     <div className="flex shrink-0 gap-1">
                       {i.voided_at && <Badge tone="red">voided</Badge>}

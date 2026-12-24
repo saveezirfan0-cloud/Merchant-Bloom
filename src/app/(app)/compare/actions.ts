@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { type FormState, num, opt, revalidate, str } from "@/lib/form";
+import { type FormState, badNumber, num, opt, revalidate, str } from "@/lib/form";
 import { checkBill, compare, type Schedule, type Volumes } from "@/lib/compare";
 import { PDF_KEYS, type PdfField } from "@/lib/pdf-fields";
 
@@ -20,11 +20,15 @@ export async function saveComparison(name: string, schedules: Schedule[], volume
 /** The accepted schedule against a real bill. The expected amount is worked out here from the saved terms. */
 export async function addBill(comparisonId: string, _p: FormState, fd: FormData): Promise<FormState> {
   await requireRole("owner");
+  const bad = badNumber(fd, "billed", "volume", "items", "returns");
+  if (bad) return { error: bad };
   const sb = await createClient(), name = str(fd, "schedule", 200), month = str(fd, "month"), billed = num(fd, "billed");
   const { data } = await sb.from("comparisons").select("inputs").eq("id", comparisonId).maybeSingle();
   const terms = (data?.inputs as { schedules: Schedule[] } | undefined)?.schedules.find((s) => s.name === name);
   if (!terms) return { error: "Choose the accepted schedule." };
   if (!/^\d{4}-\d{2}$/.test(month) || billed === null) return { error: "Enter the month and the amount billed." };
+  const tiered = terms.tier_mode !== "none";
+  if ((terms.pct && num(fd, "volume") === null) || ((tiered || terms.per_item) && num(fd, "items") === null)) return { error: "Enter the volume and items on the bill." };
   const volumes: Volumes = { volume: num(fd, "volume") ?? 0, items: num(fd, "items") ?? 0, returns: num(fd, "returns") ?? 0, revenue: 0 };
   const r = checkBill(terms, volumes, billed);
   if (r.expected === null) return { error: `The schedule is not complete: ${r.missing.join("; ")}.` };

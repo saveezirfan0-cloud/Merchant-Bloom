@@ -3,7 +3,7 @@ import { requirePrivateOwner, requireRole } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { type FormState, num, revalidate, rpc, str } from "@/lib/form";
+import { type FormState, badNumber, num, revalidate, rpc, str } from "@/lib/form";
 import { refreshSheet, sheetsReady } from "@/lib/server/drive";
 
 export async function decideRow(id: number, _p: FormState, fd: FormData): Promise<FormState> {
@@ -13,6 +13,8 @@ export async function decideRow(id: number, _p: FormState, fd: FormData): Promis
 }
 export async function saveSource(id: string | null, _p: FormState, fd: FormData): Promise<FormState> {
   await requirePrivateOwner();
+  const bad = badNumber(fd, "every_hours");
+  if (bad) return { error: bad };
   const file = str(fd, "file_ref", 300), columns = str(fd, "columns", 2000).split(",").map((c) => c.trim()).filter(Boolean);
   const row = { name: str(fd, "name", 120), file_ref: /\/d\/([\w-]+)/.exec(file)?.[1] ?? file, tab: str(fd, "tab", 100), key_column: str(fd, "key_column", 100), columns, every_hours: num(fd, "every_hours") ?? 24, enabled: fd.get("enabled") === "on" };
   const sb = await createClient(), { error } = id ? await sb.from("sheet_sources").update(row).eq("id", id) : await sb.from("sheet_sources").insert(row);
